@@ -1,0 +1,51 @@
+DownKyi Next · macOS Swift 反向同步清单
+2026-12-02
+
+用途
+
+在 MacBook 上以 src/DownKyi.Mac 的现有 SwiftUI 实现为基础，带回这轮 Windows 使用中确认的行为。Swift 源码路径以下均相对于 src/DownKyi.Mac/Sources/DownKyiMac。Windows 的对应实现位于 src/DownKyi.Windows。
+
+1. 复制 B 站链接与手动解析
+
+- 常规设置合并成「复制 B 站链接时」三选一：不处理 / 填入搜索框 / 自动解析。默认不处理。
+- 兼容已保存的 listenClipboard 和 autoParseClipboard。旧的自动解析为真时选「自动解析」，否则监听为真时选「填入搜索框」，均为假或缺失时选「不处理」。
+- 根据新选项启停 NSPasteboard 轮询。识别到新复制的 B 站链接或受支持的编号时，按设置填入或解析。手动键入、粘贴现有内容只更新输入框，由「解析」按钮发起。Swift 下载输入框已有 .onSubmit 直接搜索，按这次确定的点按行为调整。
+- Swift 落点：Preferences.swift、SettingsView.swift、DownKyiApp.swift 的剪贴板 task 和下载输入框、DownloadModel.swift 的 watchClipboard。Windows 对照：Core/Models.cs、App/SettingsView.cs、App/MainWindow.cs。
+
+2. 主动重新下载
+
+- 普通提交默认去重。相同任务仍处于活动状态或可重试时，提示已有任务。相同配置的成品仍在磁盘上时，用户手动点击「下载所选」可以确认「重新下载」。
+- 确认只重下这次被已保存成品拦住的分集，重新检查活动任务，沿用原选择和目录。新任务另存一份，由现有成品发布逻辑分配后缀。批量选择中新的分集只进队一次。自动下载继续去重，成品已移走或删除时按普通新任务处理。画质、输出选项或保存目录变化按现有下载键判断。
+- Swift 已有 activeKeys、completedKey 和同名后缀。复用这些机制，在 DownloadModel.swift 的 enqueue 路径区分「已有任务」与「已有成品」，在 DownKyiApp.swift 接入确认。Windows 对照：Core/DownloadQueue.cs 的 Add、App/DownloadView.cs 的 EnqueueAsync。
+
+3. 下载任务自动移除和失败详情
+
+- 每个任务成功且下载记录保存后，自动从任务列表移除。重启恢复出来的成功成品同样进入记录并退出任务列表。保留暂停、失败、可重试和已取消的任务。结合 Swift 已有的保存和恢复机制，保证记录或检查点写入失败时还能恢复，并保留必要的中间文件。
+- 将「清除已结束任务」改为「清除已取消或无法重试的任务」，仅在有可清理条目时显示。仍能重试混流、续传或补附件的失败项保留。
+- 将失败详情直接接在任务状态后面，保留可选中、可复制的原始原因和多语言附件错误。常见原因包括播放流解析、HTTP 或 Aria2 下载、FFmpeg 混流、附件处理、目录权限和成品保存。
+- Swift 落点：DownloadModel.swift 的完成、恢复和清理路径，DownKyiApp.swift 的任务列表。Swift 目前仍保留成功行，并通过 DisclosureGroup 展开失败详情。Windows 对照：Core/DownloadQueue.cs、App/QueueViews.cs。
+
+4. 累计进度和下载记录画质信息
+
+- 下载中显示同一任务已完成音视频流或分段的累计字节，再加上当前流已收到的字节。切换视频流、音频流或分段时累计值延续，完整任务总量可知时显示总量；未确定时显示已下载量和「未知」。速度仍显示当前传输速度。Swift 现有进度条已有按流数量合计逻辑，重点是修正字节读数。
+- 下载记录继续显示成品的实际体积。Swift 的 HistoryRow 已在后台读取文件大小，可以直接复用。
+- 历史记录补上实际画质、编码和音质。其中成品是直接下载时，由后台选中的实际播放流提供数据。仅音频、仅视频按内容显示相应信息，封面、字幕和弹幕等独立附件省略播放流信息。为 SavedDownload 增加可选字段并兼容旧记录；旧文件缺少可靠数据时留空。
+- Swift 已在直接下载完成选流后更新任务的 mediaDetails。保留这条路径，并把实际选择用到保存记录、恢复成品和重试结果。Swift 落点：Downloader.swift 的传输回调、DownloadModel.swift 的 updateProgress 和 record、DownloadQueue.swift 的 PlaybackSelection、DownKyiApp.swift 的 HistoryRow。Windows 对照：Core/JobRunner.cs、Core/DownloadQueue.cs、App/QueueViews.cs。
+
+5. Aria2 和表单体验
+
+- Windows 实测 Motrix 内置 Aria2 1.36.0 对分块传输的 JSON-RPC POST 返回解析错误，同一请求用固定长度成功。Swift 的 Aria2.swift 已用 Data 设置 httpBody，在 Mac 上用实际 Motrix 验证该请求带正确的 Content-Length。若请求已正确，沿用现有发送方式。
+- 改善 RPC 测试和下载错误文字，区分连不上、超时、密钥错误和无效 JSON；下载失败时有 errorMessage 就随错误码显示。让测试使用界面上的当前地址和密钥。Swift 设置已有红绿测试结果和圆形勾叉，沿用。
+- 复核设置、下载和工具箱输入框。链接、目录、代理、密钥等字段关闭拼写纠正和文字预测。按一次 Esc 退出编辑，焦点留在当前页面。Swift 已有部分 onExitCommand，补齐缺失的字段即可。可删掉重复显示占位符全文的悬停提示，保留有操作价值的图标说明。
+- Swift 已有未登录二维码、已登录账户图标和「更多」省略号。顶部标签、原生菜单方向、系统字体和圆角继续按 macOS 的交互处理。若在大批任务时观察到卡顿，优先看 DownloadModel.swift 主线程上的队列持久化与同步文件查询。现有 List、LazyVStack 和历史文件体积的后台读取可复用。
+
+MacBook 验收
+
+- 从仓库根目录运行 swift test --package-path src/DownKyi.Mac --scratch-path tmp/swift-build，再用 ./src/DownKyi.Mac/build.sh 打包。若 Swift 版本的测试依赖 FFmpeg，使用本机已有的可执行文件。
+- 用旧偏好和旧下载记录验证能正常升级。逐个验证复制三档、手动输入和粘贴、多分集重复确认、未解析直接下载、任务成功后自动移除、失败详情与可重试任务保留、历史文件移动或删除，以及 Motrix RPC 测试和错误提示。
+- 本轮在 Windows 完成记录，Swift 源码修改和 macOS 验收留到 MacBook。
+
+Windows 托盘后续决定
+
+- 后续回归普通 Win32 菜单，优先保证托盘及隐藏图标面板中的原生打开、外部点击关闭和键盘行为。可用 CreatePopupMenu 和 TrackPopupMenuEx，保留「显示主窗口」「退出」以及关闭主窗口后继续下载。
+- 当前 Windows 源码保留最近试验的单个 WinUI 窗口方案，Native AOT 候选版没有切换到正式发布目录。该候选与 Swift 同步项独立，后续按普通 Win32 菜单替换。macOS 继续使用原来的 Dock 和菜单交互。

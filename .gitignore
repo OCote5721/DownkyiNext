@@ -1,0 +1,20 @@
+# 本机构建和发布产物
+/tmp/
+/release/
+.build/
+xcuserdata/
+
+# 本地历史归档
+/archive/*
+!/archive/README.md
+
+# 系统文件与 FreeFileSync 本机配置
+.DS_Store
+._*
+Thumbs.db
+*.ffs_*
+
+# 本地环境配置
+.env
+.env.*
+!.env.example

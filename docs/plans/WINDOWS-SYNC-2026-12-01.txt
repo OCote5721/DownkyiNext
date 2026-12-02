@@ -1,0 +1,50 @@
+DownKyi Next · Windows C# 同步清单
+2026-12-01
+
+同步目标
+
+以 src/DownKyi.Mac 中已构建的 DownKyi Next 0.1.0 为行为参考，对照 src/DownKyi.Windows 的 C# / WinUI 3 / Native AOT 方案。先阅读现有实现，再补齐差异并验证。下文的 Swift 文件相对于 src/DownKyi.Mac/Sources/DownKyiMac。
+
+1. 名称、版本和关于页
+
+- 产品显示名统一为 DownKyi Next，版本号为 0.1.0。保留现有应用标识、用户数据路径和配置读取方式，确保升级后还能读取登录、偏好、下载记录和队列。
+- 关于页注明「C#、WinUI 3 · Native AOT 构建」，保留署名「基于 leiurayer 的 DownKyi 1.6.1 重构，独立维护。」并链接 GPL-3.0 许可 https://www.gnu.org/licenses/gpl-3.0.en.html 。移除指向已下线原仓库的导航链接。
+- 参考 SettingsView.swift、DownKyiApp.swift、src/DownKyi.Mac/Info.plist。
+
+2. 成品保存时的强退恢复
+
+- 混流成功后，在最终下载目录内准备同卷的临时成品。先将目标文件名和临时成品的身份写入任务工作目录的检查点，再原子移到最终文件名。Windows 采用自身的文件身份和不覆盖移动机制。
+- 遇到同名文件时追加序号，原文件保留。恢复时核对文件身份，不能仅凭文件名或大小把无关文件当成本任务的成品。
+- 重开时应能处理三种状态：成品已移动但队列尚未记录、临时成品已准备但尚未移动、队列已记录成品但尚未标记完成。恢复这些状态时复用已有成品或已混流文件。
+- 队列检查点写入成功后再清理原始流、临时成品和发布检查点。混流或保存失败时保留中间文件。只有字幕、弹幕或封面未完成时，继续任务只处理剩余附件。多语言字幕部分失败时，重试跳过已保存的字幕轨。
+- 参考 MediaPublication.swift、DownloadModel.swift、DownloadQueue.swift、Downloader.swift、Attachments.swift。Windows 可从 Core/JobRunner.cs、Core/DownloadQueue.cs、Core/MediaProcessor.cs 和 Core/LocalFiles.cs 对照。
+
+3. 封装格式、字幕和弹幕
+
+- 将「封装格式」放在「设置 → 常规」。列表中 MKV 排第一，作为新任务默认值，MP4 排第二。旧队列沿用入队时的封装选项。移除界面上的「将 FLV 封装为 MP4」独立设置。
+- 「设置 → 视频」中，字幕和弹幕分别选「无 / ASS / SRT」。下载页使用这些设置。
+- MKV 下分别提供「将字幕封装进 MKV」和「将弹幕封装进 MKV」复选框。对应格式为「无」时禁用开关。选择了格式且未勾选封装时，保存独立文件。内嵌时先放普通字幕轨，再放弹幕轨。
+- 新建 MP4 下载任务的字幕、弹幕仅保存为独立文件。旧队列已有的封装选项继续兼容。手动封装由工具箱处理。
+- 工具箱使用 FFmpeg 本地混流和提取字幕，可选择音轨和字幕来源，选择 MP4 或 MKV 输出，并按可用的内嵌字幕轨提取 ASS 或 SRT。
+- 参考 Preferences.swift、SettingsView.swift、MuxPlan.swift、Attachments.swift、Danmaku.swift、Toolbox.swift、MediaCommand.swift。
+
+4. FFmpeg、下载目录和中转目录
+
+- 对照 Windows 已有 FFmpeg 路径设置。留空自动检测，也可手动指定可执行文件、恢复自动检测、测试并显示版本或错误。FFmpeg 不可用时，新增音视频任务前弹窗，可取消或确认继续。确认后可下载原始流，任务停在可重试的混流失败状态。修好路径后使用本地文件重试。
+- 下载目录放在「设置 → 常规」，支持手动输入、选择目录和在资源管理器中打开。下载目录留空时显示默认路径作为占位符。
+- 「设置 → 网络」里的本机中转目录同时用于内建下载器和外部 Aria2，支持手动输入、选择、打开和恢复默认。已入队任务使用保存的中转目录。正式安装的应用沿用 Windows 的本地应用数据目录作为默认中转位置。
+- 远程 Aria2 的服务器共享目录是服务器侧对应路径。本机中转目录仍由本机设置。环回 RPC 无需额外填写服务器侧路径。
+- 参考 SettingsView.swift、Downloader.swift、DownloadModel.swift、Aria2.swift。
+
+5. 设置交互
+
+- 空值的默认路径、代理地址和 UA 用右对齐的淡色占位符。点击空字段后占位符位置固定并继续显示，输入内容后才替换。默认 UA 最多两行。Esc 可退出相关字段和命名模板的编辑。
+- Aria2 RPC 密钥用明文编辑框。RPC 测试成功显示绿色和版本，失败显示红色和错误。单文件分片数放在右侧，用正常文字颜色显示。
+- 参考 SettingsView.swift。Windows 可从 App/SettingsView.cs 对照。
+
+验收
+
+- 验证强退后恢复三种成品保存状态，以及同名文件冲突和剩余附件重试。确认无需重下已保存的音视频。
+- 验证 MKV 两个封装选项、MP4 独立字幕文件、工具箱提取、FFmpeg 缺失后重试，以及重新打开旧队列和用户设置。
+- 运行 Windows 现有测试与可用的 UI 冒烟检查。按原有 Native AOT 流程构建，成品放到 ./release，构建临时文件放到 ./tmp。
+- Mac 参考构建为 ./release/DownKyiNext.app，版本 0.1.0（构建 26）。Mac 已通过 24 项自动化测试和应用签名校验，强退恢复由模拟中断状态的测试验证。Windows 源码在 Mac 上是 OneDrive 占位文件，这轮未修改或重建 Windows 成品。
