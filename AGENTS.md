@@ -28,6 +28,7 @@ go vet ./...
 
 - 用 `wails3 dev` 开发，交付时用 `wails3 package` 打包。Go 测试覆盖下载逻辑，界面改动按需验证。涉及 WebView、系统窗口、目录、托盘和安装的行为分别在目标平台验收，注明模拟检查和实测范围。
 - 日常仅构建 macOS。签名验证通过后将 DEV 成品放在 `release/DownKyiNext-Wails.app`，同时保留 Swift 对照版。仅在 Windows 实机测试或准备发布时构建 Windows。同批交付共用 [版本及 Build 号](src/DownKyi.Wails/build/version.json)。
+- 递增 Build 并向 `release/` 交付新成品前，先将 `release/` 中上一批全部 Wails 成品（含 macOS `.app` 与已构建的 Windows ZIP）及 `release/BUILD_INFO.md` 归档到本机 `archive/wails-build<N>/`（同步调整 `BUILD_INFO.md` 中的相对链接），再替换 `release/` 并在新版 `release/BUILD_INFO.md` 中链接上一 Build 归档。同一 Build 内微调复打则直接覆盖当前 `release/`，不额外新建归档。
 - 发布随附[运行说明](docs/INSTALL.md)和[项目许可](LICENSE)。在本机 `release/BUILD_INFO.md` 记录版本、平台、Git 提交或标签、工作区状态和实际验证结果。纯文档或仓库整理无需递增 Build。
 
 ## Git 工作流程
