@@ -57,7 +57,7 @@ let accountRequest = 0
 const nativeToolbar = ref(false)
 watch(() => account.value?.loggedIn, loggedIn => { if (loggedIn) showLogin.value = false })
 watch([platform, active, () => account.value?.loggedIn, modalOpen, theme], async () => {
-  if (platform.value !== 'darwin') return
+  if (platform.value !== 'darwin' && platform.value !== 'windows') return
   const index = tabs.findIndex(tab => tab.id === active.value)
   try {
     nativeToolbar.value = await DesktopService.SyncToolbar(index, !!account.value?.loggedIn, modalOpen.value, theme.value)
@@ -217,26 +217,34 @@ onUnmounted(() => {
   <div class="app-shell" :data-theme="theme" :data-platform="platform" @keydown.esc="menuOpen = false">
     <header class="titlebar">
       <template v-if="!nativeToolbar">
-      <span class="window-name" v-if="platform === 'windows'">DownKyi Next</span>
       <nav class="primary-tabs" aria-label="主导航">
-        <button v-for="tab in tabs" :key="tab.id" :class="{ selected: active === tab.id }"
+        <button v-for="tab in tabs" :key="tab.id" type="button" tabindex="-1" :class="{ selected: active === tab.id }"
           :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)">{{ tab.label }}</button>
       </nav>
       <div class="toolbar-actions">
-        <button class="toolbar-button" :class="{ 'login-button': !account?.loggedIn }" :title="accountLabel" :aria-label="accountLabel" @click="openAccount">
-          <span v-if="account?.loggedIn" class="toolbar-icon account-icon" aria-hidden="true" />
-          <span v-else class="qr-icon" aria-hidden="true"><i /><i /><i /><i /></span>
+        <button type="button" tabindex="-1" class="toolbar-button" :class="{ 'login-button': !account?.loggedIn }" :title="accountLabel" :aria-label="accountLabel" @click="openAccount">
+          <svg v-if="account?.loggedIn" class="toolbar-svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.2" />
+            <circle cx="12" cy="9.2" r="2.8" />
+            <path d="M6.8 18.6a6.4 6.4 0 0 1 10.4 0" />
+          </svg>
+          <svg v-else class="toolbar-svg" width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="3.5" y="3.5" width="6.5" height="6.5" rx="1.2" />
+            <rect x="14" y="3.5" width="6.5" height="6.5" rx="1.2" />
+            <rect x="3.5" y="14" width="6.5" height="6.5" rx="1.2" />
+            <path d="M6.75 6.75h.01M17.25 6.75h.01M6.75 17.25h.01M14 14h2.5v2.5H14zM19.5 14v2.5M14 19.5h2.5M18 18h2.5v2.5H18z" />
+          </svg>
         </button>
-        <button ref="moreButton" class="toolbar-button more-button" title="更多" aria-label="更多" aria-haspopup="true" :aria-expanded="menuOpen" @click="openMore">
-          <span class="toolbar-icon more-icon" aria-hidden="true" />
+        <button ref="moreButton" type="button" tabindex="-1" class="toolbar-button more-button" title="更多" aria-label="更多" aria-haspopup="true" :aria-expanded="menuOpen" @click="openMore">
+          <svg class="toolbar-svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9.2" />
+            <circle class="dot" cx="8.2" cy="12" r="1.15" />
+            <circle class="dot" cx="12" cy="12" r="1.15" />
+            <circle class="dot" cx="15.8" cy="12" r="1.15" />
+          </svg>
         </button>
         <ActionMenu v-if="menuOpen && moreButton && platform === 'windows'" :anchor="moreButton" :items="toolbarItems"
           @choose="chooseToolbarItem" @close="menuOpen = false" />
-        <div v-if="platform === 'windows'" class="caption-buttons">
-          <button aria-label="最小化" @click="DesktopService.WindowAction('minimise')">−</button>
-          <button aria-label="最大化或还原" @click="DesktopService.WindowAction('maximise')">□</button>
-          <button aria-label="关闭窗口" @click="DesktopService.WindowAction('close')">×</button>
-        </div>
       </div>
       </template>
     </header>

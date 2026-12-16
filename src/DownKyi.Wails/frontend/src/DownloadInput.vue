@@ -259,7 +259,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     </form>
     <p v-if="error && video && !parsing" class="error" role="alert">{{ error }}</p>
     <div v-if="parsing" class="empty" role="status"><span class="loading-icon" aria-hidden="true" />正在解析链接…</div>
-    <div v-else-if="video" class="video-preview">
+    <div v-else-if="video" class="video-preview" tabindex="-1">
       <div class="video-info">
         <img v-if="video.pic" :src="video.pic" alt="" class="cover" referrerpolicy="no-referrer" />
         <div class="video-heading">
@@ -282,7 +282,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
         <button :disabled="!selected.length || loadingChoices" @click="loadChoices()">{{ loadingChoices ? '解析中…' : '解析所选分集' }}</button>
         <button :disabled="!visibleParts.length || loadingChoices" @click="toggleAll">{{ visibleParts.length && visibleParts.every(part => selected.includes(part.page)) ? '取消全选' : '全选' }}</button>
       </div>
-      <div class="episode-list" :aria-busy="loadingChoices">
+      <div class="episode-list" tabindex="-1" :aria-busy="loadingChoices">
         <p v-if="!visibleParts.length" class="muted">没有匹配的分集</p>
         <div v-for="part in visibleParts" :key="part.page" class="episode-row">
           <div class="episode-heading">

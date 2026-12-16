@@ -365,7 +365,7 @@ function megabytes(bytes: number) {
       </svg>
       <span>加入下载的分集会显示在这里</span>
     </div>
-    <div v-else ref="list" class="queue-list" @scroll="onQueueScroll">
+    <div v-else ref="list" class="queue-list" tabindex="-1" @scroll="onQueueScroll">
       <article v-for="job in jobs" :key="job.id" class="task-card" :data-status="job.status" :data-transferring="transferring(job)">
         <button class="task-toggle" :aria-expanded="expanded.has(job.id)" :aria-controls="'details-' + job.id"
           :aria-label="(expanded.has(job.id) ? '收起详情 ' : '展开详情 ') + job.title" @click="toggle(job.id)" />

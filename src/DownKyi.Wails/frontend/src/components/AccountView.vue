@@ -80,7 +80,7 @@ onUnmounted(() => { loadID++ })
 </script>
 
 <template>
-  <section class="auxiliary-page" aria-label="B 站账号">
+  <section class="auxiliary-page" tabindex="-1" aria-label="B 站账号">
     <div class="auxiliary-header"><button @click="emit('back')">‹ 返回</button><h1>B 站账号</h1></div>
     <p v-if="error || accountError" class="error" role="alert">{{ error || accountError }}</p>
     <template v-if="!account?.loggedIn">

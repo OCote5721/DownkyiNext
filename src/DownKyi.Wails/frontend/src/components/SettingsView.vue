@@ -313,7 +313,7 @@ function browseDirectory() {
       <button v-for="item in tabs" :key="item" :class="{ selected: tab === item }" :aria-current="tab === item ? 'true' : undefined" @click="selectTab(item)">{{ item }}<span
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
     </nav>
-    <div :key="tab" ref="settingsScroll" class="settings-scroll" :inert="resetting">
+    <div :key="tab" ref="settingsScroll" class="settings-scroll" tabindex="-1" :inert="resetting">
       <Transition name="notice">
         <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
       </Transition>

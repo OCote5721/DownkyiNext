@@ -71,7 +71,7 @@ function process() {
 </script>
 
 <template>
-  <section class="auxiliary-page" aria-label="工具箱">
+  <section class="auxiliary-page" tabindex="-1" aria-label="工具箱">
     <div class="auxiliary-header"><button @click="emit('back')">‹ 返回</button><h1>工具箱</h1></div>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <p v-if="status" class="muted" role="status">{{ status }}</p>

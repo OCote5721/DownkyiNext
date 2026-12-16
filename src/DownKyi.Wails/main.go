@@ -19,6 +19,33 @@ import (
 //go:embed build/windows/DownKyi.ico
 var appIcon []byte
 
+func windowsColorRef(r, g, b uint8) *uint32 {
+	value := uint32(r) | uint32(g)<<8 | uint32(b)<<16
+	return &value
+}
+
+func windowsTheme(mode string) application.Theme {
+	switch mode {
+	case "dark":
+		return application.Dark
+	case "light":
+		return application.Light
+	default:
+		return application.SystemDefault
+	}
+}
+
+func windowsThemeSettings() application.ThemeSettings {
+	darkBar, darkText, darkMuted, darkBorder := windowsColorRef(0x2a, 0x29, 0x27), windowsColorRef(0xf1, 0xf0, 0xee), windowsColorRef(0xa9, 0xa6, 0xa2), windowsColorRef(0x39, 0x38, 0x36)
+	lightBar, lightText, lightMuted, lightBorder := windowsColorRef(0xee, 0xed, 0xeb), windowsColorRef(0x24, 0x23, 0x21), windowsColorRef(0x57, 0x55, 0x53), windowsColorRef(0xd4, 0xd2, 0xcf)
+	return application.ThemeSettings{
+		DarkModeActive:    &application.WindowTheme{TitleBarColour: darkBar, TitleTextColour: darkText, BorderColour: darkBorder},
+		DarkModeInactive:  &application.WindowTheme{TitleBarColour: darkBar, TitleTextColour: darkMuted, BorderColour: darkBorder},
+		LightModeActive:   &application.WindowTheme{TitleBarColour: lightBar, TitleTextColour: lightText, BorderColour: lightBorder},
+		LightModeInactive: &application.WindowTheme{TitleBarColour: lightBar, TitleTextColour: lightMuted, BorderColour: lightBorder},
+	}
+}
+
 func main() {
 	config, err := os.UserConfigDir()
 	if err != nil {
@@ -80,8 +107,13 @@ func main() {
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
-		URL: "/", Frameless: runtime.GOOS == "windows",
-		Mac:              application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+		URL: "/",
+		Mac: application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+		Windows: application.WindowsWindow{
+			Theme:       windowsTheme(jobs.Snapshot().Settings.Theme),
+			DisableMenu: true,
+			CustomTheme: windowsThemeSettings(),
+		},
 		BackgroundColour: application.NewRGB(34, 33, 32),
 	})
 	desktop.app, desktop.window = app, window

@@ -1,57 +1,62 @@
-/* The Windows title bar is rendered in WebView2. Match macOS 26's calm,
-   symmetrical Liquid Glass capsule while keeping caption buttons and
-   draggable regions separate. */
+/* Windows uses the native system title bar for window title and caption
+   buttons; this row hosts only the macOS-aligned glass navigation capsule
+   and toolbar actions. */
 .app-shell[data-platform='windows'] {
-  --glass-surface: rgba(255, 255, 255, .58);
-  --glass-surface-hover: rgba(255, 255, 255, .78);
-  --glass-rim: rgba(0, 0, 0, .09);
-  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .88), inset 0 -.5px 0 rgba(255, 255, 255, .45);
-  --glass-shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 .5px 1px rgba(0, 0, 0, .06);
-  --glass-pill: rgba(255, 255, 255, .94);
-  --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0));
-  --glass-pill-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, .1), 0 .5px 1px rgba(0, 0, 0, .06);
+  --glass-surface: linear-gradient(180deg, rgba(255, 255, 255, .74), rgba(244, 243, 241, .66));
+  --glass-surface-hover: linear-gradient(180deg, rgba(255, 255, 255, .92), rgba(250, 250, 249, .82));
+  --glass-rim: rgba(0, 0, 0, .085);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .96), inset 0 -.5px 0 rgba(255, 255, 255, .5);
+  --glass-shadow: 0 2px 8px rgba(0, 0, 0, .07), 0 .5px 1.5px rgba(0, 0, 0, .06);
+  --glass-pill: linear-gradient(180deg, #fff, rgba(255, 255, 255, .94));
+  --glass-pill-shadow: inset 0 1px 0 #fff, 0 1px 4px rgba(0, 0, 0, .11), 0 0 0 .5px rgba(0, 0, 0, .05);
   --glass-tab-hover: rgba(0, 0, 0, .045);
 }
 .app-shell[data-platform='windows'][data-theme='dark'] {
-  --glass-surface: rgba(66, 65, 63, .72);
-  --glass-surface-hover: rgba(84, 83, 80, .82);
-  --glass-rim: rgba(255, 255, 255, .13);
-  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .15), inset 0 -.5px 0 rgba(255, 255, 255, .05);
-  --glass-shadow: 0 2px 8px rgba(0, 0, 0, .28), 0 .5px 1px rgba(0, 0, 0, .22);
-  --glass-pill: rgba(112, 111, 108, .58);
-  --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
-  --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 3px rgba(0, 0, 0, .24);
-  --glass-tab-hover: rgba(255, 255, 255, .07);
+  --glass-surface: linear-gradient(180deg, rgba(64, 63, 61, .8), rgba(47, 46, 44, .86));
+  --glass-surface-hover: linear-gradient(180deg, rgba(84, 83, 80, .88), rgba(66, 65, 62, .9));
+  --glass-rim: rgba(255, 255, 255, .17);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -.5px 0 rgba(255, 255, 255, .07);
+  --glass-shadow: 0 3px 10px rgba(0, 0, 0, .34), 0 .5px 1.5px rgba(0, 0, 0, .26);
+  --glass-pill: linear-gradient(180deg, rgba(118, 117, 114, .78), rgba(95, 94, 91, .72));
+  --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 1px 4px rgba(0, 0, 0, .28);
+  --glass-tab-hover: rgba(255, 255, 255, .075);
 }
 @media (prefers-color-scheme: dark) {
   .app-shell[data-platform='windows'][data-theme='system'] {
-    --glass-surface: rgba(66, 65, 63, .72);
-    --glass-surface-hover: rgba(84, 83, 80, .82);
-    --glass-rim: rgba(255, 255, 255, .13);
-    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .15), inset 0 -.5px 0 rgba(255, 255, 255, .05);
-    --glass-shadow: 0 2px 8px rgba(0, 0, 0, .28), 0 .5px 1px rgba(0, 0, 0, .22);
-    --glass-pill: rgba(112, 111, 108, .58);
-    --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
-    --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 3px rgba(0, 0, 0, .24);
-    --glass-tab-hover: rgba(255, 255, 255, .07);
+    --glass-surface: linear-gradient(180deg, rgba(64, 63, 61, .8), rgba(47, 46, 44, .86));
+    --glass-surface-hover: linear-gradient(180deg, rgba(84, 83, 80, .88), rgba(66, 65, 62, .9));
+    --glass-rim: rgba(255, 255, 255, .17);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .22), inset 0 -.5px 0 rgba(255, 255, 255, .07);
+    --glass-shadow: 0 3px 10px rgba(0, 0, 0, .34), 0 .5px 1.5px rgba(0, 0, 0, .26);
+    --glass-pill: linear-gradient(180deg, rgba(118, 117, 114, .78), rgba(95, 94, 91, .72));
+    --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .24), 0 1px 4px rgba(0, 0, 0, .28);
+    --glass-tab-hover: rgba(255, 255, 255, .075);
   }
 }
 
 [data-platform='windows'] .titlebar {
+  --wails-draggable: no-drag;
+  flex: 0 0 50px;
   background: var(--titlebar);
+  box-shadow: inset 0 -1px color-mix(in srgb, var(--divider) 55%, transparent);
+}
+[data-platform='windows'] .toolbar-actions {
+  right: 16px;
+  gap: 8px;
 }
 [data-platform='windows'] :is(.primary-tabs, .toolbar-button) {
   border: 1px solid var(--glass-rim);
   background: var(--glass-surface);
-  -webkit-backdrop-filter: blur(20px) saturate(145%);
-  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
   box-shadow: var(--glass-specular), var(--glass-shadow);
 }
 [data-platform='windows'] .primary-tabs {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  width: 219px;
+  width: 222px;
+  height: 36px;
   padding: 3px;
 }
 [data-platform='windows'] .primary-tabs::before {
@@ -62,7 +67,7 @@
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: var(--glass-pill-sheen), var(--glass-pill);
+  background: var(--glass-pill);
   box-shadow: var(--glass-pill-shadow);
   transition: transform 200ms cubic-bezier(.2, .8, .2, 1), opacity 120ms ease;
 }
@@ -73,11 +78,14 @@
   position: relative;
   height: 28px;
   padding: 0;
-  color: color-mix(in srgb, var(--text) 82%, transparent);
+  font-size: 13px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
   transition: color 140ms ease, background-color 140ms ease;
 }
 [data-platform='windows'] .primary-tabs button.selected {
   color: var(--text);
+  font-weight: 600;
   background: transparent;
   box-shadow: none;
 }
@@ -86,17 +94,17 @@
   background: var(--glass-tab-hover);
 }
 [data-platform='windows'] .toolbar-button {
-  transition: background-color 140ms ease, transform 120ms ease;
+  width: 46px;
+  height: 36px;
+  gap: 4px;
+  transition: background 140ms ease, transform 120ms ease;
 }
+[data-platform='windows'] .toolbar-button.login-button { width: 36px; }
 [data-platform='windows'] .toolbar-button:is(:hover, [aria-expanded='true']) {
   background: var(--glass-surface-hover);
 }
 [data-platform='windows'] .toolbar-button:active {
   transform: scale(.96);
-}
-@media (max-width: 670px) {
-  [data-platform='windows'] .toolbar-actions { gap: 5px; right: 5px; }
-  [data-platform='windows'] .caption-buttons button { width: 29px; padding-inline: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-platform='windows'] .primary-tabs::before,
