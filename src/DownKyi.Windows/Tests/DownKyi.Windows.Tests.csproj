@@ -7,5 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Core/DownKyi.Windows.Core.csproj" />
+    <None Include="../../../tests/fixtures/media-publication.json" Link="fixtures/media-publication.json"
+          CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

@@ -28,26 +28,32 @@ enum BiliInput: Equatable {
     static func recognize(_ text: String) -> Self? {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return nil }
-        var identifier = clean
-        var kind = MediaKind.bangumi
-        var page: Int?
-        if let range = clean.range(of: #"https?://[^\s<>"，。！]+"#, options: .regularExpression),
-           let url = URL(string: String(clean[range])), let host = url.host?.lowercased() {
-            if host == "b23.tv" { return .short(url) }
-            guard isBiliHost(host) else { return nil }
+        if let id = recognizeIdentifier(clean) { return id }
+        let range = NSRange(clean.startIndex..., in: clean)
+        for match in linkPattern?.matches(in: clean, range: range) ?? [] {
+            guard let range = Range(match.range, in: clean) else { continue }
+            let link = String(clean[range]).trimmingCharacters(in: trailingLinkPunctuation)
+            let lowercased = link.lowercased()
+            let hasScheme = lowercased.hasPrefix("https://") || lowercased.hasPrefix("http://")
+            guard let url = URL(string: hasScheme ? link : "https://" + link),
+                  url.user == nil, url.password == nil, let host = url.host?.lowercased() else { continue }
             let parts = url.path.split(separator: "/")
-            guard let last = parts.last else { return nil }
-            if parts.contains("cheese") { kind = .cheese }
-            identifier = String(last)
+            guard let last = parts.last else { continue }
+            if host == "b23.tv" { return .short(url) }
+            guard isBiliHost(host) else { continue }
+            let kind: MediaKind = parts.contains("cheese") ? .cheese : .bangumi
             let query = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems
-            if let raw = query?.first(where: { $0.name == "p" })?.value,
-               let number = Int(raw), number > 0 {
-                page = number
+            let page = query?.first { $0.name == "p" }?.value.flatMap(Int.init)
+            if let input = recognizeIdentifier(String(last), kind: kind, page: page.flatMap({ $0 > 0 ? $0 : nil })) {
+                return input
             }
         }
+        return nil
+    }
 
-        if identifier.range(of: #"^BV[A-Za-z0-9]{10}$"#, options: .regularExpression) != nil {
-            return .video(key: "bvid", value: identifier, page: page)
+    private static func recognizeIdentifier(_ identifier: String, kind: MediaKind = .bangumi, page: Int? = nil) -> Self? {
+        if identifier.range(of: #"^(?i:BV)[A-Za-z0-9]{10}$"#, options: .regularExpression) != nil {
+            return .video(key: "bvid", value: "BV" + identifier.dropFirst(2), page: page)
         }
         let prefix = String(identifier.prefix(2)).lowercased()
         let number = String(identifier.dropFirst(2))
@@ -67,6 +73,10 @@ enum BiliInput: Equatable {
         host == "bilibili.com" || host.hasSuffix(".bilibili.com")
     }
 
+    private static let linkPattern = try? NSRegularExpression(
+        pattern: #"(?i)(?:https?://|(?<![a-z0-9_@./+-])(?:(?:[a-z0-9-]+\.)*bilibili\.com|b23\.tv)/)[^\s<>"“”\])）】，。！？；、]+"#
+    )
+    private static let trailingLinkPunctuation = CharacterSet(charactersIn: ".,;!?}")
     private static let invalidInput = DownKyiError.message("请输入 B 站视频、番剧或课程链接，也可以输入 BV、av、ss、ep 或 md 号。")
 }
 
@@ -414,16 +424,30 @@ func httpsURL(_ raw: String) -> URL? {
     return components.url
 }
 
+@MainActor
 final class BilibiliClient {
-    static let referer = "https://www.bilibili.com/"
-    static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
+    nonisolated static let referer = "https://www.bilibili.com/"
+    nonisolated static let userAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/108.0.0.0 Safari/537.36"
     private var session: URLSession
     private let baseConfiguration: URLSessionConfiguration
     private var network = NetworkPreferences()
     private let accountStore: LoginStore?
+    private let navigationLifetime: Duration
+    private var navigationGeneration = UUID()
+    private var navigationLoginState: Bool?
+    private var navigationCache: [String: (entry: NavigationEntry, expires: ContinuousClock.Instant)] = [:]
+    private var navigationRequests: [String: (id: UUID, task: Task<Envelope<Navigation>, Error>)] = [:]
 
-    init(configuration: URLSessionConfiguration = .ephemeral, accountStore: LoginStore? = nil) {
+    private struct NavigationEntry {
+        let id: UUID
+        let response: Envelope<Navigation>
+        let signingKey: String?
+    }
+
+    init(configuration: URLSessionConfiguration = .ephemeral, accountStore: LoginStore? = nil,
+         navigationLifetime: Duration = .seconds(60)) {
         self.accountStore = accountStore
+        self.navigationLifetime = navigationLifetime
         configuration.urlCache = nil
         configuration.timeoutIntervalForRequest = 30
         baseConfiguration = configuration
@@ -433,8 +457,10 @@ final class BilibiliClient {
     }
 
     func configure(_ options: NetworkPreferences) {
+        guard options != network else { return }
         let previousProxy = network.proxy
         network = options
+        resetNavigation()
         guard previousProxy != options.proxy,
               let configuration = baseConfiguration.copy() as? URLSessionConfiguration else { return }
         let previous = session
@@ -456,6 +482,7 @@ final class BilibiliClient {
     func logout() {
         let storage = session.configuration.httpCookieStorage
         storage?.cookies?.forEach { storage?.deleteCookie($0) }
+        resetNavigation()
     }
 
     func loginQR() async throws -> LoginQR {
@@ -468,6 +495,7 @@ final class BilibiliClient {
             storeLoginCookies(from: url)
         }
         if result.code == 0 && isLoggedIn {
+            resetNavigation()
             do { try accountStore?.save(session.configuration.httpCookieStorage?.cookies ?? []) }
             catch { throw DownKyiError.message("本次扫码已登录，但无法写入本地会话文件。") }
         }
@@ -555,28 +583,32 @@ final class BilibiliClient {
     }
 
     private func playURL(for part: MediaPart, maximum: Int) async throws -> (PlayURL, PlaybackAccess) {
-        let navigation: Envelope<Navigation> = try await load("/x/web-interface/nav", [:], host: "api.bilibili.com")
-        let loggedIn = navigation.data?.isLogin ?? (navigation.code == 0 && isLoggedIn)
-        let access: PlaybackAccess = !loggedIn ? .guest : (navigation.data?.vipStatus == 1 ? .vip : .member)
-        var parameters = ["cid": String(part.cid), "qn": String(min(maximum, access.maximumQuality)),
-                          "fourk": "1", "fnver": "0", "fnval": "4048"]
+        let host = "api.bilibili.com"
+        var parameters = ["cid": String(part.cid), "fourk": "1", "fnver": "0", "fnval": "4048"]
         if let bvid = part.bvid, !bvid.isEmpty { parameters["bvid"] = bvid }
         else if let aid = part.aid { parameters["aid"] = String(aid) }
-        let path: String
-        switch part.kind {
-        case .video:
-            path = "/x/player/wbi/playurl"
+        if part.kind == .video {
             parameters["from_client"] = "BROWSER"
-            parameters = try signedQuery(parameters, navigation: navigation)
-        case .bangumi:
-            path = "/pgc/player/web/playurl"
-            parameters["ep_id"] = String(part.id)
-        case .cheese:
-            path = "/pugv/player/web/playurl"
-            parameters["ep_id"] = String(part.id)
+            let (info, navigation): (PlayURL, Envelope<Navigation>) = try await signedValue(
+                "/x/player/wbi/playurl", host: host
+            ) { navigation in
+                var query = parameters
+                query["qn"] = String(min(maximum, self.playbackAccess(for: navigation).maximumQuality))
+                return query
+            }
+            return (info, playbackAccess(for: navigation))
         }
+        let access = playbackAccess(for: try await navigation(host: host).response)
+        parameters["qn"] = String(min(maximum, access.maximumQuality))
+        parameters["ep_id"] = String(part.id)
+        let path = part.kind == .bangumi ? "/pgc/player/web/playurl" : "/pugv/player/web/playurl"
         let info: PlayURL = try await value(path, parameters)
         return (info, access)
+    }
+
+    private func playbackAccess(for navigation: Envelope<Navigation>) -> PlaybackAccess {
+        let loggedIn = navigation.data?.isLogin ?? (navigation.code == 0 && isLoggedIn)
+        return !loggedIn ? .guest : (navigation.data?.vipStatus == 1 ? .vip : .member)
     }
 
     private func makeItem(title: String, cover: String?, parts: [MediaPart], selected: MediaPart?) throws -> MediaItem {
@@ -589,23 +621,91 @@ final class BilibiliClient {
         _ path: String, _ parameters: [String: String] = [:],
         host: String = "api.bilibili.com", signed: Bool = false
     ) async throws -> Value {
-        var query = parameters
         if signed {
-            let nav: Envelope<Navigation> = try await load("/x/web-interface/nav", [:], host: host)
-            query = try signedQuery(query, navigation: nav)
+            let (result, _): (Value, Envelope<Navigation>) = try await signedValue(path, host: host) { _ in parameters }
+            return result
         }
-        let envelope: Envelope<Value> = try await load(path, query, host: host)
+        return try responseValue(await load(path, parameters, host: host))
+    }
+
+    private func signedValue<Value: Decodable>(_ path: String, host: String,
+        parameters: (Envelope<Navigation>) -> [String: String]
+    ) async throws -> (Value, Envelope<Navigation>) {
+        var entry = try await navigation(host: host)
+        let generation = navigationGeneration
+        let loggedIn = isLoggedIn
+        func request(_ entry: NavigationEntry) async throws -> Envelope<Value> {
+            try Task.checkCancellation()
+            let query = try signedQuery(parameters(entry.response), navigation: entry)
+            let response: Envelope<Value> = try await load(path, query, host: host)
+            guard generation == navigationGeneration, loggedIn == isLoggedIn else { throw CancellationError() }
+            return response
+        }
+        var envelope = try await request(entry)
+        if envelope.code != 0,
+           let message = envelope.message?.lowercased(),
+           ["wbi", "w_rid", "wts", "签名"].contains(where: { message.contains($0) }) {
+            entry = try await navigation(host: host, replacing: entry.id)
+            guard generation == navigationGeneration else { throw CancellationError() }
+            envelope = try await request(entry)
+        }
+        return (try responseValue(envelope), entry.response)
+    }
+
+    private func responseValue<Value: Decodable>(_ envelope: Envelope<Value>) throws -> Value {
         guard envelope.code == 0 else {
             throw DownKyiError.message("B 站返回 \(envelope.code) · \(envelope.message ?? "请求失败")")
         }
         return try (envelope.data ?? envelope.result).unwrap("B 站响应中没有所需数据。")
     }
 
-    private func signedQuery(_ query: [String: String], navigation: Envelope<Navigation>) throws -> [String: String] {
-        guard let image = navigation.data?.wbiImg else {
-            throw DownKyiError.message("无法获取 B 站签名参数（\(navigation.code) · \(navigation.message ?? "缺少数据")）。")
+    private func resetNavigation() {
+        navigationGeneration = UUID()
+        navigationLoginState = isLoggedIn
+        navigationCache.removeAll()
+        for request in navigationRequests.values { request.task.cancel() }
+        navigationRequests.removeAll()
+    }
+
+    private func navigation(host: String, replacing rejectedID: UUID? = nil) async throws -> NavigationEntry {
+        try Task.checkCancellation()
+        let loggedIn = isLoggedIn
+        if navigationLoginState != loggedIn {
+            resetNavigation()
         }
-        return try WBISign.parameters(query, imageURL: image.imgUrl, subURL: image.subUrl)
+        if let cached = navigationCache[host] {
+            if cached.expires > .now, cached.entry.id != rejectedID { return cached.entry }
+            navigationCache[host] = nil
+        }
+        let generation = navigationGeneration
+        let request: (id: UUID, task: Task<Envelope<Navigation>, Error>)
+        if let pending = navigationRequests[host] {
+            request = pending
+        } else {
+            request = (UUID(), Task { try await load("/x/web-interface/nav", [:], host: host) })
+            navigationRequests[host] = request
+        }
+        let result = await request.task.result
+        guard generation == navigationGeneration, loggedIn == isLoggedIn else { throw CancellationError() }
+        let isCurrent = navigationRequests[host]?.id == request.id
+        if isCurrent { navigationRequests[host] = nil }
+        let response = try result.get()
+        let signingKey = response.data?.wbiImg.flatMap { try? WBISign.key(imageURL: $0.imgUrl, subURL: $0.subUrl) }
+        let entry = NavigationEntry(id: request.id, response: response, signingKey: signingKey)
+        if isCurrent, response.code == 0 || response.code == -101, signingKey != nil {
+            navigationCache[host] = (entry, .now.advanced(by: navigationLifetime))
+        }
+        try Task.checkCancellation()
+        return entry
+    }
+
+    private func signedQuery(_ query: [String: String], navigation: NavigationEntry) throws -> [String: String] {
+        if let key = navigation.signingKey { return WBISign.parameters(query, key: key) }
+        let response = navigation.response
+        guard response.data?.wbiImg != nil else {
+            throw DownKyiError.message("无法获取 B 站签名参数（\(response.code) · \(response.message ?? "缺少数据")）。")
+        }
+        throw DownKyiError.message("B 站返回了无效的 WBI 签名参数。")
     }
 
     private func load<Value: Decodable>(_ path: String, _ query: [String: String], host: String) async throws -> Envelope<Value> {
@@ -688,12 +788,20 @@ enum WBISign {
 
     static func parameters(_ values: [String: String], imageURL: String, subURL: String,
                            time: Int64 = Int64(Date().timeIntervalSince1970)) throws -> [String: String] {
+        try parameters(values, key: key(imageURL: imageURL, subURL: subURL), time: time)
+    }
+
+    static func key(imageURL: String, subURL: String) throws -> String {
         let keys = [imageURL, subURL].compactMap { URL(string: $0)?.deletingPathExtension().lastPathComponent }
         guard keys.count == 2, keys.allSatisfy({ $0.utf8.count == 32 }) else {
             throw DownKyiError.message("B 站返回了无效的 WBI 签名参数。")
         }
         let source = Array(keys.joined().utf8)
-        let key = String(decoding: order.map { source[$0] }, as: UTF8.self)
+        return String(decoding: order.map { source[$0] }, as: UTF8.self)
+    }
+
+    static func parameters(_ values: [String: String], key: String,
+                           time: Int64 = Int64(Date().timeIntervalSince1970)) -> [String: String] {
         var result = values.mapValues { String($0.filter { !"!'()*".contains($0) }) }
         result["wts"] = String(time)
         let digest = Insecure.MD5.hash(data: Data((queryString(result) + key).utf8))

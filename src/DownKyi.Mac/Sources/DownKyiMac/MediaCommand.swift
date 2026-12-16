@@ -17,7 +17,10 @@ enum MediaCommand {
             }
         } onCancel: {
             Task { @MainActor in
-                if process.isRunning { process.terminate() }
+                guard process.isRunning else { return }
+                process.terminate()
+                try? await Task.sleep(for: .milliseconds(1500))
+                if process.isRunning { Darwin.kill(process.processIdentifier, SIGKILL) }
             }
         }
     }

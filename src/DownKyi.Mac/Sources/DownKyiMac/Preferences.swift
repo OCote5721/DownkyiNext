@@ -1,5 +1,19 @@
 import Foundation
 
+enum AppearancePreference: String, CaseIterable, Codable, Identifiable {
+    case system, light, dark
+
+    var id: Self { self }
+
+    var label: String {
+        switch self {
+        case .system: return "跟随系统"
+        case .light: return "浅色"
+        case .dark: return "深色"
+        }
+    }
+}
+
 enum AudioQuality: Int, CaseIterable, Codable, Identifiable {
     case standard = 30216, medium = 30232, high = 30280, dolby = 30250, lossless = 30251
 
@@ -74,15 +88,15 @@ enum AfterDownload: String, CaseIterable, Codable, Identifiable {
     var label: String { self == .none ? "无操作" : "退出应用" }
 }
 
-enum HistorySort: String, CaseIterable, Codable, Identifiable {
-    case recent, partNumber, name
+enum ClipboardLinkAction: String, CaseIterable, Codable, Identifiable {
+    case none, fill, parse
 
     var id: Self { self }
     var label: String {
         switch self {
-        case .recent: return "下载时间"
-        case .partNumber: return "分集序号"
-        case .name: return "文件名"
+        case .none: return "不处理"
+        case .fill: return "填入搜索框"
+        case .parse: return "自动解析"
         }
     }
 }
@@ -140,13 +154,13 @@ struct DownloadPreferences: Codable, Equatable {
     var namePattern = defaultNamePattern
     var padPartNumber = false
     var dateFormat = "yyyy-MM-dd"
-    var listenClipboard = false
-    var autoParseClipboard = false
+    private var listenClipboard: Bool?
+    private var autoParseClipboard: Bool?
+    private var configuredClipboardAction: ClipboardLinkAction?
     var autoParseStreams = false
     var autoDownload = false
     var parseScope = ParseScope.selected
     var afterDownload = AfterDownload.none
-    var historySort = HistorySort.recent
     var network = NetworkPreferences()
     var danmaku = DanmakuPreferences()
     var stagingDirectory: URL?
@@ -160,10 +174,25 @@ struct DownloadPreferences: Codable, Equatable {
     private var configuredVideoContainer: VideoContainer?
     private var configuredSubtitleFormat: TextExportFormat?
     private var configuredDanmakuFormat: TextExportFormat?
+    private var configuredAppearance: AppearancePreference?
+
+    var appearance: AppearancePreference {
+        get { configuredAppearance ?? .system }
+        set { configuredAppearance = newValue == .system ? nil : newValue }
+    }
 
     var videoContainer: VideoContainer {
         get { configuredVideoContainer ?? .mkv }
         set { configuredVideoContainer = newValue }
+    }
+
+    var clipboardAction: ClipboardLinkAction {
+        get { configuredClipboardAction ?? (autoParseClipboard == true ? .parse : (listenClipboard == true ? .fill : .none)) }
+        set {
+            configuredClipboardAction = newValue
+            listenClipboard = nil
+            autoParseClipboard = nil
+        }
     }
 
     var jobVideoContainer: VideoContainer {

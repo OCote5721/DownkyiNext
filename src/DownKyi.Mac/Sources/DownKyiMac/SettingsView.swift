@@ -3,7 +3,8 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: DownloadModel
-    @State private var section = Section.general
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding var section: Section
     @State private var rpcStatus: RPCStatus?
     @State private var testingRPC = false
     @State private var ffmpegTest: (message: String, succeeded: Bool)?
@@ -11,10 +12,11 @@ struct SettingsView: View {
     @State private var stagingDirectoryDraft: String?
     @State private var stagingDirectoryError: String?
     @State private var downloadDirectoryError: String?
-    @FocusState private var editingField: PlaceholderField?
+    @FocusState private var editingField: SettingsField?
 
-    private enum PlaceholderField: Hashable {
+    private enum SettingsField: Hashable {
         case userAgent, proxyHost, sharedDirectory, aria2Proxy, ffmpegPath, downloadFolder, stagingDirectory, namePattern
+        case proxyPort, rpcAddress, rpcSecret, downloadLimit, danmakuWidth, danmakuHeight, danmakuFont
     }
 
     private enum RPCStatus {
@@ -31,7 +33,7 @@ struct SettingsView: View {
         }
     }
 
-    private enum Section: String, CaseIterable, Identifiable {
+    enum Section: String, CaseIterable, Identifiable {
         case general = "常规", network = "网络", video = "视频", danmaku = "弹幕", about = "关于"
         var id: Self { self }
     }
@@ -72,7 +74,6 @@ struct SettingsView: View {
             SwiftUI.Section("保存位置与格式") {
                 placeholderField("下载目录", text: $model.downloadFolderPath,
                                  prompt: Text(model.defaultDownloadFolder.path), field: .downloadFolder)
-                    .help(model.folder.path)
                 HStack {
                     Button("选择下载目录…") { model.chooseFolder() }
                     Button("在 Finder 中打开") {
@@ -88,9 +89,9 @@ struct SettingsView: View {
                 }
             }
             SwiftUI.Section("剪贴板与解析") {
-                Toggle("监听剪贴板中的 B 站链接", isOn: $model.preferences.listenClipboard)
-                Toggle("复制链接后自动解析", isOn: $model.preferences.autoParseClipboard)
-                    .disabled(!model.preferences.listenClipboard)
+                Picker("复制 B 站链接时", selection: $model.preferences.clipboardAction) {
+                    ForEach(ClipboardLinkAction.allCases) { Text($0.label).tag($0) }
+                }
                 Toggle("获取视频详情后自动解析播放流", isOn: $model.preferences.autoParseStreams)
                 Picker("默认解析范围", selection: $model.preferences.parseScope) {
                     ForEach(ParseScope.allCases) { Text($0.label).tag($0) }
@@ -101,8 +102,10 @@ struct SettingsView: View {
                 Picker("全部保存成功后", selection: $model.preferences.afterDownload) {
                     ForEach(AfterDownload.allCases) { Text($0.label).tag($0) }
                 }
-                Picker("下载记录排序", selection: $model.preferences.historySort) {
-                    ForEach(HistorySort.allCases) { Text($0.label).tag($0) }
+            }
+            SwiftUI.Section("外观") {
+                Picker("主题", selection: $model.preferences.appearance) {
+                    ForEach(AppearancePreference.allCases) { Text($0.label).tag($0) }
                 }
             }
         }
@@ -115,14 +118,14 @@ struct SettingsView: View {
             SwiftUI.Section("请求") {
                 placeholderField("User-Agent", text: $model.preferences.network.userAgent,
                                  prompt: Text(BilibiliClient.userAgent), field: .userAgent)
-                    .help(BilibiliClient.userAgent)
             }
             SwiftUI.Section("HTTP 代理") {
                 Toggle("对 B 站接口和内建下载器使用代理", isOn: $model.preferences.network.usesProxy)
                 if model.preferences.network.usesProxy {
                     placeholderField("代理地址", text: $model.preferences.network.proxyHost,
                                      prompt: Text("127.0.0.1"), field: .proxyHost)
-                    TextField("代理端口", value: $model.preferences.network.proxyPort, format: .number.grouping(.never))
+                    editable(TextField("代理端口", value: $model.preferences.network.proxyPort,
+                                       format: .number.grouping(.never)), field: .proxyPort)
                     if model.preferences.network.proxy == nil {
                         Text("请输入主机名或 IP 地址，以及 1 到 65535 之间的端口。")
                             .foregroundStyle(.secondary)
@@ -139,7 +142,6 @@ struct SettingsView: View {
                 }
                 placeholderField("本机中转目录", text: stagingDirectoryInput,
                                  prompt: Text(model.defaultStagingDirectory.path), field: .stagingDirectory)
-                    .help(stagingPath)
                     .onSubmit {
                         if commitStagingDirectory() { editingField = nil }
                     }
@@ -161,8 +163,8 @@ struct SettingsView: View {
                     Text(stagingDirectoryError).foregroundStyle(.red).textSelection(.enabled)
                 }
                 if aria2.enabled {
-                    TextField("RPC 地址", text: $model.preferences.aria2.address)
-                    TextField("RPC 密钥", text: $model.preferences.aria2.secret)
+                    editable(TextField("RPC 地址", text: $model.preferences.aria2.address), field: .rpcAddress)
+                    editable(TextField("RPC 密钥", text: $model.preferences.aria2.secret), field: .rpcSecret)
                     if !aria2.isLoopback || !aria2.sharedDirectory.isEmpty {
                         placeholderField("Aria2 端共享目录", text: $model.preferences.aria2.sharedDirectory,
                                          prompt: Text(aria2.isLoopback ? stagingPath : "服务器上的共享目录绝对路径"),
@@ -178,15 +180,16 @@ struct SettingsView: View {
                                 .labelsHidden()
                         }
                     }
-                    TextField("单文件限速（KiB/s，0 为不限）",
-                              value: $model.preferences.aria2.downloadLimit, format: .number.grouping(.never))
+                    editable(TextField("单文件限速（KiB/s，0 为不限）",
+                                       value: $model.preferences.aria2.downloadLimit,
+                                       format: .number.grouping(.never)), field: .downloadLimit)
                     Picker("文件预分配", selection: $model.preferences.aria2.fileAllocation) {
                         ForEach(Aria2Allocation.allCases) { Text($0.label).tag($0) }
                     }
                     placeholderField("Aria2 下载代理", text: $model.preferences.aria2.downloadProxy,
                                      prompt: Text("http://主机:端口"), field: .aria2Proxy)
                     Button("测试 RPC 连接") { testRPC() }
-                        .disabled(testingRPC || aria2.endpoint == nil)
+                        .disabled(testingRPC)
                     if let rpcStatus {
                         let presentation = rpcStatus.presentation
                         Label(presentation.message, systemImage: presentation.icon)
@@ -245,11 +248,11 @@ struct SettingsView: View {
     }
 
     private func placeholderField(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text,
-                                  field: PlaceholderField) -> some View {
+                                  field: SettingsField) -> some View {
         let value = text.wrappedValue
         let showPrompt = value.isEmpty || (field == .userAgent && value.allSatisfy(\.isWhitespace))
         return LabeledContent(title) {
-            TextField(title, text: text)
+            editable(TextField(title, text: text), field: field)
                 .labelsHidden()
                 .textFieldStyle(.plain)
                 .multilineTextAlignment(.trailing)
@@ -264,9 +267,11 @@ struct SettingsView: View {
                             .accessibilityHidden(true)
                     }
                 }
-                .focused($editingField, equals: field)
-                .onExitCommand { editingField = nil }
         }
+    }
+
+    private func editable<Field: View>(_ fieldView: Field, field: SettingsField) -> some View {
+        fieldView.editableField($editingField, as: field)
     }
 
     private func testRPC() {
@@ -354,9 +359,7 @@ struct SettingsView: View {
                 }
             }
             SwiftUI.Section("文件命名") {
-                TextField("命名模板", text: $model.preferences.namePattern)
-                    .focused($editingField, equals: .namePattern)
-                    .onExitCommand { editingField = nil }
+                editable(TextField("命名模板", text: $model.preferences.namePattern), field: .namePattern)
                 Text("{id} 视频编号 · {title} 主标题 · {part} 分集标题 · {number} 序号 · {partSuffix} 分集后缀 · {av} AV 号 · {bv} BV 号 · {cid} CID · {uploader} UP 主 · {date} 发布日期")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -409,10 +412,12 @@ struct SettingsView: View {
             SwiftUI.Section("字幕画布") {
                 Toggle("自定义分辨率", isOn: $model.preferences.danmaku.customResolution)
                 if model.preferences.danmaku.customResolution {
-                    TextField("宽度", value: $model.preferences.danmaku.width, format: .number.grouping(.never))
-                    TextField("高度", value: $model.preferences.danmaku.height, format: .number.grouping(.never))
+                    editable(TextField("宽度", value: $model.preferences.danmaku.width,
+                                       format: .number.grouping(.never)), field: .danmakuWidth)
+                    editable(TextField("高度", value: $model.preferences.danmaku.height,
+                                       format: .number.grouping(.never)), field: .danmakuHeight)
                 }
-                TextField("字体", text: $model.preferences.danmaku.font)
+                editable(TextField("字体", text: $model.preferences.danmaku.font), field: .danmakuFont)
                 Stepper(value: $model.preferences.danmaku.fontSize, in: 10...120) {
                     LabeledContent("字号", value: String(model.preferences.danmaku.fontSize))
                 }
@@ -428,13 +433,47 @@ struct SettingsView: View {
     }
 
     private var about: some View {
-        SwiftUI.Section("DownKyi Next") {
-            LabeledContent("版本", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "开发版本")
+        let build = BuildInfo.current
+        let badgeColor = buildChannelColor(build.channel)
+        return SwiftUI.Section("DownKyi Next") {
+            HStack(spacing: 8) {
+                Text(build.version)
+                    .font(.title2.weight(.semibold))
+                    .monospacedDigit()
+                Text(build.channelBadge)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(badgeColor)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(badgeColor.opacity(0.14), in: Capsule())
+                if let label = build.buildLabel {
+                    Text(label)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .combine)
             LabeledContent("macOS 版", value: "Swift、SwiftUI 与 AppKit")
             Text("基于 leiurayer 的 DownKyi 1.6.1 重构，独立维护。")
             if let license = URL(string: "https://www.gnu.org/licenses/gpl-3.0.en.html") {
                 Link("查看开源许可（GPL-3.0）", destination: license)
             }
+        }
+    }
+
+    private func buildChannelColor(_ channel: BuildInfo.Channel) -> Color {
+        switch channel {
+        case .dev:
+            return colorScheme == .dark ? Color(red: 1, green: 0.56, blue: 0.59)
+                : Color(red: 0.66, green: 0.14, blue: 0.19)
+        case .beta:
+            return colorScheme == .dark ? Color(red: 0.80, green: 0.66, blue: 0.97)
+                : Color(red: 0.44, green: 0.26, blue: 0.65)
+        case .stable:
+            return colorScheme == .dark ? Color(red: 0.63, green: 0.80, blue: 0.67)
+                : Color(red: 0.23, green: 0.43, blue: 0.30)
         }
     }
 }

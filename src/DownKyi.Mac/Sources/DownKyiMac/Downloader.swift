@@ -65,12 +65,26 @@ enum Workspace {
 struct TransferMetrics: Sendable {
     var receivedBytes: Int64 = 0
     var totalBytes: Int64?
+    var totalIsEstimated = false
     var bytesPerSecond: Double?
+    var ariaState: AriaTransferState?
     private let sampledAt = Date()
 
     var fraction: Double? {
         guard let totalBytes, totalBytes > 0 else { return nil }
         return min(1, Double(receivedBytes) / Double(totalBytes))
+    }
+
+    func preservingKnownSize(from previous: Self?) -> Self {
+        guard let previous, let knownTotal = previous.totalBytes,
+              totalBytes == nil || (totalIsEstimated && !previous.totalIsEstimated) else { return self }
+        let received = totalBytes == nil && ariaState != nil ? max(receivedBytes, previous.receivedBytes) : receivedBytes
+        guard received <= knownTotal else { return self }
+        var sample = self
+        sample.receivedBytes = received
+        sample.totalBytes = knownTotal
+        sample.totalIsEstimated = previous.totalIsEstimated
+        return sample
     }
 
     var sizeLabel: String {
@@ -79,9 +93,12 @@ struct TransferMetrics: Sendable {
     }
 
     func speedLabel(at date: Date) -> String {
-        guard let bytesPerSecond else { return "— MB/s" }
-        let speed = date.timeIntervalSince(sampledAt) > 1.5 ? 0 : bytesPerSecond
+        guard let speed = speed(at: date) else { return "— MB/s" }
         return "\(megabytes(speed)) MB/s"
+    }
+
+    func speed(at date: Date) -> Double? {
+        bytesPerSecond.map { date.timeIntervalSince(sampledAt) > 1.5 ? 0 : $0 }
     }
 
     private func megabytes(_ bytes: Double) -> String {
@@ -89,9 +106,118 @@ struct TransferMetrics: Sendable {
     }
 }
 
+struct TransferSize: Codable, Sendable {
+    let receivedBytes: Int64
+    let totalBytes: Int64
+    let isEstimated: Bool
+
+    init?(metrics: TransferMetrics) {
+        guard let total = metrics.totalBytes, total > 0,
+              (0...total).contains(metrics.receivedBytes) else { return nil }
+        receivedBytes = metrics.receivedBytes
+        totalBytes = total
+        isEstimated = metrics.totalIsEstimated
+    }
+
+    var metrics: TransferMetrics {
+        TransferMetrics(receivedBytes: receivedBytes, totalBytes: totalBytes, totalIsEstimated: isEstimated)
+    }
+}
+
 enum TransferProgress: Sendable {
-    case receiving(current: Int, total: Int, metrics: TransferMetrics)
+    case receiving(current: Int, total: Int, metrics: TransferMetrics, fraction: Double?)
     case muxing
+    case saving
+}
+
+private final class SequentialTrackProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private var sizes: [Int64?]
+    private var probed = Set<Int>()
+    private var completedBytes: Int64 = 0
+    private var latest: (index: Int, sample: TransferMetrics)?
+    private let report: @Sendable (TransferProgress) -> Void
+
+    init(count: Int, report: @escaping @Sendable (TransferProgress) -> Void) {
+        sizes = Array(repeating: nil, count: count)
+        self.report = report
+    }
+
+    func update(_ index: Int, with sample: TransferMetrics) {
+        lock.lock()
+        defer { lock.unlock() }
+        if let total = sample.totalBytes {
+            sizes[index] = total
+            probed.remove(index)
+        }
+        latest = (index, sample)
+        publish()
+    }
+
+    func setProbedSize(_ size: Int64, for index: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        guard sizes[index] == nil else { return }
+        sizes[index] = size
+        probed.insert(index)
+        publish()
+    }
+
+    func complete(_ index: Int, bytes: Int64) {
+        lock.lock()
+        defer { lock.unlock() }
+        sizes[index] = bytes
+        probed.remove(index)
+        completedBytes += bytes
+        latest = nil
+    }
+
+    private func publish() {
+        guard let (index, sample) = latest else { return }
+        var metrics = sample
+        metrics.receivedBytes += completedBytes
+        metrics.totalBytes = sizes.reduce(Int64?(0)) { sum, size in
+            guard let sum, let size, size > 0, size <= Int64.max - sum else { return nil }
+            return sum + size
+        }
+        metrics.totalIsEstimated = !probed.isEmpty && metrics.totalBytes != nil
+        let fraction = metrics.fraction ?? sample.fraction.map { (Double(index) + $0) / Double(sizes.count) }
+        report(.receiving(current: index + 1, total: sizes.count, metrics: metrics, fraction: fraction))
+    }
+}
+
+private final class ParallelTrackProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private var tracks = [TransferMetrics(), TransferMetrics()]
+    private var finished = Set<Int>()
+    private let report: @Sendable (TransferProgress) -> Void
+
+    init(report: @escaping @Sendable (TransferProgress) -> Void) {
+        self.report = report
+    }
+
+    func update(_ index: Int, with sample: TransferMetrics) {
+        lock.lock()
+        defer { lock.unlock() }
+        tracks[index] = sample
+
+        var total: Int64?
+        if let video = tracks[0].totalBytes, let audio = tracks[1].totalBytes {
+            let (sum, overflow) = video.addingReportingOverflow(audio)
+            if !overflow { total = sum }
+        }
+        let now = Date()
+        let speeds = tracks.indices.filter { !finished.contains($0) }.compactMap { tracks[$0].speed(at: now) }
+        let metrics = TransferMetrics(receivedBytes: tracks[0].receivedBytes + tracks[1].receivedBytes,
+                                      totalBytes: total, bytesPerSecond: speeds.isEmpty ? nil : speeds.reduce(0, +))
+        report(.receiving(current: finished.count + 1, total: tracks.count, metrics: metrics, fraction: metrics.fraction))
+    }
+
+    func complete(_ index: Int) {
+        lock.lock()
+        defer { lock.unlock() }
+        finished.insert(index)
+    }
 }
 
 struct MediaDownloader {
@@ -117,9 +243,9 @@ struct MediaDownloader {
         try manager.createDirectory(at: work, withIntermediateDirectories: true)
         var keepWork = false
         defer {
-            let paused = Task.isCancelled && interruption?.shouldPause == true
+            let queueHandlesCancellation = Task.isCancelled && interruption != nil
             let resumable = jobID != nil && !Task.isCancelled && Self.hasTransferProgress(in: work)
-            if !keepWork && !paused && !resumable { try? manager.removeItem(at: work) }
+            if !keepWork && !queueHandlesCancellation && !resumable { MediaPublication.cleanUp(in: work, to: folder) }
         }
 
         let includeVideo = content != .audioOnly
@@ -130,23 +256,34 @@ struct MediaDownloader {
         case .dash(let video, let audio, let codec):
             if !includeVideo && audio.isEmpty { throw DownKyiError.message("B 站未提供独立音频流。") }
             let hasAudio = includeAudio && !audio.isEmpty
-            let count = includeVideo && hasAudio ? 2 : 1
-            if includeVideo {
-                try await fetch(video, to: work.appendingPathComponent("video.m4s"), index: 1, total: count,
-                                interruption: interruption, progress: progress)
-            }
-            if hasAudio {
-                try await fetch(audio, to: work.appendingPathComponent("audio.m4s"), index: count, total: count,
-                                interruption: interruption, progress: progress)
+            let videoFile = work.appendingPathComponent("video.m4s")
+            let audioFile = work.appendingPathComponent("audio.m4s")
+            if includeVideo && hasAudio && aria2 == nil {
+                let tracker = ParallelTrackProgress(report: progress)
+                try await withThrowingTaskGroup(of: Void.self) { group in
+                    for (index, track) in [(video, videoFile), (audio, audioFile)].enumerated() {
+                        group.addTask {
+                            _ = try await fetch(track.0, to: track.1, interruption: interruption) {
+                                tracker.update(index, with: $0)
+                            }
+                            tracker.complete(index)
+                        }
+                    }
+                    for try await _ in group {}
+                }
+            } else {
+                var tracks: [(urls: [URL], file: URL)] = []
+                if includeVideo { tracks.append((video, videoFile)) }
+                if hasAudio { tracks.append((audio, audioFile)) }
+                try await fetchSequential(tracks, interruption: interruption, progress: progress)
             }
             input = .dash(video: includeVideo, audio: hasAudio, hevc: codec == VideoCodec.hevc.rawValue)
         case .segments(let sources):
             guard !sources.isEmpty else { throw DownKyiError.message("B 站未提供媒体分段。") }
-            for (offset, urls) in sources.enumerated() {
-                let name = "segment-\(offset).media"
-                try await fetch(urls, to: work.appendingPathComponent(name), index: offset + 1, total: sources.count,
-                                interruption: interruption, progress: progress)
+            let tracks = sources.enumerated().map { offset, urls in
+                (urls: urls, file: work.appendingPathComponent("segment-\(offset).media"))
             }
+            try await fetchSequential(tracks, interruption: interruption, progress: progress)
             if includeVideo && videoContainer == .mp4 && keepLegacyFLV {
                 let file = try FileHandle(forReadingFrom: work.appendingPathComponent("segment-0.media"))
                 defer { try? file.close() }
@@ -156,11 +293,11 @@ struct MediaDownloader {
         }
 
         let plan = MuxPlan(input: input, fileExtension: outputExtension, textTracks: fetchTextTracks == nil ? [] : nil)
-        progress(.muxing)
         do {
             try plan.save(in: work)
             let saved = try await Self.finishMix(plan, ffmpeg: ffmpeg, in: work, name: name, folder: folder,
-                missingFFmpegMessage: missingFFmpegMessage, retainPublication: retainPublication, fetchTextTracks: fetchTextTracks)
+                missingFFmpegMessage: missingFFmpegMessage, retainPublication: retainPublication, fetchTextTracks: fetchTextTracks,
+                progress: progress)
             keepWork = retainPublication
             return saved
         } catch {
@@ -174,7 +311,8 @@ struct MediaDownloader {
     static func finishMix(_ checkpoint: MuxPlan, ffmpeg: URL?, in work: URL, name: String, folder: URL,
                           missingFFmpegMessage: String = Workspace.ffmpegUnavailableMessage(),
                           retainPublication: Bool = false,
-                          fetchTextTracks: (() async throws -> [Attachment])? = nil) async throws -> URL {
+                          fetchTextTracks: (() async throws -> [Attachment])? = nil,
+                          progress: (TransferProgress) -> Void = { _ in }) async throws -> URL {
         var plan = checkpoint
         let output = plan.output(in: work)
         try Task.checkCancellation()
@@ -191,29 +329,41 @@ struct MediaDownloader {
                 try plan.stageTextTracks(tracks, in: work)
             }
             let executable = try ffmpeg.unwrap(missingFFmpegMessage)
-            try? FileManager.default.removeItem(at: output)
+            progress(.muxing)
+            let localMix = MediaPublication.mixesInWorkDirectory(work, to: folder)
+            let destination = localMix ? output : try MediaPublication.prepareDirectOutput(in: work, to: folder)
+            if localMix { try? FileManager.default.removeItem(at: output) }
             let processor = MediaDownloader(ffmpeg: executable, tempDirectory: work)
             do {
-                _ = try await processor.mux(plan.arguments(in: work), in: work, fileExtension: plan.fileExtension)
+                _ = try await processor.mux(plan.arguments(in: work), in: work, fileExtension: plan.fileExtension,
+                                            to: destination)
+                if !localMix {
+                    try MediaPublication.recordDirectOutput(in: work, to: folder, name: name, fileExtension: plan.fileExtension)
+                }
             } catch {
-                try? FileManager.default.removeItem(at: output)
+                try? FileManager.default.removeItem(at: destination)
                 throw error
             }
             plan.outputReady = true
             try plan.save(in: work)
         }
         try Task.checkCancellation()
+        progress(.saving)
         let saved: URL
-        do { saved = try MediaPublication.publish(output, as: name, in: work, to: folder) }
+        do {
+            saved = try await Task.detached(priority: .utility) {
+                try MediaPublication.publish(output, as: name, in: work, to: folder)
+            }.value
+        }
         catch { throw DownKyiError.message("无法保存成品。\n\(error.localizedDescription)") }
         if !retainPublication { MediaPublication.cleanUp(in: work, to: folder) }
         return saved
     }
 
     @MainActor
-    func mux(_ inputs: [String], in work: URL, fileExtension: String = "mp4") async throws -> URL {
+    func mux(_ inputs: [String], in work: URL, fileExtension: String = "mp4", to destination: URL? = nil) async throws -> URL {
         try Task.checkCancellation()
-        let output = work.appendingPathComponent("output.\(fileExtension)")
+        let output = destination ?? work.appendingPathComponent("output.\(fileExtension)")
         let log = work.appendingPathComponent("ffmpeg.log")
         try Data().write(to: log)
         let errors = try FileHandle(forWritingTo: log)
@@ -270,25 +420,65 @@ struct MediaDownloader {
         }
     }
 
-    private func fetch(_ urls: [URL], to local: URL, index: Int, total: Int,
-                       interruption: DownloadInterruption?,
-                       progress: @escaping @Sendable (TransferProgress) -> Void) async throws {
-        try Task.checkCancellation()
-        if let checkpoint = TransferCheckpoint.load(for: local), let bytes = checkpoint.completed, bytes > 0,
-           urls.contains(where: { TransferCheckpoint.identity(of: $0) == checkpoint.identity }),
-           TransferCheckpoint.size(of: local) == bytes {
-            progress(.receiving(current: index, total: total, metrics: .init(receivedBytes: bytes, totalBytes: bytes)))
-            return
+    private func fetchSequential(_ tracks: [(urls: [URL], file: URL)], interruption: DownloadInterruption?,
+                                 progress: @escaping @Sendable (TransferProgress) -> Void) async throws {
+        let tracker = SequentialTrackProgress(count: tracks.count, report: progress)
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            if let aria2, tracks.count > 1 {
+                group.addTask {
+                    for index in tracks.indices.dropFirst() {
+                        guard !Task.isCancelled else { return }
+                        let track = tracks[index]
+                        let size: Int64?
+                        if let completed = completedSize(for: track.urls, at: track.file) {
+                            size = completed
+                        } else {
+                            size = await aria2.probeSize(of: track.urls, userAgent: userAgent,
+                                                        configuration: transferConfiguration)
+                        }
+                        if let size { tracker.setProbedSize(size, for: index) }
+                    }
+                }
+            }
+            defer { group.cancelAll() }
+            for (index, track) in tracks.enumerated() {
+                let bytes = try await fetch(track.urls, to: track.file, interruption: interruption) { sample in
+                    tracker.update(index, with: sample)
+                }
+                tracker.complete(index, bytes: bytes)
+            }
         }
+    }
+
+    private func completedSize(for urls: [URL], at local: URL) -> Int64? {
+        guard let checkpoint = TransferCheckpoint.load(for: local), let bytes = checkpoint.completed, bytes > 0,
+              urls.contains(where: { TransferCheckpoint.identity(of: $0) == checkpoint.identity }),
+              TransferCheckpoint.size(of: local) == bytes else { return nil }
+        return bytes
+    }
+
+    private func fetch(_ urls: [URL], to local: URL, interruption: DownloadInterruption?,
+                       report: @escaping @Sendable (TransferMetrics) -> Void) async throws -> Int64 {
+        try Task.checkCancellation()
+        if let bytes = completedSize(for: urls, at: local) {
+            report(.init(receivedBytes: bytes, totalBytes: bytes))
+            return bytes
+        }
+        try await transfer(urls, to: local, interruption: interruption, report: report)
+        let bytes = TransferCheckpoint.size(of: local)
+        guard bytes > 0 else {
+            throw DownKyiError.message("找不到完整的音视频中间文件。")
+        }
+        return bytes
+    }
+
+    private func transfer(_ urls: [URL], to local: URL, interruption: DownloadInterruption?,
+                          report: @escaping @Sendable (TransferMetrics) -> Void) async throws {
         if let aria2 {
-            progress(.receiving(current: index, total: total, metrics: .init()))
-            try await aria2.download(urls, to: local, tempRoot: tempDirectory, userAgent: userAgent, interruption: interruption) {
-                progress(.receiving(current: index, total: total, metrics: $0))
-            }
-            if let url = urls.first {
-                try TransferCheckpoint(identity: TransferCheckpoint.identity(of: url), validator: nil,
-                                       completed: TransferCheckpoint.size(of: local)).save(for: local)
-            }
+            report(.init(ariaState: .waiting))
+            try await aria2.download(urls, to: local, tempRoot: tempDirectory, userAgent: userAgent,
+                                     validationConfiguration: transferConfiguration,
+                                     interruption: interruption, progress: report)
             return
         }
         var lastError: Error?
@@ -299,14 +489,11 @@ struct MediaDownloader {
         }
         for url in candidates {
             try Task.checkCancellation()
-            progress(.receiving(current: index, total: total, metrics: .init()))
+            report(.init())
             do {
                 var request = URLRequest(url: url, timeoutInterval: 45)
                 request.setValue(BilibiliClient.referer, forHTTPHeaderField: "Referer")
                 request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
-                let report: @Sendable (TransferMetrics) -> Void = {
-                    progress(.receiving(current: index, total: total, metrics: $0))
-                }
                 do {
                     try await FileTransfer.run(request, to: local, configuration: transferConfiguration, progress: report)
                 } catch TransferResumeError.invalidRange {

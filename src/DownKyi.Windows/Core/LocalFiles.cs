@@ -66,6 +66,7 @@ public static class LocalFiles
     internal static string? RecoverPublication(string directory, string name, string checkpoint, CancellationToken ct,
         string? source = null)
     {
+        directory = Path.GetFullPath(directory);
         var saved = Read<PublishCheckpoint>(checkpoint);
         if (saved?.Identity is null || source is not null && source != saved.Source ||
             !InDirectory(saved.Target, directory) || !InDirectory(saved.Temporary, directory))
@@ -93,7 +94,17 @@ public static class LocalFiles
             File.Delete(saved.Temporary);
     }
 
-    public static async Task<string> PublishAsync(string source, string directory, string name, string checkpoint, CancellationToken ct)
+    internal static string DirectMuxOutput(Guid id, string directory, string extension) =>
+        Path.Combine(Path.GetFullPath(directory), $".downkyi-{id:N}.part.{extension}");
+
+    internal static void RecordDirectOutput(string source, string temporary, string name, string checkpoint)
+    {
+        FlushFile(temporary);
+        RecordPrepared(source, temporary, name, checkpoint);
+    }
+
+    public static async Task<string> PublishAsync(string source, string directory, string name, string checkpoint,
+        CancellationToken ct, bool tryHardLink = false)
     {
         directory = Path.GetFullPath(directory);
         Directory.CreateDirectory(directory);
@@ -104,20 +115,36 @@ public static class LocalFiles
         bool prepared = false;
         try
         {
-            await using (var input = File.OpenRead(source))
-            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true))
+            ct.ThrowIfCancellationRequested();
+            if (!tryHardLink || !PublishedFileIdentity.TryCreateHardLink(temporary, source))
             {
+                await using var input = File.OpenRead(source);
+                await using var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 64 * 1024, useAsync: true);
                 await input.CopyToAsync(output, ct);
                 output.Flush(flushToDisk: true);
             }
-            var identity = PublishedFileIdentity.Read(temporary) ?? throw new IOException("找不到准备好的成品。");
-            string target = Path.Combine(directory, SafeName(name) + Path.GetExtension(source));
-            var saved = new PublishCheckpoint(source, temporary, target, Identity: identity);
-            Write(checkpoint, saved);
+            else
+                FlushFile(temporary);
+            var saved = RecordPrepared(source, temporary, name, checkpoint);
             prepared = true;
             return MovePrepared(directory, name, checkpoint, saved, ct);
         }
         finally { if (!prepared) File.Delete(temporary); }
+    }
+
+    private static void FlushFile(string path)
+    {
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
+        file.Flush(flushToDisk: true);
+    }
+
+    private static PublishCheckpoint RecordPrepared(string source, string temporary, string name, string checkpoint)
+    {
+        var identity = PublishedFileIdentity.Read(temporary) ?? throw new IOException("找不到准备好的成品。");
+        string target = Path.Combine(Path.GetDirectoryName(temporary)!, SafeName(name) + Path.GetExtension(source));
+        var saved = new PublishCheckpoint(source, temporary, target, Identity: identity);
+        Write(checkpoint, saved);
+        return saved;
     }
 
     private static string MovePrepared(string directory, string name, string checkpoint, PublishCheckpoint saved, CancellationToken ct)

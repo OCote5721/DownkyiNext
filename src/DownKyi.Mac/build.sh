@@ -24,7 +24,6 @@ export TMPDIR="$temp/swift-tmp"
 export CLANG_MODULE_CACHE_PATH="$temp/swift-cache"
 
 options=(
-    --build-system native
     --package-path "$project"
     --scratch-path "$temp/swift-build"
     --cache-path "$temp/swift-cache"
@@ -44,15 +43,21 @@ if [[ $# != 0 ]]; then
     exit 2
 fi
 
-swift build "${options[@]}" --configuration release --product DownKyiMac -Xswiftc -gnone
+deployment_target="$(plutil -extract LSMinimumSystemVersion raw "$project/Info.plist")"
+sdk_version="$(xcrun --sdk macosx --show-sdk-version)"
+# AppKit selects its appearance using the linked SDK, which differs from the deployment target.
+swift build "${options[@]}" --configuration release --product DownKyiMac -Xswiftc -gnone \
+    -Xlinker -platform_version -Xlinker macos -Xlinker "$deployment_target" -Xlinker "$sdk_version"
 binary_dir="$(swift build "${options[@]}" --configuration release --show-bin-path)"
 stage="$(mktemp -d "$temp/package.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 bundle="$stage/DownKyiNext.app"
 mkdir -p "$bundle/Contents/MacOS" "$bundle/Contents/Resources"
 install -m 755 "$binary_dir/DownKyiMac" "$bundle/Contents/MacOS/DownKyiMac"
-cp "$project/Info.plist" "$bundle/Contents/Info.plist"
-cp "$project/Resources/DownKyi.icns" "$bundle/Contents/Resources/DownKyi.icns"
+cp -X "$project/Info.plist" "$bundle/Contents/Info.plist"
+cp -X "$project/Resources/DownKyi.icns" "$bundle/Contents/Resources/DownKyi.icns"
+cp -X "$root/docs/INSTALL.md" "$bundle/Contents/Resources/README.md"
+cp -X "$root/LICENSE" "$bundle/Contents/Resources/LICENSE.txt"
 plutil -lint "$bundle/Contents/Info.plist"
 codesign --force --sign - "$bundle"
 codesign --verify --strict "$bundle"

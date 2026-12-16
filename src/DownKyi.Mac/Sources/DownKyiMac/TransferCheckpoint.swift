@@ -33,12 +33,13 @@ struct TransferCheckpoint: Codable {
         return response.value(forHTTPHeaderField: "Last-Modified")
     }
 
-    static func rangeTotal(in response: HTTPURLResponse, startingAt offset: Int64) -> Int64? {
+    static func rangeTotal(in response: HTTPURLResponse, startingAt offset: Int64,
+                           endingAt end: Int64? = nil) -> Int64? {
         guard let header = response.value(forHTTPHeaderField: "Content-Range"), header.hasPrefix("bytes ") else { return nil }
         let values = header.dropFirst(6).split(whereSeparator: { $0 == "-" || $0 == "/" })
         guard values.count == 3, Int64(values[0]) == offset,
               let last = Int64(values[1]), let total = Int64(values[2]),
-              total > offset, last == total - 1 else { return nil }
+              total > offset, last >= offset, last < total, last == (end ?? (total - 1)) else { return nil }
         return total
     }
 }

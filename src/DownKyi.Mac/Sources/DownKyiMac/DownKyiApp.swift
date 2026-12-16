@@ -5,7 +5,10 @@ import SwiftUI
 @main
 struct DownKyiApp: App {
     @NSApplicationDelegateAdaptor(DownloadAppDelegate.self) private var appDelegate
-    @StateObject private var model = DownloadModel(queueFile: Workspace.temp.appendingPathComponent("queue.json"))
+    @StateObject private var model = DownloadModel(
+        queueFile: Workspace.temp.appendingPathComponent("queue.json"),
+        historyFile: URL.applicationSupportDirectory.appendingPathComponent("DownKyi/history.json")
+    )
     @State private var tab = MainTab.download
     @State private var auxiliaryPage: AuxiliaryPage?
 
@@ -27,32 +30,67 @@ struct DownKyiApp: App {
     }
 }
 
-private final class DownloadAppDelegate: NSObject, NSApplicationDelegate {
-    weak var downloads: DownloadModel?
-
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        false
-    }
-
-    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        guard let downloads, downloads.isDownloading else { return .terminateNow }
-        Task {
-            await downloads.prepareToQuit()
-            sender.reply(toApplicationShouldTerminate: true)
-        }
-        return .terminateLater
-    }
-}
-
 private enum MainWindow: String, Codable {
     case downloads
 }
 
-private enum MainTab { case download, queue, history, settings }
+private enum MainTab: String, CaseIterable {
+    case download = "下载"
+    case queue = "下载队列"
+    case settings = "设置"
+}
+
+private extension AppearancePreference {
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .system: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
+    }
+}
 
 private enum AuxiliaryPage: String {
     case account = "B 站账号"
     case toolbox = "工具箱"
+}
+
+private struct MainTabShortcuts: NSViewRepresentable {
+    let select: (MainTab) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(select: select) }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(labels: MainTab.allCases.map(\.rawValue), trackingMode: .momentary,
+            target: context.coordinator, action: #selector(Coordinator.activate(_:)))
+        control.controlSize = .large
+        if #available(macOS 26, *) {
+            control.segmentDistribution = .fillEqually
+        }
+        return control
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSSegmentedControl, context: Context) -> CGSize? {
+        guard #available(macOS 26, *) else { return nil }
+        // Match the three-tab SwiftUI TabView platter in the Liquid Glass toolbar.
+        return CGSize(width: 219, height: nsView.intrinsicContentSize.height)
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.select = select
+    }
+
+    final class Coordinator: NSObject {
+        var select: (MainTab) -> Void
+
+        init(select: @escaping (MainTab) -> Void) { self.select = select }
+
+        @objc func activate(_ control: NSSegmentedControl) {
+            let index = control.selectedSegment
+            guard MainTab.allCases.indices.contains(index) else { return }
+            select(MainTab.allCases[index])
+        }
+    }
 }
 
 private struct ShowMainWindowButton: View {
@@ -79,43 +117,85 @@ private struct ShowSettingsButton: View {
     }
 }
 
+private struct DevelopmentRibbon: View {
+    var body: some View {
+        let length: CGFloat = 68
+        let edgeOffset: CGFloat = 24
+        ZStack {
+            Path { path in
+                path.move(to: .zero)
+                path.addLine(to: CGPoint(x: edgeOffset, y: 0))
+                path.addLine(to: CGPoint(x: length, y: length - edgeOffset))
+                path.addLine(to: CGPoint(x: length, y: length))
+                path.closeSubpath()
+            }
+            .fill(Color(red: 0.70, green: 0.09, blue: 0.14))
+
+            Text(BuildInfo.current.channelBadge)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(.white)
+                .rotationEffect(.degrees(45))
+                .offset(x: edgeOffset / 4, y: -edgeOffset / 4)
+        }
+        .frame(width: length, height: length)
+        .allowsHitTesting(false)
+        .accessibilityLabel("开发构建")
+    }
+}
+
 private struct MainView: View {
     @ObservedObject var model: DownloadModel
     @Binding var tab: MainTab
     @Binding var auxiliaryPage: AuxiliaryPage?
     @State private var loginVisible = false
     @State private var partFilter = ""
-    @State private var historyToRemove: SavedDownload?
-    @State private var confirmClearHistory = false
+    @State private var settingsSection = SettingsView.Section.general
+    @FocusState private var editingField: DownloadField?
+
+    private enum DownloadField { case link, partFilter }
 
     var body: some View {
-        ZStack {
-            primaryTabs
-                .opacity(auxiliaryPage == nil ? 1 : 0)
-                .disabled(auxiliaryPage != nil)
-                .accessibilityHidden(auxiliaryPage != nil)
-            if let auxiliaryPage { auxiliaryContent(auxiliaryPage) }
+        Group {
+            if let auxiliaryPage {
+                auxiliaryContent(auxiliaryPage)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                primaryTabs
+            }
         }
         .padding(18)
-        .task(id: model.preferences.listenClipboard) {
-            if model.preferences.listenClipboard { await model.watchClipboard() }
+        .overlay(alignment: .topTrailing) {
+            if BuildInfo.current.showsDevelopmentRibbon { DevelopmentRibbon() }
+        }
+        .task(id: model.preferences.clipboardAction) {
+            if model.preferences.clipboardAction != .none { await model.watchClipboard() }
         }
         .toolbar {
+            if auxiliaryPage != nil {
+                ToolbarItem(placement: .principal) {
+                    MainTabShortcuts { next in
+                        tab = next
+                        auxiliaryPage = nil
+                    }
+                    .fixedSize()
+                }
+            }
             ToolbarItem(placement: .automatic) {
                 if model.isLoggedIn {
                     Menu {
                         Button("退出 B 站登录", role: .destructive) { model.logout() }
+                            .disabled(!model.canChangeLogin)
                     } label: {
                         Label("已登录 B 站", systemImage: "person.crop.circle.badge.checkmark")
                     }
-                    .disabled(model.isDownloading || model.isParsingStreams)
                 } else {
                     Button {
                         loginVisible = true
                     } label: {
                         Label("扫码登录 B 站", systemImage: "qrcode")
                     }
-                    .disabled(model.isDownloading || model.isParsingStreams)
+                    .disabled(!model.canChangeLogin)
                 }
             }
             ToolbarItem(placement: .primaryAction) {
@@ -133,6 +213,7 @@ private struct MainView: View {
             }
         }
         .sheet(isPresented: $loginVisible) { LoginView(model: model) }
+        .preferredColorScheme(model.preferences.appearance.colorScheme)
         .alert("FFmpeg 不可用", isPresented: Binding(
             get: { model.ffmpegWarning != nil },
             set: { if !$0 { model.ffmpegWarning = nil } }
@@ -140,7 +221,26 @@ private struct MainView: View {
             Button("继续下载") { warning.proceed() }
             Button("取消", role: .cancel) {}
         } message: { warning in
-            Text("\(warning.message)\n\n继续下载会保留音视频流。修复 FFmpeg 后，可在下载任务中重试混流。")
+            Text("\(warning.message)\n\n继续下载会保留音视频流。修复 FFmpeg 后，可在下载队列中重试混流。")
+        }
+        .alert("再次下载这些项目？", isPresented: Binding(
+            get: { model.redownloadRequest != nil },
+            set: { if !$0 { model.resolveRedownload(confirm: false) } }
+        ), presenting: model.redownloadRequest) { request in
+            Button("重新下载") { model.resolveRedownload(confirm: true) }
+            if !request.pendingNewJobs.isEmpty {
+                Button("仅下载新项目") { model.resolveRedownload(confirm: false, acceptNew: true) }
+            }
+            Button("取消", role: .cancel) { model.resolveRedownload(confirm: false) }
+        } message: { request in
+            let details = [
+                request.queuedJobs.isEmpty ? nil : "\(request.queuedJobs.count) 项已在队列中（含暂停的任务）。",
+                request.savedJobs.isEmpty ? nil : "\(request.savedJobs.count) 项已有成品。",
+                request.sameNameJobs.isEmpty ? nil : "\(request.sameNameJobs.count) 项在下载目录中找到同名媒体文件。",
+                "重新下载会创建独立任务，已有文件会保留。",
+                request.missingFFmpeg.map { "\($0) 继续下载会保留音视频流，修复 FFmpeg 后，可在队列中重试混流。" }
+            ]
+            Text(details.compactMap { $0 }.joined(separator: "\n"))
         }
         .onChange(of: model.isSearching) { searching in
             if searching { partFilter = "" }
@@ -149,12 +249,12 @@ private struct MainView: View {
 
     private var primaryTabs: some View {
         TabView(selection: $tab) {
-            downloadPage.tabItem { Label("下载", systemImage: "arrow.down.circle") }.tag(MainTab.download)
-            queuePage.tabItem { Label("下载任务", systemImage: "list.bullet") }
-                .badge(model.queue.filter { $0.state.isActive }.count)
+            downloadPage.tabItem { Label(MainTab.download.rawValue, systemImage: "arrow.down.circle") }.tag(MainTab.download)
+            DownloadQueueView(model: model).tabItem { Label(MainTab.queue.rawValue, systemImage: "list.bullet") }
                 .tag(MainTab.queue)
-            historyPage.tabItem { Label("下载记录", systemImage: "clock") }.tag(MainTab.history)
-            SettingsView(model: model).tabItem { Label("设置", systemImage: "gearshape") }.tag(MainTab.settings)
+            SettingsView(model: model, section: $settingsSection)
+                .tabItem { Label(MainTab.settings.rawValue, systemImage: "gearshape") }
+                .tag(MainTab.settings)
         }
     }
 
@@ -185,13 +285,21 @@ private struct MainView: View {
             HStack {
                 TextField("B 站链接、BV 号或 av 号", text: $model.input)
                     .accessibilityLabel("B 站链接或编号")
+                    .editableField($editingField, as: .link)
                     .onSubmit { model.search() }
+                    .disabled(model.isSearching || model.isParsingStreams)
                 Button("解析") { model.search() }
-                    .keyboardShortcut(.defaultAction)
+                    .buttonStyle(.borderedProminent)
+                    .tint(model.canSearch ? .blue : .gray)
                     .disabled(!model.canSearch)
+                Button("清空") {
+                    model.clearLookup()
+                    partFilter = ""
+                    editingField = .link
+                }
+                .disabled(!model.canClearLookup)
             }
             .controlSize(.large)
-            .disabled(model.isSearching || model.isParsingStreams)
 
             if model.isSearching {
                 ProgressView("正在解析链接…")
@@ -278,6 +386,7 @@ private struct MainView: View {
             HStack {
                 if item.parts.count > 1 {
                     TextField("搜索分集名称", text: $partFilter)
+                        .editableField($editingField, as: .partFilter, suggestions: true)
                         .frame(maxWidth: 230)
                 }
                 Spacer()
@@ -400,206 +509,16 @@ private struct MainView: View {
                     Text(model.status).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
                 }
                 Spacer()
-                if !model.queue.isEmpty { Button("查看下载任务") { tab = .queue } }
-                Button("下载所选（\(model.selected.count)）") { model.startDownload() }
+                if !model.queue.isEmpty { Button("查看下载队列") { tab = .queue } }
+                Button("下载所选（\(model.selected.count)）") {
+                    Task { await model.startDownload() }
+                }
                     .buttonStyle(.borderedProminent)
                     .disabled(!model.canDownload || model.isParsingStreams)
             }
         }
     }
 
-    private var queuePage: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let error = model.queuePersistenceError {
-                Text(error).foregroundStyle(.secondary).textSelection(.enabled)
-            }
-            if model.queue.isEmpty {
-                Text("加入下载的分集会显示在这里")
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HStack {
-                    Button("暂停全部") { model.pauseAll() }
-                        .disabled(!model.queue.contains { $0.state == .running || $0.state == .waiting })
-                    Button("继续全部") { model.resumeAll() }
-                        .disabled(!model.queue.contains { $0.state == .paused })
-                    Button("取消全部", role: .destructive) { model.cancelAll() }
-                        .disabled(!model.queue.contains { $0.state.isActive })
-                    Spacer()
-                    Button("清除已结束任务") { model.clearFinishedJobs() }
-                        .disabled(model.queue.allSatisfy {
-                            $0.state.isActive || $0.retryDirectory != nil || $0.canRetryAttachments || $0.canRetryTransfer
-                        })
-                }
-                List(model.queue) { job in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(job.title).font(.headline).lineLimit(2)
-                                if let details = job.mediaDetails {
-                                    Text(details).font(.callout).foregroundStyle(.secondary)
-                                }
-                                Text(job.status).font(.callout).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if job.state == .waiting || job.state == .running {
-                                Button("暂停") { model.pause(job.id) }
-                            }
-                            if job.state == .paused {
-                                Button("继续") { model.resume(job.id) }
-                            }
-                            if job.state.isActive && job.state != .cancelling {
-                                Button("取消", role: .cancel) { model.cancel(job.id) }
-                            }
-                        }
-                        if job.state == .running {
-                            if let fraction = job.fraction { ProgressView(value: fraction) }
-                            else { ProgressView().progressViewStyle(.linear) }
-                        }
-                        if let metrics = job.metrics {
-                            HStack {
-                                Text(metrics.sizeLabel)
-                                Spacer()
-                                TimelineView(.periodic(from: .now, by: 0.5)) { context in
-                                    Text(metrics.speedLabel(at: context.date))
-                                }
-                            }
-                            .font(.callout.monospacedDigit())
-                            .foregroundStyle(.secondary)
-                        }
-                        if !job.errors.isEmpty {
-                            DisclosureGroup("失败详情") {
-                                Text(job.errors.joined(separator: "\n")).textSelection(.enabled)
-                            }
-                        }
-                        if let directory = job.retryDirectory, job.state == .failed {
-                            HStack {
-                                Button("重试混流") { model.retryMix(job.id) }
-                                Button("查看中间文件") { NSWorkspace.shared.open(directory) }
-                            }
-                        }
-                        if job.canRetryAttachments && job.state == .failed {
-                            Button("重试附件") { model.retryAttachments(job.id) }
-                        }
-                        if job.canRetryTransfer && job.state == .failed {
-                            HStack {
-                                Button("继续下载") { model.retryTransfer(job.id) }
-                                Button("放弃续传", role: .destructive) { model.cancel(job.id) }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 6)
-                }
-            }
-        }
-    }
-
-    @ViewBuilder private var historyPage: some View {
-        if model.history.isEmpty {
-            VStack(spacing: 10) {
-                Image(systemName: "clock").font(.system(size: 32))
-                Text("已保存的视频会显示在这里")
-            }
-            .foregroundStyle(.secondary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Picker("排序", selection: $model.preferences.historySort) {
-                        ForEach(HistorySort.allCases) { Text($0.label).tag($0) }
-                    }
-                    .fixedSize()
-                    Spacer()
-                    Button("清空记录…") { confirmClearHistory = true }
-                }
-                List(model.sortedHistory) { file in
-                    HistoryRow(file: file) { historyToRemove = file }
-                }
-            }
-            .alert("清空下载记录？", isPresented: $confirmClearHistory) {
-                Button("取消", role: .cancel) {}
-                Button("清空记录", role: .destructive) { model.clearHistory() }
-            } message: {
-                Text("已保存的文件会保留在原目录。")
-            }
-            .alert("移除下载记录？", isPresented: Binding(
-                get: { historyToRemove != nil },
-                set: { if !$0 { historyToRemove = nil } }
-            ), presenting: historyToRemove) { entry in
-                Button("取消", role: .cancel) {}
-                Button("移除记录", role: .destructive) { model.removeHistory(entry) }
-            } message: { entry in
-                Text(entry.url.lastPathComponent)
-            }
-        }
-    }
-}
-
-private struct HistoryRow: View {
-    let file: SavedDownload
-    let remove: () -> Void
-    @State private var metadata: FileMetadata?
-
-    private struct FileMetadata: Sendable {
-        let exists: Bool
-        let size: Int?
-    }
-
-    private static let fileLookups: OperationQueue = {
-        let queue = OperationQueue()
-        queue.qualityOfService = .utility
-        queue.maxConcurrentOperationCount = 4
-        return queue
-    }()
-
-    private var details: String {
-        let date = file.date.formatted(date: .abbreviated, time: .shortened)
-        guard let metadata else { return date }
-        guard metadata.exists else { return date + " · 文件已移动或删除" }
-        guard let size = metadata.size else { return date }
-        return date + " · " + ByteCountFormatter.string(fromByteCount: Int64(size), countStyle: .file)
-    }
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(file.url.lastPathComponent).lineLimit(2)
-                Text(details).foregroundStyle(.secondary)
-            }
-            Spacer()
-            Button("打开文件") { NSWorkspace.shared.open(file.url) }
-                .disabled(metadata?.exists != true)
-            Menu("更多") {
-                Button("在 Finder 中显示") {
-                    NSWorkspace.shared.activateFileViewerSelecting([file.url])
-                }.disabled(metadata?.exists != true)
-                Button("移除记录…", role: .destructive, action: remove)
-            }
-            .fixedSize()
-        }
-        .padding(.vertical, 4)
-        .task(id: file.date) {
-            guard !Task.isCancelled else { return }
-            metadata = nil
-            let result = await Self.readMetadata(file.url)
-            if !Task.isCancelled { metadata = result }
-        }
-    }
-
-    private static func readMetadata(_ url: URL) async -> FileMetadata {
-        await withCheckedContinuation { continuation in
-            fileLookups.addOperation {
-                let metadata: FileMetadata
-                do {
-                    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                    metadata = FileMetadata(exists: true, size: size)
-                } catch {
-                    metadata = FileMetadata(exists: FileManager.default.fileExists(atPath: url.path), size: nil)
-                }
-                continuation.resume(returning: metadata)
-            }
-        }
-    }
 }
 
 private struct CoverView: View {

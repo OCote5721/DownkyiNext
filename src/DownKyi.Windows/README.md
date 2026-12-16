@@ -6,9 +6,9 @@
 
 ## 使用
 
-- 在「下载」页粘贴视频、番剧或课程链接，或输入 BV、av、ss、ep、md 号。选好分集后可以先解析所选分集，或按默认偏好直接开始下载。
-- 启动后托盘图标会常驻。关闭主窗口后仍可继续下载，点击托盘图标可恢复窗口。重新打开应用时，队列会恢复已发布的成品，未完成的部分可以继续处理。若混流或保存失败，可在该任务中重试并打开中间文件。
-- 「下载记录」可打开成品、在资源管理器中定位或移除记录。移除记录后，原文件仍保留在下载目录。
+- 在「下载」页粘贴视频、番剧或课程链接，或输入 BV、av、ss、ep、md 号。按 Enter 或点「解析」。选好分集后可以先解析所选分集，或按默认偏好直接开始下载。
+- 启动后托盘图标会常驻。关闭主窗口后仍可继续下载，点击托盘图标可恢复窗口。托盘菜单提供「显示主窗口」和「退出」。退出时会检查队列保存结果。
+- 「下载队列」同时显示已完成和未完成任务，可打开成品、查看文件记录或清除已完成任务。清除记录会保留下载文件。混流或保存失败时可重试，也可为该任务更换成品目录。
 - 工具栏提供扫码登录与「更多」菜单。账号内容包括收藏夹、追番追剧、稍后再看、观看历史和 UP 主投稿。工具箱支持本地混流、提取 ASS 或 SRT 字幕、提取音视频、淡化水印、AV/BV 互转和弹幕 UID 候选查询。
 - 在「设置 → 常规」设置下载目录和封装格式。新任务默认使用 MKV。在「设置 → 视频」选择字幕和弹幕的 ASS 或 SRT 格式。MKV 可分别选择内嵌，MP4 下载任务保存独立字幕和弹幕文件。
 - 在「设置 → 常规 → 外观」选择跟随系统、浅色或深色。`Ctrl+,` 打开设置，`Ctrl+L` 聚焦链接输入。
@@ -19,26 +19,20 @@
 
 在「设置 → 网络 → 下载器」设置本机中转目录，内建下载器和外部 Aria2 共用此设置。留空时使用 `%LOCALAPPDATA%\DownKyi.Windows\Transfers`。
 
+中转目录和成品目录位于支持硬链接的同一个卷时，应用在中转目录混流，再通过硬链接交付成品。跨卷时则直接写到目标目录的临时文件，混流成功后再改为正式名称。已有完整混流文件的任务会复用成品。目标盘中途断开时，恢复后可用中转目录的音视频流重试。
+
 选择「外部 Aria2」后，填写 RPC 地址和密钥，再点「测试 RPC 连接」。环回 RPC 可将「服务器共享目录」留空。远程服务需要填写同一个中转目录在服务器一侧的绝对路径。
 
 ## 构建与分发
 
-需要 .NET 10 SDK x64。项目还原时会获取固定版本的 Windows App SDK，无需安装 Visual Studio。以下命令从仓库根目录运行。
+需要 .NET 10 SDK x64。项目还原时会获取固定版本的 Windows App SDK。构建、测试和发布命令见项目根目录 [AGENTS.md 的 Windows 命令](../../AGENTS.md#windows-命令)。
 
-```powershell
-dotnet build .\src\DownKyi.Windows\DownKyi.Windows.slnx
-dotnet run --project .\src\DownKyi.Windows\Tests\DownKyi.Windows.Tests.csproj
-.\src\DownKyi.Windows\publish.ps1
-```
+原生版的界面验收可参考 [界面规范](../../docs/UI_STYLE.md)和[已归档的同步记录](../../docs/history/NATIVE_SYNC_LOG.md)。
 
-测试使用固定的 B 站和 Aria2 响应，并通过本机 FFmpeg 生成短媒体样本。发布脚本生成框架依赖版 `tmp\DownKyi.Windows-win-x64.zip`。应用启动时使用目标电脑上已安装的共享运行时。
+测试使用固定的 B 站和 Aria2 响应，并通过本机 FFmpeg 生成短媒体样本。构建与测试中间文件写入 `tmp\windows-build`，框架依赖 ZIP 默认发布到 `release\DownKyi.Windows-win-x64.zip`。
 
-### Native AOT 测试发布
+### Native AOT 发布
 
-需要 Visual Studio Build Tools 中的 C++ 链接器和 Windows SDK。发布配置生成 `release\DownKyiNext.Windows-0.1.0-win-x64`，构建文件写入 `tmp\windows-build`。
+需要 Visual Studio Build Tools 中的 C++ 链接器和 Windows SDK。从项目根目录运行 `.\src\DownKyi.Windows\publish-dev.ps1`。脚本为每次成功交付的 Dev 成品分配构建号，输出到 `release\DownKyiNext.Windows-<版本>-dev-build<编号>-win-x64`，并更新 `release\BUILD_INFO.md`。可用 `-Verification` 随成品记录已完成的验证。AOT 版包含 .NET 运行时代码，仍使用目标电脑上已安装的 Windows App Runtime 2.7.0 x64。成品随附运行说明和项目许可。
 
-```powershell
-dotnet publish .\src\DownKyi.Windows\App\DownKyi.Windows.csproj -c Release -p:PublishProfile=NativeAot --artifacts-path .\tmp\windows-build
-```
-
-AOT 版包含所需的 .NET 运行时代码，并继续使用目标电脑上已安装的 Windows App Runtime 2.7.0 x64。
+本轮 Windows 开发成品为 `0.1.0 · Dev · Build 15`，后续 Dev 成品从 16 起递增。版本、渠道和构建号显示在「设置 → 关于」。打包 Beta 时明确设置 `DownKyiBuildChannel=beta` 和对应的 `DownKyiBetaNumber`，打包正式版时使用 `DownKyiBuildChannel=stable`。

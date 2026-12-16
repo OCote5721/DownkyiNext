@@ -222,17 +222,24 @@ struct ToolboxView: View {
     @State private var outputURL: URL?
     @State private var status = ""
     @State private var processing: Task<Void, Never>?
+    @FocusState private var editingField: ToolboxField?
+
+    private enum ToolboxField { case identifier, hash, x, y, width, height }
+
+    private func editable<Field: View>(_ fieldView: Field, field: ToolboxField) -> some View {
+        fieldView.editableField($editingField, as: field)
+    }
 
     var body: some View {
         Form {
             Section("AV / BV 互转") {
-                TextField("编号或视频链接", text: $idInput)
+                editable(TextField("编号或视频链接", text: $idInput), field: .identifier)
                     .onSubmit { convertID() }
                 Button("转换") { convertID() }.disabled(idInput.isEmpty)
                 if !idOutput.isEmpty { Text(idOutput).textSelection(.enabled) }
             }
             Section("弹幕发送者") {
-                TextField("弹幕发送者哈希", text: $hash)
+                editable(TextField("弹幕发送者哈希", text: $hash), field: .hash)
                 Button("查找匹配 UID") { findSender() }.disabled(hash.isEmpty || lookup != nil)
                 if !candidates.isEmpty { Text(candidates).textSelection(.enabled) }
             }
@@ -248,10 +255,10 @@ struct ToolboxView: View {
                 }
                 if action == .delogo {
                     HStack {
-                        TextField("X", value: $x, format: .number)
-                        TextField("Y", value: $y, format: .number)
-                        TextField("宽", value: $width, format: .number)
-                        TextField("高", value: $height, format: .number)
+                        editable(TextField("X", value: $x, format: .number), field: .x)
+                        editable(TextField("Y", value: $y, format: .number), field: .y)
+                        editable(TextField("宽", value: $width, format: .number), field: .width)
+                        editable(TextField("高", value: $height, format: .number), field: .height)
                     }.disabled(processing != nil)
                 }
                 if action == .mux { mixControls.disabled(processing != nil) }

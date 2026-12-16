@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct Attachment {
@@ -8,14 +9,59 @@ struct Attachment {
     var isDanmaku = false
     var subtitleID: String?
 
-    func save(as name: String, to folder: URL, staging: URL = Workspace.temp) throws -> URL {
-        let manager = FileManager.default
-        let directory = staging.appendingPathComponent("attachment-\(UUID().uuidString)", isDirectory: true)
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
-        defer { try? manager.removeItem(at: directory) }
-        let output = directory.appendingPathComponent("attachment.\(extensionName)")
-        try data.write(to: output)
-        return try MediaDownloader.moveResult(output, name: name + suffix, into: folder)
+    func save(as name: String, to folder: URL, in work: URL, label: String, key: String) throws -> URL {
+        let publication = AttachmentPublication(key: key, label: label, name: name + suffix, fileExtension: extensionName)
+        return try publication.save(data, in: work, to: folder)
+    }
+}
+
+struct AttachmentPublication: Codable {
+    let key: String
+    let label: String
+    let name: String
+    let fileExtension: String
+
+    private static let descriptor = "attachment.json"
+
+    private static func prefix(for work: URL) -> String { "attachment-\(work.lastPathComponent)-" }
+
+    private func directory(in work: URL) -> URL {
+        let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
+        return work.appendingPathComponent(Self.prefix(for: work) + digest, isDirectory: true)
+    }
+
+    func save(_ data: Data, in work: URL, to folder: URL) throws -> URL {
+        let directory = directory(in: work)
+        if let recovered = MediaPublication.recover(in: directory, to: folder) { return recovered }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let local = directory.appendingPathComponent("attachment.\(fileExtension)")
+        try data.write(to: local, options: .atomic)
+        try JSONEncoder().encode(self).write(to: directory.appendingPathComponent(Self.descriptor), options: .atomic)
+        return try MediaPublication.publish(local, as: name, in: directory, to: folder)
+    }
+
+    static func restore(_ job: inout DownloadJob, in work: URL) {
+        for directory in directories(in: work) {
+            guard let data = try? Data(contentsOf: directory.appendingPathComponent(descriptor)),
+                  let entry = try? JSONDecoder().decode(Self.self, from: data),
+                  let output = MediaPublication.recover(in: directory, to: job.folder) else { continue }
+            if job.savedAttachments == nil { job.savedAttachments = [:] }
+            if let previous = job.savedAttachments?[entry.key], previous != output {
+                job.outputs.removeAll { $0 == previous }
+            }
+            job.savedAttachments?[entry.key] = output
+            if !job.outputs.contains(output) { job.outputs.append(output) }
+            if entry.label == "封面" || entry.label == "弹幕" { job.completedAttachments.insert(entry.label) }
+        }
+    }
+
+    static func cleanStaging(in work: URL, to folder: URL) {
+        for directory in directories(in: work) { MediaPublication.cleanStaging(in: directory, to: folder) }
+    }
+
+    private static func directories(in work: URL) -> [URL] {
+        let children = try? FileManager.default.contentsOfDirectory(at: work, includingPropertiesForKeys: nil)
+        return (children ?? []).filter { $0.lastPathComponent.hasPrefix(prefix(for: work)) }
     }
 }
 

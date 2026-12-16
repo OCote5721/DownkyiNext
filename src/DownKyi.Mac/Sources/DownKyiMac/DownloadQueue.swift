@@ -3,7 +3,7 @@ import Foundation
 struct DownloadKey: Hashable, Codable {
     let kind: String
     let cid: Int64
-    let folder: String
+    var folder: String
     let quality: Int?
     let codec: Int?
     let audio: Int?
@@ -17,10 +17,12 @@ struct DownloadKey: Hashable, Codable {
     var subtitleFormat: TextExportFormat?
     var danmakuFormat: TextExportFormat?
     var embedsOnlySubtitles: Bool?
+
+    func isSamePart(as other: DownloadKey) -> Bool { kind == other.kind && cid == other.cid }
 }
 
 enum QueueState: Equatable {
-    case waiting, running, pausing, paused, cancelling, completed, failed, cancelled
+    case waitingForSave, waiting, running, pausing, paused, cancelling, cancellationPending, changingFolder, failed, cancelled
 
     var isActive: Bool {
         self == .waiting || self == .running || self == .pausing || self == .paused || self == .cancelling
@@ -30,25 +32,53 @@ enum QueueState: Equatable {
 struct QueuedDownload: Identifiable {
     let id: UUID
     let title: String
+    var submittedAt = Date.distantPast
     var state = QueueState.waiting
     var status = "等待下载"
     var fraction: Double?
     var metrics: TransferMetrics?
+    var transferSize: TransferSize?
+    var isTransferring = false
+    var isFinishingMedia = false
+    var externalState: AriaTransferState?
+    var isRequestingExternalResume = false
     var errors: [String] = []
     var retryDirectory: URL?
     var canRetryAttachments = false
     var canRetryTransfer = false
+    var canRetryHistory = false
     var mediaDetails: String?
+
+    var canPause: Bool {
+        state == .waiting || (state == .running && externalState != .paused)
+    }
+
+    var canResume: Bool {
+        state == .paused || (state == .running && externalState == .paused && !isRequestingExternalResume)
+    }
+
+    var canCancelInBulk: Bool {
+        state == .waitingForSave || (state.isActive && state != .cancelling) || state == .cancellationPending
+    }
+
+    var canCancel: Bool { canCancelInBulk || canRetryTransfer }
+
+    var canClear: Bool {
+        state == .cancelled || (state == .failed && retryDirectory == nil
+            && !canRetryAttachments && !canRetryTransfer && !canRetryHistory)
+    }
+
+    var canRemove: Bool { state == .failed || state == .cancelled }
 }
 
 struct DownloadJob: Codable {
     let id: UUID
-    let key: DownloadKey
+    var key: DownloadKey
     let item: MediaItem
     let part: MediaPart
     var options: DownloadPreferences
     var selection: PlaybackSelection?
-    let folder: URL
+    var folder: URL
     var outputs: [URL] = []
     var completedAttachments: Set<String> = []
     var mediaOutput: URL?
@@ -57,8 +87,15 @@ struct DownloadJob: Codable {
     var retryAttachments: Bool?
     var retryTransfer: Bool?
     var savedAttachments: [String: URL]?
+    var outputsAreComplete: Bool?
+    var submittedAt: Date?
+    var progressFraction: Double?
+    var transferSize: TransferSize?
+    var terminalFailure: Bool?
+    var cancellationRequested: Bool?
     var interruption = DownloadInterruption()
 
+    var title: String { item.parts.count == 1 ? item.title : "\(item.title) · P\(part.number) \(part.title)" }
     var mediaDetails: String? { selection?.details(for: options.content) }
 
     var hasOutstandingAttachments: Bool {
@@ -69,13 +106,15 @@ struct DownloadJob: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case id, key, item, part, options, selection, folder, outputs, completedAttachments, mediaOutput, embeddedSubtitleLanguage, retryError
-        case retryAttachments, retryTransfer, savedAttachments
+        case retryAttachments, retryTransfer, savedAttachments, outputsAreComplete
+        case submittedAt, progressFraction, transferSize, terminalFailure, cancellationRequested
     }
 }
 
 final class DownloadInterruption: @unchecked Sendable {
     private let lock = NSLock()
     private var paused = false
+    private var pauseFailure: String?
 
     var shouldPause: Bool {
         lock.lock()
@@ -86,6 +125,19 @@ final class DownloadInterruption: @unchecked Sendable {
     func setPaused(_ value: Bool) {
         lock.lock()
         paused = value
+        pauseFailure = nil
+        lock.unlock()
+    }
+
+    var pauseError: String? {
+        lock.lock()
+        defer { lock.unlock() }
+        return pauseFailure
+    }
+
+    func setPauseError(_ error: String?) {
+        lock.lock()
+        pauseFailure = error
         lock.unlock()
     }
 }

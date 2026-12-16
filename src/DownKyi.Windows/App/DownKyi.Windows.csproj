@@ -3,6 +3,8 @@
     <OutputType>WinExe</OutputType>
     <Product>DownKyi Next</Product>
     <Version>0.1.0</Version>
+    <DownKyiBuildNumber Condition="'$(DownKyiBuildNumber)' == ''">15</DownKyiBuildNumber>
+    <DownKyiBuildChannel Condition="'$(DownKyiBuildChannel)' == ''">dev</DownKyiBuildChannel>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <SupportedOSPlatformVersion>10.0.22000.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
@@ -26,6 +28,19 @@
     <ApplicationIcon>Assets/DownKyi.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
+    <AssemblyMetadata Include="DownKyiBuildNumber" Value="$(DownKyiBuildNumber)" />
+    <AssemblyMetadata Include="DownKyiBuildChannel" Value="$(DownKyiBuildChannel)" />
+    <AssemblyMetadata Include="DownKyiBetaNumber" Value="$(DownKyiBetaNumber)" Condition="'$(DownKyiBuildChannel)' == 'beta'" />
+  </ItemGroup>
+  <Target Name="ValidateBuildIdentity" BeforeTargets="GenerateAssemblyInfo">
+    <Error Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(DownKyiBuildNumber)', '^[1-9][0-9]*$'))"
+      Text="DownKyiBuildNumber must be a positive integer." />
+    <Error Condition="'$(DownKyiBuildChannel)' != 'dev' and '$(DownKyiBuildChannel)' != 'beta' and '$(DownKyiBuildChannel)' != 'stable'"
+      Text="DownKyiBuildChannel must be dev, beta, or stable." />
+    <Error Condition="'$(DownKyiBuildChannel)' == 'beta' and !$([System.Text.RegularExpressions.Regex]::IsMatch('$(DownKyiBetaNumber)', '^[1-9][0-9]*$'))"
+      Text="DownKyiBetaNumber must be a positive integer for beta builds." />
+  </Target>
+  <ItemGroup>
     <!-- Preserve the shared System.Drawing dependency used by QRCoder in the regular build. -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App.WindowsForms" Condition="'$(PublishAot)' != 'true'" />
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
@@ -33,6 +48,8 @@
     <PackageReference Include="QRCoder" Version="1.7.0" />
     <ProjectReference Include="../Core/DownKyi.Windows.Core.csproj" />
     <None Update="Assets/DownKyi.ico" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../LICENSE" Link="LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../../../docs/INSTALL.md" Link="README.md" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
   <Target Name="FilterNativeLanguageResources" AfterTargets="ComputeResolvedFilesToPublishList">
     <!-- WinUI MUI files are native payloads outside the .NET satellite assembly filter. -->
