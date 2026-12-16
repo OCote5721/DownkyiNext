@@ -1,4 +1,6 @@
-# DownKyi Next 0.1.0 · Windows
+# DownKyi Next · WinUI 3 历史归档
+
+> 本工程已停止维护。下文保留归档时的环境、行为和旧路径，仅供历史查阅。旧发布脚本会写入交付目录，请勿在当前工作区执行。Windows 端的开发和打包使用 [Wails 3](../../src/DownKyi.Wails/README.md)。
 
 适用于 Windows 11 x64。运行需要 [Windows App Runtime 2.7.0 x64](https://learn.microsoft.com/windows/apps/windows-app-sdk/downloads)。缺少兼容版本时，启动提示会提供微软下载页面。普通 C# 发布版还需要 [.NET Desktop Runtime 10 x64](https://dotnet.microsoft.com/download/dotnet/10.0)。
 
@@ -25,7 +27,7 @@
 
 ## 构建与分发
 
-需要 .NET 10 SDK x64。项目还原时会获取固定版本的 Windows App SDK。构建、测试和发布命令见项目根目录 [AGENTS.md 的 Windows 命令](../../AGENTS.md#windows-命令)。
+需要 .NET 10 SDK x64。项目还原时会获取固定版本的 Windows App SDK。历史构建、测试和发布命令见[原生版命令归档](../../docs/history/NATIVE_COMMANDS.md)。
 
 原生版的界面验收可参考 [界面规范](../../docs/UI_STYLE.md)和[已归档的同步记录](../../docs/history/NATIVE_SYNC_LOG.md)。
 

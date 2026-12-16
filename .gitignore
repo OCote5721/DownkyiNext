@@ -18,3 +18,15 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+
+# WinUI 3 历史源码纳入版本管理，构建目录保持本地
+!/archive/DownKyi.Windows/
+
+# 本机资料与含个人路径的原始验收截图
+/tests/ui-reference/macos-build-48/
+queue.json
+session.dat
+*.pfx
+*.p12
+*.key
+*.pem
