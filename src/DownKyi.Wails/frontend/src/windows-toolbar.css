@@ -1,69 +1,120 @@
-/* The Windows title bar is rendered in WebView2. Keep caption buttons and
-   draggable areas separate from the glass surfaces. */
+/* The Windows title bar is rendered in WebView2. Match macOS 26's calm,
+   symmetrical Liquid Glass capsule while keeping caption buttons and
+   draggable regions separate. */
+.app-shell[data-platform='windows'] {
+  --glass-surface: rgba(255, 255, 255, .58);
+  --glass-surface-hover: rgba(255, 255, 255, .78);
+  --glass-rim: rgba(0, 0, 0, .09);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .88), inset 0 -.5px 0 rgba(255, 255, 255, .45);
+  --glass-shadow: 0 2px 8px rgba(0, 0, 0, .06), 0 .5px 1px rgba(0, 0, 0, .06);
+  --glass-pill: rgba(255, 255, 255, .94);
+  --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .5), rgba(255, 255, 255, 0));
+  --glass-pill-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, .1), 0 .5px 1px rgba(0, 0, 0, .06);
+  --glass-tab-hover: rgba(0, 0, 0, .045);
+}
+.app-shell[data-platform='windows'][data-theme='dark'] {
+  --glass-surface: rgba(66, 65, 63, .72);
+  --glass-surface-hover: rgba(84, 83, 80, .82);
+  --glass-rim: rgba(255, 255, 255, .13);
+  --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .15), inset 0 -.5px 0 rgba(255, 255, 255, .05);
+  --glass-shadow: 0 2px 8px rgba(0, 0, 0, .28), 0 .5px 1px rgba(0, 0, 0, .22);
+  --glass-pill: rgba(112, 111, 108, .58);
+  --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
+  --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 3px rgba(0, 0, 0, .24);
+  --glass-tab-hover: rgba(255, 255, 255, .07);
+}
+@media (prefers-color-scheme: dark) {
+  .app-shell[data-platform='windows'][data-theme='system'] {
+    --glass-surface: rgba(66, 65, 63, .72);
+    --glass-surface-hover: rgba(84, 83, 80, .82);
+    --glass-rim: rgba(255, 255, 255, .13);
+    --glass-specular: inset 0 1px 0 rgba(255, 255, 255, .15), inset 0 -.5px 0 rgba(255, 255, 255, .05);
+    --glass-shadow: 0 2px 8px rgba(0, 0, 0, .28), 0 .5px 1px rgba(0, 0, 0, .22);
+    --glass-pill: rgba(112, 111, 108, .58);
+    --glass-pill-sheen: linear-gradient(180deg, rgba(255, 255, 255, .07), rgba(255, 255, 255, 0));
+    --glass-pill-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 3px rgba(0, 0, 0, .24);
+    --glass-tab-hover: rgba(255, 255, 255, .07);
+  }
+}
+
 [data-platform='windows'] .titlebar {
-  --rim: color-mix(in srgb, var(--text) 16%, transparent);
-  --glint: color-mix(in srgb, var(--surface) 45%, white);
-  background:
-    radial-gradient(ellipse 46% 150% at 45% -60%, color-mix(in srgb, var(--accent) 9%, transparent), transparent),
-    linear-gradient(105deg, var(--titlebar), var(--surface));
+  background: var(--titlebar);
 }
 [data-platform='windows'] :is(.primary-tabs, .toolbar-button) {
-  border: 1px solid var(--rim);
-  background:
-    radial-gradient(ellipse at 24% -25%, #fff4, transparent 64%),
-    linear-gradient(155deg, #fff1, transparent 53%, #00000008),
-    color-mix(in srgb, var(--toolbar-fill) 72%, transparent);
-  backdrop-filter: blur(18px) saturate(155%);
-  box-shadow: inset 0 1px 1px #ffffff52, inset 0 -1px 1px #ffffff18, 0 2px 5px #00000012;
+  border: 1px solid var(--glass-rim);
+  background: var(--glass-surface);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+  box-shadow: var(--glass-specular), var(--glass-shadow);
 }
 [data-platform='windows'] .primary-tabs {
   position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 219px;
+  padding: 3px;
 }
 [data-platform='windows'] .primary-tabs::before {
   content: '';
   position: absolute;
-  inset: 2px auto 2px 2px;
-  width: calc((100% - 4px) / 3);
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / 3);
   border-radius: inherit;
   pointer-events: none;
   opacity: 0;
-  background: linear-gradient(155deg, #ffffff26, transparent 55%), var(--selected);
-  box-shadow: inset 0 1px 1px #fff6, inset 0 0 0 1px #fff2, 0 1px 3px #0002;
-  transition: transform 240ms cubic-bezier(.22,.85,.28,1.08), opacity 120ms;
+  background: var(--glass-pill-sheen), var(--glass-pill);
+  box-shadow: var(--glass-pill-shadow);
+  transition: transform 200ms cubic-bezier(.2, .8, .2, 1), opacity 120ms ease;
 }
 [data-platform='windows'] .primary-tabs:has(.selected)::before { opacity: 1; }
 [data-platform='windows'] .primary-tabs:has(:nth-child(2).selected)::before { transform: translateX(100%); }
 [data-platform='windows'] .primary-tabs:has(:nth-child(3).selected)::before { transform: translateX(200%); }
-[data-platform='windows'] .primary-tabs button { position: relative; padding: 0; }
-[data-platform='windows'] .primary-tabs button.selected { background: transparent; box-shadow: none; }
-[data-platform='windows'] .primary-tabs button:not(.selected):hover { background: #ffffff1c; }
+[data-platform='windows'] .primary-tabs button {
+  position: relative;
+  height: 28px;
+  padding: 0;
+  color: color-mix(in srgb, var(--text) 82%, transparent);
+  transition: color 140ms ease, background-color 140ms ease;
+}
+[data-platform='windows'] .primary-tabs button.selected {
+  color: var(--text);
+  background: transparent;
+  box-shadow: none;
+}
+[data-platform='windows'] .primary-tabs button:not(.selected):hover {
+  color: var(--text);
+  background: var(--glass-tab-hover);
+}
 [data-platform='windows'] .toolbar-button {
-  transition: transform 140ms ease, background-color 140ms ease;
-  background-color: color-mix(in srgb, var(--toolbar-button-fill) 68%, transparent);
+  transition: background-color 140ms ease, transform 120ms ease;
 }
 [data-platform='windows'] .toolbar-button:is(:hover, [aria-expanded='true']) {
-  background-color: color-mix(in srgb, var(--toolbar-button-fill) 83%, var(--glint));
-  transform: translateY(-1px);
+  background: var(--glass-surface-hover);
 }
-[data-platform='windows'] .toolbar-button:active { transform: scale(.94); }
+[data-platform='windows'] .toolbar-button:active {
+  transform: scale(.96);
+}
 @media (max-width: 670px) {
   [data-platform='windows'] .toolbar-actions { gap: 5px; right: 5px; }
   [data-platform='windows'] .caption-buttons button { width: 29px; padding-inline: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   [data-platform='windows'] .primary-tabs::before,
+  [data-platform='windows'] .primary-tabs button,
   [data-platform='windows'] .toolbar-button { transition: none; }
-  [data-platform='windows'] .toolbar-button:is(:hover, :active, [aria-expanded='true']) { transform: none; }
+  [data-platform='windows'] .toolbar-button:active { transform: none; }
 }
 @media (prefers-reduced-transparency: reduce), (forced-colors: active) {
   [data-platform='windows'] :is(.primary-tabs, .toolbar-button) {
     background: var(--toolbar-fill);
+    -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: none;
   }
-  [data-platform='windows'] .primary-tabs::before { background: var(--selected); }
+  [data-platform='windows'] .primary-tabs::before {
+    background: var(--selected);
+    box-shadow: none;
+  }
 }
 @media (forced-colors: active) {
   [data-platform='windows'] .primary-tabs button.selected { outline: 2px solid Highlight; }
