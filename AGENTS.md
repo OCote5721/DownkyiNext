@@ -1,65 +1,38 @@
 # DownKyi Next 项目指南
 
-## 目录结构
+## 维护范围
 
-```text
-DownKyiNext/
-├── AGENTS.md                   项目工作指南
-├── README.md                   项目入口
-├── docs/
-│   ├── SPEC.md                  产品规格
-│   ├── ARCHITECTURE.md          两端实现地图
-│   ├── CROSS_PLATFORM.md        双端行为规范
-│   ├── PLANS.md                 计划索引
-│   ├── SYNC_LOG.md              按 SYNC 编号维护的同步记录
-│   └── plans/                   具体计划和原始交接清单
-├── src/
-│   ├── DownKyi.Mac/              Swift 源码和平台测试
-│   └── DownKyi.Windows/          C# 源码和平台测试
-├── tests/
-│   └── fixtures/                双端共用测试数据
-├── tmp/                        项目临时文件
-├── release/                    交付成品
-└── archive/                    上游参考与历史构建
+- 唯一开发入口是 [src/DownKyi.Wails/](src/DownKyi.Wails/README.md)。macOS 和 Windows 共用 Go 核心与 Vue、TypeScript 前端。窗口、菜单、对话框、文件和凭据等平台差异放在平台入口。
+- [SwiftUI 源码](src/DownKyi.Mac/)和本机 `release/DownKyiNext.app` 仅用于界面与交互对照。保留原样，不安排开发、构建、测试或发布。
+- [WinUI 3](archive/DownKyi.Windows/)已完整归档，不参与开发、构建或验收。Windows 需求统一在 Wails 工程处理。历史资料中的命令、计划、版本和双端同步流程均已停用。
+- 旧版数据兼容由 Wails 维护。保留旧配置目录名和迁移逻辑。格式变更覆盖缺失字段、迁移失败和重启恢复，使用脱敏副本或合成样本。
+
+## 文档与目录
+
+- [架构](docs/ARCHITECTURE.md)记录入口和数据流，[规格](docs/SPEC.md)记录产品行为，[界面规范](docs/UI_STYLE.md)记录交互和验收条件。行为或结构改变时同步相应文档。
+- [CHANGELOG.md](CHANGELOG.md)是唯一日常变更日志。未交付改动放在「未发布」，交付时归入对应 Build。共用改动只写一次，平台差异按需注明。
+- [开发计划](docs/PLANS.md)只列待实现和待验收项。[待办](待办.md)保留反馈及历史记录。[原生版资料](docs/history/README.md)仅供查阅，不追加 SYNC 编号。
+- [测试样本](tests/fixtures/)使用示例账号和密钥。[界面参考](tests/ui-reference/)中的原始截图可能含个人路径，保留在本机。
+- `tmp/` 存放构建中间文件和测试产物，`release/` 存放当前交付和构建记录。[archive/](archive/README.md) 中除索引和 WinUI 3 工程外的资料只在本机保存。
+
+## 开发与验收
+
+从仓库根目录进入工程。工具链和平台依赖见 [Wails 工程说明](src/DownKyi.Wails/README.md)。首次检出先生成绑定和前端资源，再单独运行 Go 测试。
+
+```sh
+cd src/DownKyi.Wails
+wails3 build
+go test ./...
+go vet ./...
 ```
 
-## 从哪里开始
+- 用 `wails3 dev` 开发，交付时用 `wails3 package` 打包。Go 测试覆盖下载逻辑，界面改动按需验证。涉及 WebView、系统窗口、目录、托盘和安装的行为分别在目标平台验收，注明模拟检查和实测范围。
+- 日常仅构建 macOS。签名验证通过后将 DEV 成品放在 `release/DownKyiNext-Wails.app`，同时保留 Swift 对照版。仅在 Windows 实机测试或准备发布时构建 Windows。同批交付共用 [版本及 Build 号](src/DownKyi.Wails/build/version.json)。
+- 发布随附[运行说明](docs/INSTALL.md)和[项目许可](LICENSE)。在本机 `release/BUILD_INFO.md` 记录版本、平台、Git 提交或标签、工作区状态和实际验证结果。纯文档或仓库整理无需递增 Build。
 
-- [产品规格](docs/SPEC.md)记录当前产品目标和功能范围。[双端规范](docs/CROSS_PLATFORM.md)记录可以用同一组场景验证的行为。
-- [架构](docs/ARCHITECTURE.md)列出 Swift 和 C# 对应入口。[计划](docs/PLANS.md)和[同步记录](docs/SYNC_LOG.md)区分已实现、待同步和待验证的工作。
+## Git 工作流程
 
-## 平台开发准则
-
-- **macOS** 使用 Swift、SwiftUI 和 AppKit。窗口、菜单、文件选择和快捷键遵循 macOS 的原生交互。
-- **Windows** 使用 C# 和 WinUI 3，正式发布采用 Native AOT。新增依赖和序列化代码保持 Native AOT 兼容。
-- **双端** 各自使用原生框架实现界面和系统集成。下载、续传和成品恢复等共享行为以 [双端规范](docs/CROSS_PLATFORM.md)为准，可共用的测试样本放在 `tests/fixtures/`。
-
-## 修改与验证
-
-- 按任务范围维护对应平台。改动影响两端体验时，检查另一端的对应入口，在 `docs/SYNC_LOG.md` 按同步编号记录双方状态和验证结果。改变共享行为时，同步修订 `docs/CROSS_PLATFORM.md`。
-- 保持已有设置、登录、下载记录和未完成队列可读。变更持久化字段时，覆盖缺少新字段的旧数据和重启恢复场景。
-- 平台测试留在各自工程。源码、日志和测试数据使用示例账号和密钥。
-- 项目临时日志、构建目录和测试生成文件放在 `./tmp`，交付成品放在 `./release`。应用运行时的账号、配置、队列和中转目录按平台规定处理，详见架构文档。
-
-## macOS 命令
-
-从项目根目录运行。SwiftPM 要求 Swift 5.9 或更新工具链，完整媒体测试需本机 FFmpeg 和 FFprobe。
-
-```bash
-./src/DownKyi.Mac/build.sh test
-./src/DownKyi.Mac/build.sh
-codesign --verify --strict ./release/DownKyiNext.app
-```
-
-## Windows 命令
-
-在 Windows 上从项目根目录用 PowerShell 运行。使用 .NET 10 SDK，完整媒体测试需 FFmpeg 和 FFprobe。Native AOT 发布还需 Visual Studio Build Tools 的 C++ 链接器、Windows SDK；运行需要兼容的 Windows App Runtime。
-
-```powershell
-$testTemp = New-Item -ItemType Directory -Force .\tmp\windows-test-runtime
-dotnet build .\src\DownKyi.Windows\DownKyi.Windows.slnx --artifacts-path .\tmp\windows-build
-dotnet run --project .\src\DownKyi.Windows\Tests\DownKyi.Windows.Tests.csproj --artifacts-path .\tmp\windows-build -e "TEMP=$($testTemp.FullName)" -e "TMP=$($testTemp.FullName)"
-dotnet publish .\src\DownKyi.Windows\App\DownKyi.Windows.csproj -c Release -p:PublishProfile=NativeAot --artifacts-path .\tmp\windows-build
-```
-
-参见 [Windows 平台说明](src/DownKyi.Windows/README.md)和 [`.NET` 命令参数](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run)。
+- 保留现有仓库历史。`main` 保存已验证的稳定基线，日常在 `dev` 开发，较大独立功能可从 `dev` 建立 `feature/*`。验证后将功能合回 `dev`，形成稳定节点时再合入 `main`。
+- 开始前查看分支、工作区和暂存区。每次完成开发并通过相应验证后，按职责自动创建本地提交。只暂存本次相关改动，保留其他工作。提交前检查暂存差异、`git diff --cached --check` 和敏感信息，提交后复查状态。
+- 用中文描述提交目的，前缀采用 `feat:`、`fix:`、`refactor:`、`style:`、`test:`、`docs:` 或 `chore:`。不提交账号凭据、个人目录、依赖缓存、生成绑定或交付成品。
+- 重要节点用附注标签标记，例如 `v0.1.0-dev.27`、`v0.1.0-beta.1`、`v0.1.0`。普通 Build 用提交和变更日志追踪。当前仅本地管理，未经用户明确授权不添加远端、不推送或发布。

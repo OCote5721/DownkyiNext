@@ -1,40 +1,49 @@
 # 架构
 
-两端共用产品行为和测试场景，各自独立编译。公共契约见 [CROSS_PLATFORM.md](CROSS_PLATFORM.md)，历史实现见 [archive/](../archive/)。
+`src/DownKyi.Wails/` 是开发入口。Wails 3 加载 Vue 和 TypeScript 界面，macOS 由 WebKit 渲染，Windows 由 WebView2 渲染。界面沿用 SwiftUI 版顶部导航、下载区、队列卡片和设置表单。 [界面参考](UI_STYLE.md)
 
 ## 入口与职责
 
-| 职责 | macOS Swift | Windows C# |
-| --- | --- | --- |
-| 窗口、菜单与设置 | `DownKyiApp.swift`、`SettingsView.swift` | `App/MainWindow.cs`、`DownloadView.cs`、`SettingsView.cs`、`TrayIcon.cs` |
-| B 站输入、播放流、账号 | `Bilibili.swift`、`AccountLibrary.swift` | `Core/BilibiliClient.cs`、`BilibiliLibrary.cs`、`Models.cs` |
-| 队列、进度和历史 | `DownloadModel.swift`、`DownloadQueue.swift` | `Core/DownloadQueue.cs`、`JobRunner.cs`、`App/QueueViews.cs` |
-| 内建下载、外部 Aria2 | `Downloader.swift`、`TransferCheckpoint.swift`、`Aria2.swift` | `Core/HttpTransfer.cs`、`AriaClient.cs` |
-| 混流、附件和工具箱 | `MuxPlan.swift`、`MediaCommand.swift`、`Attachments.swift`、`Danmaku.swift`、`Toolbox.swift` | `Core/MediaProcessor.cs`、`Attachments.cs`、`Toolbox.cs` |
-| 成品保存和恢复 | `MediaPublication.swift`、`DownloadModel.swift` | `Core/LocalFiles.cs`、`PublishedFileIdentity.cs`、`JobRunner.cs` |
-| 用户数据 | `Preferences.swift`、`LoginStore.swift`、`DownloadModel.swift` | `App/LocalProfile.cs`、`Core/PersistenceJson.cs`、`DownloadQueue.cs` |
+| 入口 | 职责 |
+| --- | --- |
+| `main.go` | 组合服务、创建应用窗口和系统入口，处理关闭窗口和显式退出。 |
+| `frontend/src/App.vue` | 顶部导航，订阅队列变更并将快照传给页面。 |
+| `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
+| `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
+| `frontend/src/components/WarningDialog.vue` | 队列和设置共用确认流程。macOS 调用 `ConfirmAction`，Windows 和原生不可用时使用页面内模态弹窗。 |
+| `frontend/src/components/LoginDialog.vue` | 扫码弹窗，负责获取二维码、轮询状态与取消请求。 |
+| `frontend/src/components/NamePreview.vue` | 等待输入短暂停顿后调用 Go 的 `download.PreviewName`，使用成品命名函数并忽略过期响应。 |
+| `frontend/src/settingsReset.ts` | 从 `queue.DefaultSettings()` 提供的初始设置中选取当前分类的字段。 |
+| `frontend/src/DownloadInput.vue` | 接收输入、解析并选择分集，向后端提交任务。 |
+| `previewservice.go`、`desktopservice.go` | 将 Go 方法暴露为 Wails 绑定，封装目录对话框和队列操作。 |
+| `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |
+| `download/` | B 站接口、播放流、HTTP／Aria2 传输、FFmpeg 混流、文件交付和恢复。 |
+| `accountservice.go`、`toolservice.go` | 账号列表、扫码登录和本地媒体工具的桌面入口。 |
+| `cmd/downkyi/` | 可独立验证解析和下载的命令行，与桌面共用下载核心。 |
+| `build/`、`Taskfile.yml` | 生成 TypeScript 绑定、Vite 开发模式、平台构建与打包。 |
 
-表中 Swift 文件位于 [src/DownKyi.Mac/Sources/DownKyiMac/](../src/DownKyi.Mac/Sources/DownKyiMac/)，Windows 路径相对于 [src/DownKyi.Windows/](../src/DownKyi.Windows/)。
+## 下载数据流
 
-## 下载和恢复流程
+1. `DownloadInput.vue` 的提交函数调用 `PreviewService.Parse`。Go 返回视频详情、分集和初始选择。手动解析播放流时返回实际可用组合。
+2. `DesktopService.Enqueue` 将分集和设置送给 `queue.Queue`。任务成功写入快照后调度，队列通过 `downloads:changed` 提醒 Vue 读取新快照。
+3. `download.Service.Run` 优先恢复 `publication.json` 中的成品和附件，其次读取 `mux.json` 中的本地混流计划。没有可用记录的新任务才解析播放地址，从 HTTP 检查点续传或恢复外部 Aria2 任务。
+4. [混流计划](../src/DownKyi.Wails/download/mux_plan.go)在调用 FFmpeg 前写入任务目录。重试时校验任务选项、源文件与附件身份，使用当前 FFmpeg 路径和目标目录。源文件已变动时停止并提示。
+5. 交付前先记录文件身份和预定名称。同名时顺延编号。恢复时核对已交付文件，继续完成未交付的附件。队列保存完成结果后清理中转。
 
-1. 从视频详情获取每个分集的实际流及备用地址。入队保存选择、输出选项和中转路径。转移开始前可重新解析以获取有效地址，选择不可用时由该任务给出明确结果。
-2. 在每个任务的工作目录写入媒体流和续传状态。HTTP 重开时校验资源和范围。外部 Aria2 恢复时使用已保存的任务 ID 及控制文件，在本机检查媒体文件。
-3. 混流计划记录输入、字幕和弹幕轨以及输出就绪状态。混流失败时保留本地源文件，重试复用现有文件。成品已生成时可以直接重试保存。
-4. 保存时在目标目录准备临时成品，先记录目标和文件身份，再以不可覆盖的方式交付正式文件。重启后通过检查点恢复。同名文件顺延，队列保存成功后清理可丢弃的中间文件。未完成的独立附件单独补齐。
+[队列操作](../src/DownKyi.Wails/queue/actions.go)先保存整批操作，再通知运行中的任务停止。等待外部引擎时释放队列锁，收到回复后按任务 ID 合并结果。运行中约每 5 秒随进度更新队列快照，阶段变化和总量修正时立即保存。重启后显示最近保存的进度，续传位置由下载器根据本机文件或外部引擎重新核验。
 
-## 用户数据的位置
+Wails 使用平台用户配置目录中的 `DownKyiNext.Wails`。队列与设置存于 `queue.json`，登录会话存于 `session.dat`，任务独立中转位于 `transfers/` 或用户选择的中转位置。Windows 使用 DPAPI 保护登录会话与 Aria2 密钥。macOS 的配置及会话文件使用当前用户权限。
 
-| 数据 | macOS | Windows |
-| --- | --- | --- |
-| 设置与历史 | 应用标识 `org.downkyi.mac` 对应的 `UserDefaults` | `%LOCALAPPDATA%\DownKyi.Windows\settings.json` 与队列快照中的历史 |
-| 登录会话 | `~/Library/Application Support/DownKyi/Account/session.json`，文件权限 `0600` | `%LOCALAPPDATA%\DownKyi.Windows\account.dat`，使用 Windows DPAPI |
-| 默认任务中转与队列 | 正式安装使用 `~/Library/Application Support/DownKyi/Transfers`。在项目 `release/` 或 `tmp/` 里直接运行时使用项目 `tmp/`，队列文件在对应默认路径 | `%LOCALAPPDATA%\DownKyi.Windows\Transfers` 保存工作文件，`%LOCALAPPDATA%\DownKyi.Windows\queue.json` 保存队列 |
-
-自定义中转目录按任务保存。RPC 密钥按平台实现独立处理。Swift 与 C# 各自读取旧版本的本机数据，跨平台同步以共享行为、样本和验证结果为单位。
+原生版导入读取设置、记录、未完成任务和登录会话。可验证的内建下载数据复制进 Wails 中转并续传，原目录保留以便回退。迁移时不接管旧外部引擎的 GID。导入逻辑保留在 Wails 后端，旧工程无需参与。 [原生版数据位置](history/NATIVE_ARCHITECTURE.md#用户数据的位置)
 
 ## 构建与测试
 
-- macOS 使用 SwiftPM 可执行目标，`build.sh` 负责装配和签名应用包。Windows 使用 `App`、`Core` 和 `Tests` 三个项目，发布配置负责 Native AOT。
-- Swift XCTest 和 C# 测试入口各自通过模拟的 B 站、HTTP 和 Aria2 响应做验证。媒体案例用本机 FFmpeg 生成短样本。Windows UI 复测与计时数据见 [UI-REVIEW.md](../src/DownKyi.Windows/UI-REVIEW.md)。
-- 命令见 [AGENTS.md](../AGENTS.md)。共享数据的约定在 [tests/fixtures/](../tests/fixtures/)。
+开发模式由 Vite 提供界面。生产构建先生成前端资源，再嵌入桌面程序。开发成品输出到 `tmp/wails-build/bin/`。 [工程说明](../src/DownKyi.Wails/README.md)
+
+Go 测试覆盖输入和 WBI、DASH 备用地址、续传校验、同名保护、已交付文件恢复、队列重启与原生数据导入。涉及目录、系统窗口、托盘或安装的功能在各平台成品上验收。 [验证状态](PLANS.md)
+
+## 版本与构建号
+
+日常构建只交付 `release/DownKyiNext-Wails.app`，不再创建版本子目录。Windows 仅在实机测试或准备发布时构建。同一批 Wails 交付的 macOS 与 Windows 成品共用产品版本和 Build 号。发布前在 [build/version.json](../src/DownKyi.Wails/build/version.json) 分配下一个 Build 号，跨产品版本继续递增。本地开发和未交付的重试沿用当前配置。打包任务从同一份信息生成 macOS 包版本和 Windows 文件版本，「关于」也读取这份信息。
+
+在 `release/BUILD_INFO.md` 记录平台、版本、Build 号、Git 提交、工作区状态和实际验证结果。旧交付成品可移入 `archive/`。Git 以 [重要节点标签](../AGENTS.md#git-工作流程)标记可回溯的源码基线。

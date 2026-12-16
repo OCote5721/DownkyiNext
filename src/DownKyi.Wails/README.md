@@ -1,6 +1,6 @@
 # DownKyi Next · Wails 3
 
-在这里开发 macOS 和 Windows 共用的桌面应用。`frontend/` 是 Vue 与 TypeScript 界面，`download/` 是 Go 后端，`cmd/downkyi/` 提供独立的解析与下载验证入口。
+在这里开发 macOS 和 Windows 共用的桌面应用。日常使用 `dev` 分支，提交和标签见 [Git 工作流程](../../AGENTS.md#git-工作流程)。`frontend/` 是 Vue 与 TypeScript 界面，`download/` 是 Go 后端，`cmd/downkyi/` 提供独立的解析与下载验证入口。
 
 ## 开发环境
 
@@ -39,7 +39,7 @@ wails3 dev
 
 ## 验证 Go 后端
 
-在本目录运行。命令行通过标准输出返回 JSON，通过标准错误输出下载阶段和传输字节数。
+首次检出后先在本目录运行 `wails3 build` 生成前端资源。日常验证使用 `go test ./...` 和 `go vet ./...`。以下命令用于竞态检查和按需联网测试。命令行通过标准输出返回 JSON，通过标准错误输出下载阶段和传输字节数。
 
 ```sh
 mkdir -p ../../tmp/wails-tests/live
