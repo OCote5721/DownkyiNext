@@ -144,10 +144,7 @@ function releaseFocus(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
   const control = event.target
   if (!(control instanceof HTMLElement)) return
-  // The system picker can consume Escape before WebKit receives keydown.
-  if (!(control instanceof HTMLSelectElement)) {
-    if (event.type === 'keyup' || !control.matches('input, textarea, .settings-page button')) return
-  }
+  if (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button')) return
   event.preventDefault()
   control.blur()
 }

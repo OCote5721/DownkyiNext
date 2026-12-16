@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { onUnmounted, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { Account, Folder, LibraryCursor, LibraryEntry } from '../../bindings/downkyinext.local/app/download/models'
 import { messageOf } from '../format'
+import SelectMenu from './SelectMenu.vue'
 
 const props = defineProps<{ account?: Account, accountError: string, checkingAccount: boolean }>()
 const emit = defineEmits<{ back: [], open: [source: string], retry: [], login: [] }>()
@@ -11,6 +12,7 @@ const error = ref('')
 const section = ref('favorites')
 const folders = ref<Folder[]>([])
 const folder = ref(0)
+const folderOptions = computed(() => folders.value.map(item => ({ value: item.id, label: item.title })))
 const uid = ref(0)
 const entries = ref<LibraryEntry[]>([])
 const next = ref<LibraryCursor | null>(null)
@@ -90,7 +92,7 @@ onUnmounted(() => { loadID++ })
     <template v-else>
       <div class="setting-row settings-group"><span class="value">{{ account.name }} · UID {{ account.uid }}</span><button @click="logout">退出 B 站登录</button></div>
       <nav class="segmented" aria-label="账号列表"><button v-for="[id, label] in tabs" :key="id" :class="{ selected: section === id }" @click="select(id)">{{ label }}</button></nav>
-      <div v-if="section === 'favorites' && folders.length" class="setting-row"><label>收藏夹 <select v-model.number="folder" @change="load()"><option v-for="item in folders" :key="item.id" :value="item.id">{{ item.title }}</option></select></label></div>
+      <div v-if="section === 'favorites' && folders.length" class="setting-row"><label>收藏夹 <SelectMenu v-model="folder" :options="folderOptions" @change="load()" /></label></div>
       <form v-if="section === 'uploads'" class="input-row" @submit.prevent="load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" /><button>查看投稿</button></form>
       <div v-if="entries.length" class="settings-group account-links">
         <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>

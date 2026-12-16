@@ -6,6 +6,11 @@ import type { Choice, PlaybackOptions, Video } from '../bindings/downkyinext.loc
 import type { Settings } from '../bindings/downkyinext.local/app/queue/models'
 import { audioQualities, codecs, duration, messageOf, qualities } from './format'
 import PlaybackSelectors from './components/PlaybackSelectors.vue'
+import SelectMenu from './components/SelectMenu.vue'
+
+const qualityOptions = qualities.map(([value, label]) => ({ value, label }))
+const codecOptions = codecs.map(([value, label]) => ({ value, label }))
+const audioQualityOptions = audioQualities.map(([value, label]) => ({ value, label }))
 
 const props = defineProps<{ settings: Settings, incomingLink: string, hasJobs: boolean }>()
 const emit = defineEmits<{ 'show-queue': [], consumed: [] }>()
@@ -309,9 +314,9 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     <footer class="download-options">
       <div class="path-row"><button @click="chooseDirectory">下载目录…</button><span :title="target">{{ target }}</span></div>
       <div class="preference-row">
-        <label>默认画质 <select v-model.number="preferred.quality"><option v-for="[id, label] in qualities" :key="id" :value="id">{{ label }}</option></select></label>
-        <label>优先编码 <select v-model.number="preferred.codec"><option v-for="[id, label] in codecs" :key="id" :value="id">{{ label }}</option></select></label>
-        <label>默认音质 <select v-model.number="preferred.audio" :disabled="!includesAudio"><option v-for="[id, label] in audioQualities" :key="id" :value="id">{{ label }}</option></select></label>
+        <label>默认画质 <SelectMenu v-model="preferred.quality" :options="qualityOptions" /></label>
+        <label>优先编码 <SelectMenu v-model="preferred.codec" :options="codecOptions" /></label>
+        <label>默认音质 <SelectMenu v-model="preferred.audio" :options="audioQualityOptions" :disabled="!includesAudio" /></label>
       </div>
       <div class="actions-end">
         <button v-if="hasJobs" @click="emit('show-queue')">查看下载队列</button>

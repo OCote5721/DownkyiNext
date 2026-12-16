@@ -137,19 +137,124 @@ input:not([type='checkbox']), textarea {
 }
 input::placeholder { color: var(--muted); }
 input[type='checkbox'] { accent-color: var(--accent); margin: 0; }
-select {
-  appearance: none;
-  padding-inline: 8px 24px;
-  background-image:
-    linear-gradient(135deg, transparent 50%, currentColor 51%),
-    linear-gradient(45deg, currentColor 50%, transparent 51%),
-    linear-gradient(45deg, transparent 50%, currentColor 51%),
-    linear-gradient(135deg, currentColor 50%, transparent 51%);
-  background-position: right 12px top calc(50% - 3px), right 8px top calc(50% - 3px), right 12px top calc(50% + 3px), right 8px top calc(50% + 3px);
-  background-size: 4px 4px;
-  background-repeat: no-repeat;
+.select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--control);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-height: 24px;
+  max-width: 100%;
+  padding: 1px 4px 1px 8px;
+  text-align: left;
 }
-select option { background: var(--panel); color: var(--text); }
+.select-trigger:hover:not(:disabled),
+.select-trigger[aria-expanded='true'] { background-color: var(--hover); }
+.select-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.select-chevron {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.select-chevron svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.45;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: .85;
+}
+.select-popup {
+  --wails-draggable: no-drag;
+  position: fixed;
+  z-index: 20;
+  visibility: hidden;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 16px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  padding: 4px;
+  border: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: inset 0 1px #ffffff1f, 0 10px 28px #0000002e, 0 2px 6px #00000018;
+  outline: none;
+}
+.select-popup.ready { visibility: visible; }
+@supports (backdrop-filter: blur(1px)) {
+  .select-popup {
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    -webkit-backdrop-filter: blur(24px) saturate(165%);
+    backdrop-filter: blur(24px) saturate(165%);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .select-popup {
+    background: var(--panel);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+.select-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 24px;
+  padding: 3px 22px 3px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: left;
+}
+.select-option:hover:not(:disabled) { background-color: transparent; }
+.select-option.active:not(:disabled),
+.select-option.active:hover:not(:disabled) {
+  background-color: var(--accent);
+  color: #fff;
+}
+.select-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 13px;
+  height: 13px;
+}
+.select-check svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.select-option-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (forced-colors: active) {
+  .select-popup { border: 1px solid CanvasText; background: Canvas; }
+  .select-option.active:not(:disabled) { background: Highlight; color: HighlightText; }
+}
 button.primary { background: var(--accent); color: #fff; }
 button.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), white 10%); }
 button.danger, .error { color: var(--danger); }
@@ -405,7 +510,7 @@ button.danger, .error { color: var(--danger); }
 :is(.episode-heading, .settings-scroll .check-row) input[type='checkbox']:disabled { opacity: .55; }
 .playback-selectors { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-left: 20px; font-size: 12px; }
 .playback-selectors label { display: inline-flex; align-items: center; gap: 6px; }
-.playback-selectors select { min-height: 22px; }
+.playback-selectors .select-trigger { min-height: 22px; }
 .progressive-quality { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 .playback-error { margin: 0 0 0 20px; font-size: 12px; -webkit-user-select: text; user-select: text; }
 .time, .path-row span, .value, .version-row { font-variant-numeric: tabular-nums; }
@@ -414,7 +519,7 @@ button.danger, .error { color: var(--danger); }
 .path-row button, .input-row button { flex: none; }
 .preference-row { flex-wrap: wrap; gap: 6px 9px; }
 .preference-row label { display: flex; align-items: center; gap: 8px; }
-.preference-row select { width: 120px; }
+.preference-row .select-trigger { width: 120px; }
 .actions-end { justify-content: flex-end; }
 .confirmation { display: flex; align-items: center; gap: 7px; padding: 7px; margin: 5px 0; background: var(--panel); border-radius: 7px; }
 .confirmation span { flex: 1; min-width: 0; line-height: 1.45; }
@@ -571,21 +676,17 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 .setting-row input:not([type='checkbox']) { width: min(65%, 360px); }
 .setting-row .value { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: right; -webkit-user-select: text; user-select: text; }
 .setting-row.button-row { justify-content: flex-start; gap: 6px; min-height: 44px; }
-.settings-scroll select {
+.settings-scroll .select-trigger {
   background-color: transparent;
-  background-image:
-    linear-gradient(135deg, transparent 50%, currentColor 51%),
-    linear-gradient(45deg, currentColor 50%, transparent 51%),
-    linear-gradient(45deg, transparent 50%, currentColor 51%),
-    linear-gradient(135deg, currentColor 50%, transparent 51%),
-    radial-gradient(circle closest-side, var(--control) 96%, transparent);
-  background-position:
-    right 12px top calc(50% - 3px), right 8px top calc(50% - 3px),
-    right 12px top calc(50% + 3px), right 8px top calc(50% + 3px), right 4px center;
-  background-size: 4px 4px, 4px 4px, 4px 4px, 4px 4px, 16px 16px;
-  text-align: right;
+  justify-content: flex-end;
 }
-.settings-scroll select:hover { background-color: var(--control); }
+.settings-scroll .select-trigger .select-chevron {
+  background-color: var(--control);
+}
+.settings-scroll .select-trigger:hover:not(:disabled),
+.settings-scroll .select-trigger[aria-expanded='true'] {
+  background-color: var(--control);
+}
 .settings-scroll input:not([type='checkbox']) {
   text-align: right;
   border-color: transparent;
@@ -700,7 +801,7 @@ button.text-link:hover:not(:disabled) { background: transparent; text-decoration
 
 @media (max-width: 670px) {
   .workspace { padding-inline: 24px; }
-  .preference-row select { width: 104px; }
+  .preference-row .select-trigger { width: 104px; }
   .app-shell[data-platform='windows'] .primary-tabs { width: 195px; }
 }
 @media (max-height: 485px) {

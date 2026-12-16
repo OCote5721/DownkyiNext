@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import type { SubtitleTrack } from '../../bindings/downkyinext.local/app/models'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import { messageOf } from '../format'
+import SelectMenu from './SelectMenu.vue'
+
+const actionOptions = [
+  { value: 'audio', label: '提取音频' },
+  { value: 'video', label: '提取视频' },
+  { value: 'mux', label: '混流' },
+  { value: 'srt', label: '提取字幕（SRT）' },
+  { value: 'ass', label: '提取字幕（ASS）' },
+  { value: 'delogo', label: '淡化水印' },
+] as const
 
 const props = defineProps<{ ffmpegPath: string }>()
 const emit = defineEmits<{ back: [] }>()
@@ -15,6 +25,10 @@ const second = ref('')
 const action = ref('audio')
 const track = ref(0)
 const tracks = ref<SubtitleTrack[]>([])
+const trackOptions = computed(() => tracks.value.map(item => ({
+  value: item.number,
+  label: [item.number + 1, item.language, item.title, item.codec].filter(Boolean).join(' · '),
+})))
 let subtitleQuery = 0
 watch([action, first], async ([type, input]) => {
   const query = ++subtitleQuery
@@ -69,11 +83,11 @@ function process() {
     </div>
     <h2>本地媒体处理</h2>
     <div class="settings-group">
-      <label class="setting-row">操作 <select v-model="action"><option value="audio">提取音频</option><option value="video">提取视频</option><option value="mux">混流</option><option value="srt">提取字幕（SRT）</option><option value="ass">提取字幕（ASS）</option><option value="delogo">淡化水印</option></select></label>
+      <label class="setting-row">操作 <SelectMenu v-model="action" :options="actionOptions" /></label>
       <div class="setting-row"><button @click="choose()">选择媒体文件…</button><span class="muted value" :title="first">{{ first || '尚未选择' }}</span></div>
       <div v-if="action === 'mux'" class="setting-row"><button @click="choose(true)">选择音频文件…</button><span class="muted value" :title="second">{{ second || '尚未选择' }}</span></div>
       <label v-if="['srt', 'ass'].includes(action)" class="setting-row">字幕轨
-        <select v-if="tracks.length" v-model.number="track"><option v-for="item in tracks" :key="item.number" :value="item.number">{{ [item.number + 1, item.language, item.title, item.codec].filter(Boolean).join(' · ') }}</option></select>
+        <SelectMenu v-if="tracks.length" v-model="track" :options="trackOptions" />
         <input v-else v-model.number="track" type="number" min="0" aria-label="字幕轨编号，从 0 开始" /></label>
       <div v-if="action === 'delogo'" class="setting-row geometry"><label>X <input v-model.number="x" type="number" min="0" /></label><label>Y <input v-model.number="y" type="number" min="0" /></label><label>宽 <input v-model.number="width" type="number" min="1" /></label><label>高 <input v-model.number="height" type="number" min="1" /></label></div>
       <div class="setting-row button-row"><button class="primary" :disabled="!first || busy || action === 'mux' && !second" @click="process">{{ busy ? '处理中…' : '另存处理结果…' }}</button></div>

@@ -7,6 +7,7 @@ import type { Settings } from '../../bindings/downkyinext.local/app/queue/models
 import { audioQualities, codecs, messageOf, qualities } from '../format'
 import NamePreview from './NamePreview.vue'
 import { resetSection, sectionIsDefault, type SettingsSection } from '../settingsReset'
+import SelectMenu from './SelectMenu.vue'
 import SettingStatus from './SettingStatus.vue'
 import SettingNumber from './SettingNumber.vue'
 import SettingStepper from './SettingStepper.vue'
@@ -36,6 +37,32 @@ const fileManager = computed(() => props.platform === 'darwin' ? '在 Finder 中
 const includesVideo = computed(() => ['both', 'video'].includes(settings.value.content))
 const includesAudio = computed(() => ['both', 'audio'].includes(settings.value.content))
 const tracks = computed(() => [settings.value.attachments.subtitle, settings.value.attachments.danmaku])
+const containerOptions = [{ value: 'mkv', label: 'MKV' }, { value: 'mp4', label: 'MP4' }] as const
+const clipboardOptions = [{ value: 'off', label: '不处理' }, { value: 'fill', label: '填入搜索框' }, { value: 'parse', label: '自动解析' }] as const
+const parseScopeOptions = [{ value: 'selected', label: '所选分集' }, { value: 'all', label: '全部分集' }] as const
+const quitOptions = [{ value: false, label: '无操作' }, { value: true, label: '退出应用' }] as const
+const themeOptions = [{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }] as const
+const engineOptions = [{ value: 'built-in', label: '内建下载器' }, { value: 'aria2', label: '外部 Aria2' }] as const
+const allocationOptions = [
+  { value: '', label: '引擎默认' }, { value: 'none', label: '无' }, { value: 'prealloc', label: '预分配' },
+  { value: 'falloc', label: '快速分配' }, { value: 'trunc', label: '调整长度' },
+] as const
+const qualityOptions = qualities.map(([value, label]) => ({ value, label }))
+const codecOptions = codecs.map(([value, label]) => ({ value, label }))
+const audioQualityOptions = audioQualities.map(([value, label]) => ({ value, label }))
+const contentOptions = [
+  { value: 'both', label: '视频与音频' }, { value: 'audio', label: '仅音频' },
+  { value: 'video', label: '仅视频' }, { value: 'attachments', label: '仅附件' },
+] as const
+const subtitleOptions = computed(() => [
+  { value: settings.value.attachments.subtitle === 'none' ? 'none' : '', label: '无' },
+  { value: 'ass', label: 'ASS' }, { value: 'srt', label: 'SRT' },
+])
+const danmakuOptions = computed(() => [
+  { value: settings.value.attachments.danmaku === 'none' ? 'none' : '', label: '无' },
+  { value: 'ass', label: 'ASS' }, { value: 'srt', label: 'SRT' },
+])
+const layoutOptions = [{ value: true, label: '避免同轨重叠' }, { value: false, label: '允许同轨重叠' }] as const
 const userAgentInput = computed({
   get: () => settings.value.network.userAgent === defaults.value?.userAgent ? '' : settings.value.network.userAgent,
   set: value => { settings.value.network.userAgent = value },
@@ -300,23 +327,23 @@ function browseDirectory() {
           <div class="setting-row button-row"><button @click="browseDirectory">选择下载目录…</button><button @click="run(() => DesktopService.OpenDirectory(settings.directory), 'directory')">{{ fileManager }}</button></div>
           <SettingStatus :status="statuses.directory" />
           <label class="setting-row">直接使用下载目录 <input v-model="settings.directFolder" type="checkbox" @change="save()" /></label>
-          <label class="setting-row">封装格式<select v-model="settings.container" @change="save()"><option value="mkv">MKV</option><option value="mp4">MP4</option></select></label>
+          <label class="setting-row">封装格式<SelectMenu v-model="settings.container" :options="containerOptions" @change="save()" /></label>
         </div>
         <h2>剪贴板与解析</h2>
         <div class="settings-group">
-          <label class="setting-row">复制 B 站链接时<select v-model="settings.clipboard" @change="save()"><option value="off">不处理</option><option value="fill">填入搜索框</option><option value="parse">自动解析</option></select></label>
+          <label class="setting-row">复制 B 站链接时<SelectMenu v-model="settings.clipboard" :options="clipboardOptions" @change="save()" /></label>
           <label class="setting-row">获取视频详情后自动解析播放流 <input v-model="settings.autoParse" type="checkbox" @change="save()" /></label>
-          <label class="setting-row">默认解析范围<select v-model="settings.parseScope" @change="save()"><option value="selected">所选分集</option><option value="all">全部分集</option></select></label>
+          <label class="setting-row">默认解析范围<SelectMenu v-model="settings.parseScope" :options="parseScopeOptions" @change="save()" /></label>
           <label class="setting-row">解析完成后自动下载 <input v-model="settings.autoDownload" type="checkbox" @change="save()" /></label>
         </div>
         <h2>下载完成</h2>
         <div class="settings-group">
           <label class="setting-row">全部保存成功后
-            <select v-model="settings.quitWhenDone" @change="save()"><option :value="false">无操作</option><option :value="true">退出应用</option></select>
+            <SelectMenu v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
           </label>
         </div>
         <h2>外观</h2>
-        <div class="settings-group"><label class="setting-row">主题<select v-model="settings.theme" @change="save()"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div>
+        <div class="settings-group"><label class="setting-row">主题<SelectMenu v-model="settings.theme" :options="themeOptions" @change="save()" /></label></div>
       </template>
       <template v-else-if="tab === '网络'">
         <h2>请求</h2>
@@ -342,7 +369,7 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingStepper v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" />
           <label class="setting-row">音视频下载器
-            <select v-model="engine" @change="updateEngine"><option value="built-in">内建下载器</option><option value="aria2">外部 Aria2</option></select>
+            <SelectMenu v-model="engine" :options="engineOptions" @change="updateEngine" />
           </label>
           <label class="setting-row">本机中转目录
             <input v-model.trim="settings.transferDir" class="path-field" :placeholder="defaults?.transferDir"
@@ -361,7 +388,7 @@ function browseDirectory() {
             <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
             <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" />
             <label class="setting-row" title="控制 Aria2 在下载前如何分配磁盘空间。">文件预分配
-              <select v-model="external.allocation"><option value="">引擎默认</option><option value="none">无</option><option value="prealloc">预分配</option><option value="falloc">快速分配</option><option value="trunc">调整长度</option></select>
+              <SelectMenu v-model="external.allocation" :options="allocationOptions" />
             </label>
             <label class="setting-row" title="只影响 Aria2 下载，不影响 B 站接口请求。">Aria2 下载代理 <input v-model.trim="external.proxy" placeholder="使用 Aria2 的代理设置" /></label>
             <div class="setting-row button-row">
@@ -391,20 +418,20 @@ function browseDirectory() {
         </div>
         <h2>画质与下载内容</h2>
         <div class="settings-group">
-          <label class="setting-row">画质<select v-model.number="settings.quality" @change="save()"><option v-for="[id, label] in qualities" :key="id" :value="id">{{ label }}</option></select></label>
-          <label class="setting-row">优先编码<select v-model.number="settings.codec" @change="save()"><option v-for="[id, label] in codecs" :key="id" :value="id">{{ label }}</option></select></label>
-          <label class="setting-row">音质<select v-model.number="settings.audio" :disabled="!includesAudio" @change="save()"><option v-for="[id, label] in audioQualities" :key="id" :value="id">{{ label }}</option></select></label>
+          <label class="setting-row">画质<SelectMenu v-model="settings.quality" :options="qualityOptions" @change="save()" /></label>
+          <label class="setting-row">优先编码<SelectMenu v-model="settings.codec" :options="codecOptions" @change="save()" /></label>
+          <label class="setting-row">音质<SelectMenu v-model="settings.audio" :options="audioQualityOptions" :disabled="!includesAudio" @change="save()" /></label>
           <div class="setting-row button-row"><button @click="save({ quality: 120, codec: 7, audio: 30280 })">恢复原版画质、编码和音质</button></div>
-          <label class="setting-row">音视频<select v-model="settings.content" @change="save()"><option value="both">视频与音频</option><option value="audio">仅音频</option><option value="video">仅视频</option><option value="attachments">仅附件</option></select></label>
+          <label class="setting-row">音视频<SelectMenu v-model="settings.content" :options="contentOptions" @change="save()" /></label>
           <label class="setting-row">保存封面 <input v-model="settings.attachments.cover" type="checkbox" @change="save()" /></label>
         </div>
         <h2>字幕与弹幕</h2>
         <div class="settings-group">
           <label class="setting-row">字幕
-            <select v-model="settings.attachments.subtitle" @change="save()"><option :value="settings.attachments.subtitle === 'none' ? 'none' : ''">无</option><option value="ass">ASS</option><option value="srt">SRT</option></select>
+            <SelectMenu v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
           </label>
           <label class="setting-row">弹幕
-            <select v-model="settings.attachments.danmaku" @change="save()"><option :value="settings.attachments.danmaku === 'none' ? 'none' : ''">无</option><option value="ass">ASS</option><option value="srt">SRT</option></select>
+            <SelectMenu v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
           </label>
           <template v-if="includesVideo && settings.container === 'mkv'">
             <label class="setting-row check-row">将字幕封装进 MKV
@@ -451,7 +478,7 @@ function browseDirectory() {
           <SettingStepper v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" />
           <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
           <label class="setting-row">布局
-            <select v-model="settings.attachments.style.avoidOverlap" @change="save()"><option :value="true">避免同轨重叠</option><option :value="false">允许同轨重叠</option></select>
+            <SelectMenu v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
           </label>
         </div>
       </template>
