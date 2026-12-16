@@ -1,0 +1,263 @@
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Events } from '@wailsio/runtime'
+import { DesktopService } from '../bindings/downkyinext.local/app'
+import type { Account } from '../bindings/downkyinext.local/app/download/models'
+import type { BuildInfo } from '../bindings/downkyinext.local/app/models'
+import type { Snapshot } from '../bindings/downkyinext.local/app/queue/models'
+import ActionMenu from './components/ActionMenu.vue'
+import './windows-toolbar.css'
+import DownloadInput from './DownloadInput.vue'
+import DownloadQueue from './components/DownloadQueue.vue'
+import SettingsView from './components/SettingsView.vue'
+import ToolboxView from './components/ToolboxView.vue'
+import LoginDialog from './components/LoginDialog.vue'
+import AccountView from './components/AccountView.vue'
+import { messageOf } from './format'
+
+type PrimaryTab = 'download' | 'queue' | 'settings'
+type Tab = PrimaryTab | 'tools' | 'account'
+const tabs = [
+  { id: 'download', label: '下载' },
+  { id: 'queue', label: '下载队列' },
+  { id: 'settings', label: '设置' },
+] as const
+const buildInfo = ref<BuildInfo>()
+const active = ref<Tab>('download')
+const lastPrimary = ref<PrimaryTab>('download')
+const platform = ref('')
+const account = ref<Account>()
+const accountError = ref('')
+const checkingAccount = ref(false)
+const showLogin = ref(false)
+const warningOpen = ref(false)
+const modalOpen = computed(() => showLogin.value || warningOpen.value)
+const accountLabel = computed(() => account.value?.loggedIn ? 'B 站账号' : '登录 B 站账号')
+const snapshot = ref<Snapshot>()
+const error = ref('')
+const linkFromAccount = ref('')
+const menuOpen = ref(false)
+const moreButton = ref<HTMLButtonElement>()
+const toolbarItems = [
+  { title: 'B 站账号', icon: 'account', run: () => navigate('account') },
+  { title: '工具箱', icon: 'toolbox', run: () => navigate('tools') },
+  { title: '退出 DownKyi Next', icon: 'quit', divider: true, run: () => DesktopService.WindowAction('quit') },
+]
+function chooseToolbarItem(index: number) {
+  menuOpen.value = false
+  toolbarItems[index]?.run()
+}
+const quitHint = ref(false)
+let holdQuit: ReturnType<typeof setTimeout> | undefined
+let hideQuitHint: ReturnType<typeof setTimeout> | undefined
+const theme = computed(() => snapshot.value?.settings.theme ?? 'system')
+let unsubscribe: Array<() => void> = []
+let accountRequest = 0
+
+const nativeToolbar = ref(false)
+watch(() => account.value?.loggedIn, loggedIn => { if (loggedIn) showLogin.value = false })
+watch([platform, active, () => account.value?.loggedIn, modalOpen, theme], async () => {
+  if (platform.value !== 'darwin') return
+  const index = tabs.findIndex(tab => tab.id === active.value)
+  try {
+    nativeToolbar.value = await DesktopService.SyncToolbar(index, !!account.value?.loggedIn, modalOpen.value, theme.value)
+  } catch { nativeToolbar.value = false }
+})
+
+const snapshotError = ref('')
+let readingSnapshot = false
+let refreshPending = false
+
+// Several workers can notify us while one full queue snapshot is in flight.
+async function refresh() {
+  if (readingSnapshot) {
+    refreshPending = true
+    return
+  }
+  readingSnapshot = true
+  try {
+    do {
+      refreshPending = false
+      try {
+        const next = await DesktopService.Snapshot()
+        if (!snapshot.value || next.revision >= snapshot.value.revision) snapshot.value = next
+        snapshotError.value = ''
+      } catch (err) {
+        snapshotError.value = messageOf(err)
+      }
+    } while (refreshPending)
+  } finally {
+    readingSnapshot = false
+  }
+}
+
+function navigate(tab: Tab) {
+  if (warningOpen.value) return
+  if (tab !== 'tools' && tab !== 'account') lastPrimary.value = tab
+  active.value = tab
+  menuOpen.value = false
+  if (tab !== 'account') showLogin.value = false
+  else if (!checkingAccount.value) void refreshAccount()
+}
+
+async function refreshAccount() {
+  const request = ++accountRequest
+  checkingAccount.value = true
+  accountError.value = ''
+  try {
+    const next = await DesktopService.Account()
+    if (request === accountRequest) account.value = next
+  } catch (err) {
+    if (request === accountRequest) accountError.value = messageOf(err)
+  } finally {
+    if (request === accountRequest) checkingAccount.value = false
+  }
+}
+
+function openAccount() {
+  if (account.value?.loggedIn) navigate('account')
+  else showLogin.value = true
+}
+
+function openSource(source: string) {
+  linkFromAccount.value = source
+  navigate('download')
+}
+
+async function openMore(event: MouseEvent) {
+  if (platform.value !== 'darwin') {
+    menuOpen.value = !menuOpen.value
+    return
+  }
+  const bounds = (event.currentTarget as HTMLButtonElement).getBoundingClientRect()
+  menuOpen.value = true
+  try {
+    await DesktopService.OpenToolbarMenu(Math.max(0, Math.round(bounds.right - 176)), Math.round(bounds.bottom + 4))
+  } catch (err) {
+    error.value = messageOf(err)
+  } finally {
+    menuOpen.value = false
+  }
+}
+
+function releaseFocus(event: KeyboardEvent) {
+  if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
+  const control = event.target
+  if (!(control instanceof HTMLElement)) return
+  // The system picker can consume Escape before WebKit receives keydown.
+  if (!(control instanceof HTMLSelectElement)) {
+    if (event.type === 'keyup' || !control.matches('input, textarea, .settings-page button')) return
+  }
+  event.preventDefault()
+  control.blur()
+}
+
+function shortcuts(event: KeyboardEvent) {
+  if (!(platform.value === 'darwin' ? event.metaKey : event.ctrlKey)) return
+  const key = event.key.toLowerCase()
+  if (key === '1' || key === '2' || key === '3' || key === ',') {
+    event.preventDefault()
+    if (modalOpen.value) return
+    navigate(key === '1' ? 'download' : key === '2' ? 'queue' : 'settings')
+  }
+  if (platform.value !== 'darwin') return
+  if (key === 'w') { event.preventDefault(); void DesktopService.WindowAction('close') }
+  if (key !== 'q') return
+  event.preventDefault()
+  if (event.repeat) return
+  if (!snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status))) {
+    void DesktopService.WindowAction('quit')
+    return
+  }
+  clearTimeout(hideQuitHint)
+  quitHint.value = true
+  holdQuit = setTimeout(() => { quitHint.value = false; void DesktopService.WindowAction('quit') }, 1200)
+}
+
+function releaseQuit(event?: KeyboardEvent) {
+  if (event && !['q', 'meta'].includes(event.key.toLowerCase())) return
+  clearTimeout(holdQuit)
+  if (quitHint.value) hideQuitHint = setTimeout(() => { quitHint.value = false }, 450)
+}
+
+onMounted(async () => {
+  window.addEventListener('keydown', shortcuts)
+  window.addEventListener('keyup', releaseQuit)
+  window.addEventListener('blur', lostFocus)
+  window.addEventListener('focus', checkAccountOnFocus)
+  unsubscribe = [
+    Events.On('downloads:changed', () => { void refresh() }),
+    Events.On('account:changed', () => { void refreshAccount() }),
+    Events.On('navigation:open', ({ data }) => {
+      if (modalOpen.value) return
+      if (data === 'login') openAccount()
+      else if (data === 'account' || data === 'tools' || data === 'download' || data === 'queue' || data === 'settings') navigate(data)
+    }),
+  ]
+  void refreshAccount()
+  void DesktopService.BuildInfo().then(value => { buildInfo.value = value }).catch(err => { error.value = messageOf(err) })
+  await refresh()
+  platform.value = await DesktopService.Platform()
+})
+function lostFocus() { releaseQuit() }
+function checkAccountOnFocus() {
+  if (!checkingAccount.value) void refreshAccount()
+  if (snapshotError.value) void refresh()
+}
+onUnmounted(() => {
+  accountRequest++
+  unsubscribe.forEach(stop => stop())
+  window.removeEventListener('keydown', shortcuts)
+  window.removeEventListener('keyup', releaseQuit)
+  window.removeEventListener('blur', lostFocus)
+  window.removeEventListener('focus', checkAccountOnFocus)
+  clearTimeout(holdQuit)
+  clearTimeout(hideQuitHint)
+})
+</script>
+
+<template>
+  <div class="app-shell" :data-theme="theme" :data-platform="platform" @keydown.esc="menuOpen = false">
+    <header class="titlebar">
+      <template v-if="!nativeToolbar">
+      <span class="window-name" v-if="platform === 'windows'">DownKyi Next</span>
+      <nav class="primary-tabs" aria-label="主导航">
+        <button v-for="tab in tabs" :key="tab.id" :class="{ selected: active === tab.id }"
+          :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)">{{ tab.label }}</button>
+      </nav>
+      <div class="toolbar-actions">
+        <button class="toolbar-button" :class="{ 'login-button': !account?.loggedIn }" :title="accountLabel" :aria-label="accountLabel" @click="openAccount">
+          <span v-if="account?.loggedIn" class="toolbar-icon account-icon" aria-hidden="true" />
+          <span v-else class="qr-icon" aria-hidden="true"><i /><i /><i /><i /></span>
+        </button>
+        <button ref="moreButton" class="toolbar-button more-button" title="更多" aria-label="更多" aria-haspopup="true" :aria-expanded="menuOpen" @click="openMore">
+          <span class="toolbar-icon more-icon" aria-hidden="true" />
+        </button>
+        <ActionMenu v-if="menuOpen && moreButton && platform === 'windows'" :anchor="moreButton" :items="toolbarItems"
+          @choose="chooseToolbarItem" @close="menuOpen = false" />
+        <div v-if="platform === 'windows'" class="caption-buttons">
+          <button aria-label="最小化" @click="DesktopService.WindowAction('minimise')">−</button>
+          <button aria-label="最大化或还原" @click="DesktopService.WindowAction('maximise')">□</button>
+          <button aria-label="关闭窗口" @click="DesktopService.WindowAction('close')">×</button>
+        </div>
+      </div>
+      </template>
+    </header>
+    <div v-if="platform === 'darwin' && buildInfo?.channel === 'DEV'" class="development-ribbon" aria-hidden="true"><span>{{ buildInfo.channel }}</span></div>
+    <p v-if="snapshot?.error || snapshotError || error" role="alert" class="banner">{{ snapshot?.error || snapshotError || error }}</p>
+    <main v-if="snapshot" class="workspace" @click="menuOpen = false"
+      @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
+      <DownloadInput v-show="active === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
+        :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
+      <DownloadQueue v-show="active === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
+      <SettingsView @modal="warningOpen = $event" v-show="active === 'settings'" :active="active === 'settings'"
+        :settings="snapshot.settings" :platform="platform" :build-info="buildInfo" />
+      <ToolboxView v-if="active === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
+      <AccountView v-if="active === 'account'" :account="account" :account-error="accountError"
+        :checking-account="checkingAccount" @login="openAccount" @retry="refreshAccount"
+        @back="navigate(lastPrimary)" @open="openSource" />
+    </main>
+    <LoginDialog v-if="showLogin" @close="showLogin = false" />
+    <div v-if="quitHint" class="quit-hint" role="status"><strong>按住 ⌘Q 以退出</strong><span>有任务正在进行</span></div>
+  </div>
+</template>

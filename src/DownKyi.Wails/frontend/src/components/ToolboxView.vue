@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import type { SubtitleTrack } from '../../bindings/downkyinext.local/app/models'
+import { DesktopService } from '../../bindings/downkyinext.local/app'
+import { messageOf } from '../format'
+
+const props = defineProps<{ ffmpegPath: string }>()
+const emit = defineEmits<{ back: [] }>()
+const id = ref('')
+const hash = ref('')
+const idResult = ref('')
+const hashResult = ref('')
+const first = ref('')
+const second = ref('')
+const action = ref('audio')
+const track = ref(0)
+const tracks = ref<SubtitleTrack[]>([])
+let subtitleQuery = 0
+watch([action, first], async ([type, input]) => {
+  const query = ++subtitleQuery
+  tracks.value = []
+  track.value = 0
+  if (!input || !['srt', 'ass'].includes(type)) return
+  try {
+    const result = await DesktopService.SubtitleTracks(input, props.ffmpegPath)
+    if (query === subtitleQuery) tracks.value = result ?? []
+  } catch (err) { if (query === subtitleQuery) error.value = messageOf(err) }
+})
+const x = ref(0), y = ref(0), width = ref(100), height = ref(50)
+const status = ref('')
+const error = ref('')
+const busy = ref(false)
+
+async function run(operation: () => Promise<void>) {
+  error.value = ''; status.value = ''; busy.value = true
+  try { await operation() } catch (err) { error.value = messageOf(err) }
+  finally { busy.value = false }
+}
+
+function convert() { void run(async () => { idResult.value = await DesktopService.ConvertID(id.value) }) }
+function senders() { void run(async () => { hashResult.value = (await DesktopService.FindSenders(hash.value) ?? []).join('、') || '无匹配候选' }) }
+function choose(secondFile = false) {
+  void run(async () => {
+    const path = await DesktopService.ChooseMedia()
+    if (path) (secondFile ? second : first).value = path
+  })
+}
+function process() {
+  void run(async () => {
+    const target = await DesktopService.ChooseToolTarget(action.value, first.value)
+    if (!target) return
+    await DesktopService.ProcessMedia({ action: action.value, first: first.value, second: second.value, target,
+      ffmpegPath: props.ffmpegPath, track: track.value, x: x.value, y: y.value, width: width.value, height: height.value })
+    status.value = `已保存到 ${target}`
+  })
+}
+</script>
+
+<template>
+  <section class="auxiliary-page" aria-label="工具箱">
+    <div class="auxiliary-header"><button @click="emit('back')">‹ 返回</button><h1>工具箱</h1></div>
+    <p v-if="error" class="error" role="alert">{{ error }}</p>
+    <p v-if="status" class="muted" role="status">{{ status }}</p>
+    <div class="settings-group">
+      <form class="setting-row" @submit.prevent="convert"><label for="convert-id">AV/BV 互转</label><input id="convert-id" v-model="id" placeholder="输入 AV、BV 或视频链接" /><button :disabled="!id || busy">转换</button></form>
+      <pre v-if="idResult">{{ idResult }}</pre>
+      <form class="setting-row" @submit.prevent="senders"><label for="sender-hash">弹幕 UID 候选</label><input id="sender-hash" v-model="hash" placeholder="十六进制哈希" /><button :disabled="!hash || busy">查询</button></form>
+      <pre v-if="hashResult">{{ hashResult }}</pre>
+    </div>
+    <h2>本地媒体处理</h2>
+    <div class="settings-group">
+      <label class="setting-row">操作 <select v-model="action"><option value="audio">提取音频</option><option value="video">提取视频</option><option value="mux">混流</option><option value="srt">提取字幕（SRT）</option><option value="ass">提取字幕（ASS）</option><option value="delogo">淡化水印</option></select></label>
+      <div class="setting-row"><button @click="choose()">选择媒体文件…</button><span class="muted value" :title="first">{{ first || '尚未选择' }}</span></div>
+      <div v-if="action === 'mux'" class="setting-row"><button @click="choose(true)">选择音频文件…</button><span class="muted value" :title="second">{{ second || '尚未选择' }}</span></div>
+      <label v-if="['srt', 'ass'].includes(action)" class="setting-row">字幕轨
+        <select v-if="tracks.length" v-model.number="track"><option v-for="item in tracks" :key="item.number" :value="item.number">{{ [item.number + 1, item.language, item.title, item.codec].filter(Boolean).join(' · ') }}</option></select>
+        <input v-else v-model.number="track" type="number" min="0" aria-label="字幕轨编号，从 0 开始" /></label>
+      <div v-if="action === 'delogo'" class="setting-row geometry"><label>X <input v-model.number="x" type="number" min="0" /></label><label>Y <input v-model.number="y" type="number" min="0" /></label><label>宽 <input v-model.number="width" type="number" min="1" /></label><label>高 <input v-model.number="height" type="number" min="1" /></label></div>
+      <div class="setting-row button-row"><button class="primary" :disabled="!first || busy || action === 'mux' && !second" @click="process">{{ busy ? '处理中…' : '另存处理结果…' }}</button></div>
+    </div>
+  </section>
+</template>

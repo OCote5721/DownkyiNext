@@ -1,0 +1,9 @@
+//go:build !darwin
+
+package main
+
+func (s *DesktopService) syncToolbar(int, bool, bool, string) bool { return false }
+
+func (*DesktopService) openQueueMenu(float64, float64, float64, []QueueMenuItem) int { return -2 }
+
+func (*DesktopService) confirmAction(string, string, string, string) int { return -2 }

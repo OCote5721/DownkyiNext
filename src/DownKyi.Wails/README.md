@@ -1,0 +1,59 @@
+# DownKyi Next · Wails 3
+
+在这里开发 macOS 和 Windows 共用的桌面应用。`frontend/` 是 Vue 与 TypeScript 界面，`download/` 是 Go 后端，`cmd/downkyi/` 提供独立的解析与下载验证入口。
+
+## 开发环境
+
+需要 Go 1.26 或更新版本、支持项目 Vite 版本的 Node.js 和 npm。当前使用 Wails CLI 3.0.0，macOS 需要 Xcode 命令行工具，Windows 运行需要 WebView2。完整媒体测试需要 FFmpeg 和 FFprobe。
+
+```sh
+go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0
+cd src/DownKyi.Wails
+wails3 dev
+```
+
+从仓库根目录执行上面的 `cd`。开发模式会启动 Vite。编辑 `frontend/src/` 下的组件时可用热更新。前端绑定由 Go 服务生成，入口在 `frontend/bindings/downkyinext.local/app/`。`PreviewService.Parse` 接收 `demo` 返回本地示例，也支持真实的普通视频输入。
+
+## 从输入框开始读源码
+
+1. [DownloadInput.vue](frontend/src/DownloadInput.vue) 的 `v-model` 保存输入，`@submit.prevent` 让回车和点击走同一个 `submit()`。
+2. `submit()` 调用 Wails 生成的 `PreviewService.Parse`。对应 Go 方法在 [previewservice.go](previewservice.go)。输入 `demo` 可观察示例结果。
+3. 点击「下载所选」会进入 [desktopservice.go](desktopservice.go) 的 `Enqueue`。它将分集交给 [queue.go](queue/queue.go)。队列先保存任务，再启动下载。
+4. [service.go](download/service.go) 的 `Run` 处理播放流、续传与混流，队列用事件通知 [App.vue](frontend/src/App.vue) 重新读取快照。
+
+生成的 TypeScript 文件位于 `frontend/bindings/`，以 Go 类型和方法为准。改动 Go 导出接口后，开发构建会重新生成绑定。
+
+## 构建和打包
+
+在本目录运行。成品写入项目根目录的 `tmp/wails-build/bin/`。
+
+| 命令 | 产物 |
+| --- | --- |
+| `wails3 build` | 当前平台的桌面可执行文件。 |
+| `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含运行说明和许可的 ZIP，待实机验收。 |
+| `wails3 build GOOS=windows GOARCH=amd64` | 在 macOS 交叉编译 Windows x64 桌面可执行文件。 |
+
+两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常只构建 macOS，将签名验证通过、随附运行说明和许可的应用直接放在 `release/DownKyiNext-Wails.app`。保留 Swift 对照版 `release/DownKyiNext.app`。仅在 Windows 实机测试或准备发布时构建 Windows 版。
+
+打包时由 `build/metadata.mjs name` 根据 `channel` 确定文件名。DEV 使用 `DownKyiNext-Wails`，BETA 和 RELEASE 使用 `DownKyi Next`。macOS 包名、可执行文件、Windows EXE 与 ZIP 共用该名称。保留应用标识和原数据目录，避免升级后切换到空白配置。
+
+## 验证 Go 后端
+
+在本目录运行。命令行通过标准输出返回 JSON，通过标准错误输出下载阶段和传输字节数。
+
+```sh
+mkdir -p ../../tmp/wails-tests/live
+TMPDIR="$PWD/../../tmp/wails-tests" go test -race ./...
+go run ./cmd/downkyi av170001
+go run ./cmd/downkyi -dir ../../tmp/wails-tests/live 'https://www.bilibili.com/video/BV1Ka4y1s73k/?p=4'
+```
+
+外部 Aria2 的模拟 RPC 和队列恢复测试随 Go 测试运行。要验证实际内核，将 `DOWNKYI_TEST_ARIA2C` 设为本机 aria2c 可执行文件的绝对路径。测试会在临时目录启动独立进程，用本机 HTTP 样本检查双流总量、交替暂停、地址过期、GID 丢失和取消确认。
+
+```sh
+TMPDIR="$PWD/../../tmp/wails-tests" DOWNKYI_TEST_ARIA2C="/path/to/aria2c" go test -count=1 -v ./download -run '^TestAriaEngine'
+```
+
+Windows PowerShell 可先设置 `$env:TEMP` 和 `$env:TMP` 到项目的 `tmp/wails-tests`，再运行 `go test ./...`。命令行每次处理一个分集。支持 `-page`、`-ffmpeg`、`-container` 和 `-aria2`；以 `-dir` 指定已有成品目录，省略时只解析。启动桌面测试时可用 `DOWNKYI_WAILS_PROFILE` 指定独立的绝对路径，隔离测试设置和账号。
+
+[架构](../../docs/ARCHITECTURE.md) · [当前开发计划](../../docs/PLANS.md) · [成品恢复验收要求](../../docs/SPEC.md#成品保存与恢复)

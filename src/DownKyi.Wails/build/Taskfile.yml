@@ -1,0 +1,29 @@
+version: '3'
+
+tasks:
+  install:frontend:deps:
+    dir: frontend
+    sources: [package.json, package-lock.json]
+    generates: [node_modules/.package-lock.json]
+    cmds:
+      - npm ci
+
+  generate:bindings:
+    sources: ['**/*.go', go.mod, go.sum]
+    generates: ['frontend/bindings/**/*']
+    cmds:
+      - wails3 generate bindings -clean=true -ts -i
+
+  build:frontend:
+    deps: [install:frontend:deps, generate:bindings]
+    dir: frontend
+    sources: ['src/**/*', 'public/**/*', 'bindings/**/*', index.html, package-lock.json, tsconfig.json, vite.config.ts]
+    generates: ['dist/**/*']
+    cmds:
+      - npm run build
+
+  dev:frontend:
+    deps: [install:frontend:deps, generate:bindings]
+    dir: frontend
+    cmds:
+      - npm run dev -- --port {{.VITE_PORT}} --strictPort

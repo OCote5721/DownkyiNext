@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleName</key>
+	<string>DownKyi Next</string>
+	<key>CFBundleExecutable</key>
+	<string>DownKyiNext-Wails</string>
+	<key>CFBundleIdentifier</key>
+	<string>org.downkyi.next.wails.dev</string>
+	<key>CFBundleVersion</key>
+	<string>0.1.0</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.1.0</string>
+	<key>CFBundleIconFile</key>
+	<string>DownKyi</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>13.0.0</string>
+	<key>NSHighResolutionCapable</key>
+	<string>true</string>
+	<key>NSAppTransportSecurity</key>
+	<dict>
+		<key>NSAllowsLocalNetworking</key>
+		<true/>
+	</dict>
+</dict>
+</plist>

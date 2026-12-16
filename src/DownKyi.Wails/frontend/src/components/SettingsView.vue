@@ -1,0 +1,482 @@
+<script setup lang="ts">
+import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { Browser } from '@wailsio/runtime'
+import { DesktopService } from '../../bindings/downkyinext.local/app'
+import type { BuildInfo, SettingsDefaults } from '../../bindings/downkyinext.local/app/models'
+import type { Settings } from '../../bindings/downkyinext.local/app/queue/models'
+import { audioQualities, codecs, messageOf, qualities } from '../format'
+import NamePreview from './NamePreview.vue'
+import { resetSection, sectionIsDefault, type SettingsSection } from '../settingsReset'
+import SettingStatus from './SettingStatus.vue'
+import SettingNumber from './SettingNumber.vue'
+import SettingStepper from './SettingStepper.vue'
+import WarningDialog from './WarningDialog.vue'
+
+const emit = defineEmits<{ modal: [open: boolean] }>()
+const props = defineProps<{ active: boolean, settings: Settings, platform: string, buildInfo?: BuildInfo }>()
+const githubURL = ''
+const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
+const tab = ref<typeof tabs[number]>('常规')
+const settingsScroll = ref<HTMLDivElement>()
+const settings = ref<Settings>(copySettings(props.settings))
+const engine = ref(props.settings.engine)
+const external = ref({ ...props.settings.external })
+const proxyEnabled = ref(Boolean(props.settings.network.proxyURL))
+const proxyAddress = ref(props.settings.network.proxyURL)
+const defaults = ref<SettingsDefaults>()
+const feedback = ref('')
+const failed = ref(false)
+type Field = 'directory' | 'transferDir' | 'ffmpeg' | 'rpc' | 'proxy'
+type Status = { message: string, error?: boolean, pending?: boolean }
+const directoryDraft = ref<string>()
+const statuses = ref<Partial<Record<Field, Status>>>({})
+watch(() => settings.value.ffmpegPath, () => { delete statuses.value.ffmpeg })
+watch([proxyEnabled, proxyAddress], () => { delete statuses.value.proxy })
+const fileManager = computed(() => props.platform === 'darwin' ? '在 Finder 中打开' : '在文件管理器中打开')
+const includesVideo = computed(() => ['both', 'video'].includes(settings.value.content))
+const includesAudio = computed(() => ['both', 'audio'].includes(settings.value.content))
+const tracks = computed(() => [settings.value.attachments.subtitle, settings.value.attachments.danmaku])
+const userAgentInput = computed({
+  get: () => settings.value.network.userAgent === defaults.value?.userAgent ? '' : settings.value.network.userAgent,
+  set: value => { settings.value.network.userAgent = value },
+})
+const rpcAddress = computed({
+  get: () => external.value.endpoint === defaults.value?.rpcEndpoint ? '' : external.value.endpoint,
+  set: value => { external.value.endpoint = value },
+})
+const sharedDirectoryHint = computed(() => {
+  try {
+    const host = new URL(rpcAddress.value || defaults.value?.rpcEndpoint || '').hostname
+    if (['127.0.0.1', '[::1]', 'localhost'].includes(host)) return settings.value.transferDir || defaults.value?.transferDir
+  } catch {
+    // The hint should stay useful during address edits.
+  }
+  return '服务器上的共享目录绝对路径'
+})
+const customResolution = computed(() => {
+  const style = settings.value.attachments.style
+  return style.customResolution ?? (style.width !== 1920 || style.height !== 1080)
+})
+let pendingSaves = 0
+const committedSettings = shallowRef(copySettings(props.settings))
+const patternDraft = ref<string>()
+const namingGroup = ref<HTMLDivElement>()
+const confirmingReset = ref<SettingsSection>()
+watch(confirmingReset, value => emit('modal', !!value))
+const savedExternal = ref(false)
+let savedTimer: ReturnType<typeof setTimeout>
+let resetTimer: ReturnType<typeof setTimeout>
+onUnmounted(() => {
+  clearTimeout(savedTimer)
+  clearTimeout(resetTimer)
+})
+const resetting = ref(false)
+const savingExternal = ref(false)
+const externalDirty = computed(() => {
+  const saved = committedSettings.value
+  if (engine.value !== 'aria2') return false
+  if (saved.engine !== engine.value) return true
+  const draft = rpcSettings()
+  const original = { ...saved.external, endpoint: saved.external.endpoint || defaults.value?.rpcEndpoint || '' }
+  return (Object.keys(draft) as (keyof typeof draft)[]).some(key => draft[key] !== original[key])
+})
+watch([engine, external], () => {
+  delete statuses.value.rpc
+  savedExternal.value = false
+}, { deep: true })
+const canReset = computed(() => {
+  const initial = defaults.value?.initial
+  if (!initial || tab.value === '关于' || resetting.value || savingExternal.value) return false
+  if (tab.value === '网络' && (externalDirty.value || proxyEnabled.value || proxyAddress.value ||
+    (Object.keys(external.value) as (keyof typeof external.value)[]).some(key => external.value[key] !== initial.external[key]))) return true
+  return !sectionIsDefault(tab.value, settings.value, initial)
+})
+watch([tab, () => props.active], () => { confirmingReset.value = undefined })
+let lastSave: Promise<unknown> = Promise.resolve()
+let savedSignature = JSON.stringify(props.settings)
+watch(() => props.settings, (value, previous) => {
+  const signature = JSON.stringify(value)
+  if (signature === savedSignature) return
+  savedSignature = signature
+  if (!pendingSaves) {
+    settings.value = copySettings(value)
+    committedSettings.value = copySettings(value)
+  }
+  if (!pendingSaves && value.engine !== previous.engine) engine.value = value.engine
+  if (!pendingSaves && JSON.stringify(value.external) !== JSON.stringify(previous.external)) external.value = { ...value.external }
+  if (value.network.proxyURL !== previous.network.proxyURL && value.network.proxyURL) {
+    proxyEnabled.value = true
+    proxyAddress.value = value.network.proxyURL
+  }
+})
+watch(() => props.active, active => {
+  if (!active) return
+  void DesktopService.SettingsDefaults().then(value => { defaults.value = value }).catch(error => {
+    failed.value = true
+    feedback.value = messageOf(error)
+  })
+}, { flush: 'post', immediate: true })
+
+function copySettings(value: Settings): Settings {
+  return { ...value, network: { ...value.network }, external: { ...value.external }, attachments: { ...value.attachments, style: { ...value.attachments.style } } }
+}
+
+function selectTab(item: typeof tabs[number]) {
+  tab.value = item
+  feedback.value = ''
+  scrollToTop()
+}
+
+function scrollToTop() {
+  if (settingsScroll.value) settingsScroll.value.scrollTop = 0
+}
+
+async function run(action: () => Promise<void>, field?: Field) {
+  if (field) delete statuses.value[field]
+  failed.value = false
+  feedback.value = ''
+  try {
+    await action()
+  } catch (error) {
+    if (field) statuses.value[field] = { message: messageOf(error), error: true }
+    else {
+      failed.value = true
+      feedback.value = messageOf(error)
+    }
+  }
+}
+
+async function save(update: Partial<Settings> = {}, field?: Field) {
+  const next = copySettings({ ...settings.value, ...update })
+  settings.value = copySettings(next)
+  let saved = false
+  pendingSaves++
+  const commit = lastSave.then(async () => {
+    await DesktopService.SaveSettings(next)
+    committedSettings.value = next
+    saved = true
+  })
+  lastSave = commit.catch(() => {})
+  await run(async () => {
+    try {
+      await commit
+    } catch (error) {
+      if (pendingSaves === 1) settings.value = copySettings(committedSettings.value)
+      throw error
+    }
+  }, field)
+  pendingSaves--
+  return saved
+}
+
+function updateProxy() {
+  const proxyURL = proxyEnabled.value ? proxyAddress.value.trim() : ''
+  if (proxyURL === settings.value.network.proxyURL) return
+  void save({ network: { ...settings.value.network, proxyURL } }, 'proxy')
+}
+
+function updateEngine() {
+  if (engine.value === 'built-in') {
+    void save({ engine: 'built-in' })
+  }
+}
+
+function rpcSettings() {
+  return { ...external.value, endpoint: external.value.endpoint || defaults.value?.rpcEndpoint || '' }
+}
+
+async function saveExternal() {
+  savingExternal.value = true
+  const ok = await save({ engine: 'aria2', external: rpcSettings() }, 'rpc')
+  if (ok && !externalDirty.value) {
+    savedExternal.value = true
+    clearTimeout(savedTimer)
+    savedTimer = setTimeout(() => { savedExternal.value = false }, 2400)
+  }
+  savingExternal.value = false
+}
+
+async function restoreDefaults() {
+  const section = confirmingReset.value
+  confirmingReset.value = undefined
+  const initial = defaults.value?.initial
+  if (!section || !initial || !props.active || section !== tab.value || !canReset.value) return
+  resetting.value = true
+  const ok = await save(resetSection(section, settings.value, initial))
+  resetting.value = false
+  if (!ok) return
+  if (section === '网络') {
+    engine.value = initial.engine
+    external.value = { ...initial.external }
+    proxyEnabled.value = false
+    proxyAddress.value = ''
+    delete statuses.value.proxy
+    delete statuses.value.rpc
+    delete statuses.value.transferDir
+  }
+  if (section === '视频') delete statuses.value.ffmpeg
+  if (section === '常规') delete statuses.value.directory
+  if (section === tab.value) {
+    feedback.value = '已恢复「' + section + '」默认设置'
+    clearTimeout(resetTimer)
+    resetTimer = setTimeout(() => { if (!failed.value) feedback.value = '' }, 2400)
+  }
+}
+
+async function testTool(tool: 'rpc' | 'ffmpeg') {
+  if (statuses.value[tool]?.pending) return
+  statuses.value[tool] = { pending: true, message: tool === 'rpc' ? '正在连接…' : '正在检查 FFmpeg…' }
+  const request = statuses.value[tool]
+  // Ignore results for a path or connection that has since been edited.
+  try {
+    const message = tool === 'rpc'
+      ? await DesktopService.TestRPC(rpcSettings())
+      : await DesktopService.TestFFmpeg(settings.value.ffmpegPath)
+    if (statuses.value[tool] === request) statuses.value[tool] = { message }
+  } catch (error) {
+    if (statuses.value[tool] === request) statuses.value[tool] = { message: messageOf(error), error: true }
+  }
+}
+
+function hasTrack(value: string) {
+  return value === 'ass' || value === 'srt'
+}
+
+function setResolution(event: Event) {
+  settings.value.attachments.style.customResolution = (event.target as HTMLInputElement).checked
+  void save()
+}
+
+function chooseTransferDirectory() {
+  void run(async () => {
+    const path = await DesktopService.ChooseDirectory(settings.value.transferDir || defaults.value?.transferDir || '')
+    if (path) await save({ transferDir: path }, 'transferDir')
+  }, 'transferDir')
+}
+
+function savePathOrPattern(event: Event, field: 'directory' | 'namePattern') {
+  const input = event.target as HTMLInputElement
+  const value = input.value.trim()
+  if (value === defaults.value?.[field]) input.value = ''
+  else input.value = value
+  if (field === 'directory') directoryDraft.value = undefined
+  const next = field === 'directory' ? value || defaults.value?.directory || committedSettings.value.directory : value
+  void save({ [field]: next }, field === 'directory' ? field : undefined)
+}
+
+function saveFont(event: Event) {
+  const input = event.target as HTMLInputElement
+  const font = input.value.trim()
+  input.value = font === defaults.value?.danmakuFont ? '' : font
+  settings.value.attachments.style.font = font
+  void save()
+}
+
+function browseDirectory() {
+  void run(async () => {
+    const path = await DesktopService.ChooseDirectory(settings.value.directory)
+    if (path) await save({ directory: path }, 'directory')
+  }, 'directory')
+}
+</script>
+
+<template>
+  <section class="settings-page" aria-label="设置">
+    <nav class="settings-tabs" :style="{ '--tab-index': tabs.indexOf(tab), '--tabs': tabs.length }" aria-label="设置分类">
+      <button v-for="item in tabs" :key="item" :class="{ selected: tab === item }" :aria-current="tab === item ? 'true' : undefined" @click="selectTab(item)">{{ item }}<span
+          v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
+    </nav>
+    <div :key="tab" ref="settingsScroll" class="settings-scroll" :inert="resetting">
+      <Transition name="notice">
+        <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
+      </Transition>
+      <template v-if="tab === '常规'">
+        <h2>保存位置与格式</h2>
+        <div class="settings-group">
+          <label class="setting-row">下载目录
+            <input :value="directoryDraft ?? (settings.directory === defaults?.directory ? '' : settings.directory)" class="path-field"
+              :placeholder="defaults?.directory" @input="directoryDraft = ($event.target as HTMLInputElement).value; delete statuses.directory" @blur="directoryDraft = undefined" :title="directoryDraft || settings.directory" @change="savePathOrPattern($event, 'directory')" />
+          </label>
+          <div class="setting-row button-row"><button @click="browseDirectory">选择下载目录…</button><button @click="run(() => DesktopService.OpenDirectory(settings.directory), 'directory')">{{ fileManager }}</button></div>
+          <SettingStatus :status="statuses.directory" />
+          <label class="setting-row">直接使用下载目录 <input v-model="settings.directFolder" type="checkbox" @change="save()" /></label>
+          <label class="setting-row">封装格式<select v-model="settings.container" @change="save()"><option value="mkv">MKV</option><option value="mp4">MP4</option></select></label>
+        </div>
+        <h2>剪贴板与解析</h2>
+        <div class="settings-group">
+          <label class="setting-row">复制 B 站链接时<select v-model="settings.clipboard" @change="save()"><option value="off">不处理</option><option value="fill">填入搜索框</option><option value="parse">自动解析</option></select></label>
+          <label class="setting-row">获取视频详情后自动解析播放流 <input v-model="settings.autoParse" type="checkbox" @change="save()" /></label>
+          <label class="setting-row">默认解析范围<select v-model="settings.parseScope" @change="save()"><option value="selected">所选分集</option><option value="all">全部分集</option></select></label>
+          <label class="setting-row">解析完成后自动下载 <input v-model="settings.autoDownload" type="checkbox" @change="save()" /></label>
+        </div>
+        <h2>下载完成</h2>
+        <div class="settings-group">
+          <label class="setting-row">全部保存成功后
+            <select v-model="settings.quitWhenDone" @change="save()"><option :value="false">无操作</option><option :value="true">退出应用</option></select>
+          </label>
+        </div>
+        <h2>外观</h2>
+        <div class="settings-group"><label class="setting-row">主题<select v-model="settings.theme" @change="save()"><option value="system">跟随系统</option><option value="light">浅色</option><option value="dark">深色</option></select></label></div>
+      </template>
+      <template v-else-if="tab === '网络'">
+        <h2>请求</h2>
+        <div class="settings-group">
+          <label class="setting-row" title="向 B 站发送请求时使用的客户端标识，留空使用默认值。">User-Agent
+            <span class="user-agent-field">
+              <input v-model.trim="userAgentInput" :placeholder="defaults?.userAgent" spellcheck="false" @change="save()" />
+              <span v-if="!userAgentInput.trim() && defaults?.userAgent" class="user-agent-placeholder" aria-hidden="true">{{ defaults.userAgent }}</span>
+            </span>
+          </label>
+        </div>
+        <h2>HTTP 代理</h2>
+        <div class="settings-group">
+          <label class="setting-row">对 B 站接口和内建下载器使用代理
+            <input v-model="proxyEnabled" type="checkbox" @change="updateProxy" />
+          </label>
+          <label v-if="proxyEnabled" class="setting-row">代理地址
+            <input v-model="proxyAddress" placeholder="使用环境代理或直连" spellcheck="false" @change="updateProxy" />
+          </label>
+          <SettingStatus :status="statuses.proxy" />
+        </div>
+        <h2>下载器</h2>
+        <div class="settings-group">
+          <SettingStepper v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" />
+          <label class="setting-row">音视频下载器
+            <select v-model="engine" @change="updateEngine"><option value="built-in">内建下载器</option><option value="aria2">外部 Aria2</option></select>
+          </label>
+          <label class="setting-row">本机中转目录
+            <input v-model.trim="settings.transferDir" class="path-field" :placeholder="defaults?.transferDir"
+              @input="delete statuses.transferDir" :title="settings.transferDir || defaults?.transferDir" @change="save({}, 'transferDir')" />
+          </label>
+          <div class="setting-row button-row">
+            <button @click="chooseTransferDirectory">更改中转目录…</button>
+            <button @click="run(() => DesktopService.OpenTransferDirectory(settings.transferDir), 'transferDir')">{{ fileManager }}</button>
+            <button :disabled="!settings.transferDir" @click="save({ transferDir: '' }, 'transferDir')">恢复默认</button>
+          </div>
+          <SettingStatus :status="statuses.transferDir" />
+          <template v-if="engine === 'aria2'">
+            <label class="setting-row" title="用于连接 Aria2 的 JSON-RPC 服务，留空使用本机默认地址。">RPC 地址 <input v-model.trim="rpcAddress" :placeholder="defaults?.rpcEndpoint" /></label>
+            <label class="setting-row">RPC 密钥 <input v-model="external.secret" type="password" autocomplete="off" /></label>
+            <label class="setting-row" title="远程 Aria2 访问本机中转目录时使用的对应路径。">Aria2 端共享目录 <input v-model.trim="external.remoteDirectory" class="path-field" :title="external.remoteDirectory || sharedDirectoryHint" :placeholder="sharedDirectoryHint" /></label>
+            <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
+            <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" />
+            <label class="setting-row" title="控制 Aria2 在下载前如何分配磁盘空间。">文件预分配
+              <select v-model="external.allocation"><option value="">引擎默认</option><option value="none">无</option><option value="prealloc">预分配</option><option value="falloc">快速分配</option><option value="trunc">调整长度</option></select>
+            </label>
+            <label class="setting-row" title="只影响 Aria2 下载，不影响 B 站接口请求。">Aria2 下载代理 <input v-model.trim="external.proxy" placeholder="使用 Aria2 的代理设置" /></label>
+            <div class="setting-row button-row">
+              <button :disabled="statuses.rpc?.pending" @click="testTool('rpc')">测试 RPC 连接</button>
+              <button class="primary" :disabled="!externalDirty || savingExternal" @click="saveExternal">保存下载器设置</button>
+              <Transition name="notice">
+                <span v-if="savingExternal || externalDirty || savedExternal" class="muted" role="status">{{ savingExternal ? '正在保存…' : externalDirty ? '尚未保存' : '已保存' }}</span>
+              </Transition>
+            </div>
+            <SettingStatus :status="statuses.rpc" />
+          </template>
+        </div>
+      </template>
+      <template v-else-if="tab === '视频'">
+        <h2>FFmpeg</h2>
+        <div class="settings-group">
+          <label class="setting-row">FFmpeg 路径
+            <input v-model.trim="settings.ffmpegPath" class="path-field"
+              :placeholder="defaults?.ffmpegPath || '未检测到 FFmpeg'" :title="settings.ffmpegPath || defaults?.ffmpegPath" @change="save({}, 'ffmpeg')" />
+          </label>
+          <div class="setting-row button-row">
+            <button @click="run(async () => { const path = await DesktopService.ChooseFFmpeg(); if (path) await save({ ffmpegPath: path }, 'ffmpeg') }, 'ffmpeg')">选择可执行文件…</button>
+            <button :disabled="!settings.ffmpegPath" @click="save({ ffmpegPath: '' }, 'ffmpeg')">恢复自动检测</button>
+            <button :disabled="statuses.ffmpeg?.pending" @click="testTool('ffmpeg')">测试 FFmpeg</button>
+          </div>
+          <SettingStatus :status="statuses.ffmpeg" />
+        </div>
+        <h2>画质与下载内容</h2>
+        <div class="settings-group">
+          <label class="setting-row">画质<select v-model.number="settings.quality" @change="save()"><option v-for="[id, label] in qualities" :key="id" :value="id">{{ label }}</option></select></label>
+          <label class="setting-row">优先编码<select v-model.number="settings.codec" @change="save()"><option v-for="[id, label] in codecs" :key="id" :value="id">{{ label }}</option></select></label>
+          <label class="setting-row">音质<select v-model.number="settings.audio" :disabled="!includesAudio" @change="save()"><option v-for="[id, label] in audioQualities" :key="id" :value="id">{{ label }}</option></select></label>
+          <div class="setting-row button-row"><button @click="save({ quality: 120, codec: 7, audio: 30280 })">恢复原版画质、编码和音质</button></div>
+          <label class="setting-row">音视频<select v-model="settings.content" @change="save()"><option value="both">视频与音频</option><option value="audio">仅音频</option><option value="video">仅视频</option><option value="attachments">仅附件</option></select></label>
+          <label class="setting-row">保存封面 <input v-model="settings.attachments.cover" type="checkbox" @change="save()" /></label>
+        </div>
+        <h2>字幕与弹幕</h2>
+        <div class="settings-group">
+          <label class="setting-row">字幕
+            <select v-model="settings.attachments.subtitle" @change="save()"><option :value="settings.attachments.subtitle === 'none' ? 'none' : ''">无</option><option value="ass">ASS</option><option value="srt">SRT</option></select>
+          </label>
+          <label class="setting-row">弹幕
+            <select v-model="settings.attachments.danmaku" @change="save()"><option :value="settings.attachments.danmaku === 'none' ? 'none' : ''">无</option><option value="ass">ASS</option><option value="srt">SRT</option></select>
+          </label>
+          <template v-if="includesVideo && settings.container === 'mkv'">
+            <label class="setting-row check-row">将字幕封装进 MKV
+              <input v-model="settings.attachments.embedSubtitle" type="checkbox" :disabled="!hasTrack(tracks[0])" @change="save()" />
+            </label>
+            <label class="setting-row check-row">将弹幕封装进 MKV
+              <input v-model="settings.attachments.embedDanmaku" type="checkbox" :disabled="!hasTrack(tracks[1])" @change="save()" />
+            </label>
+          </template>
+          <div v-else-if="includesVideo && settings.container === 'mp4' && tracks.some(hasTrack)" class="setting-row muted">MP4 下载任务将字幕和弹幕保存为独立文件。</div>
+          <div v-if="settings.attachments.danmaku === 'srt'" class="setting-row muted">SRT 弹幕仅保留文字和时间。</div>
+        </div>
+        <h2>文件命名</h2>
+        <div class="settings-group" ref="namingGroup">
+          <label class="setting-row">命名模板
+            <input :value="patternDraft ?? (settings.namePattern === defaults?.namePattern ? '' : settings.namePattern)"
+              @focus="namingGroup?.scrollIntoView({ block: 'nearest' })"
+              @input="patternDraft = ($event.target as HTMLInputElement).value" @blur="patternDraft = undefined"
+              :placeholder="defaults?.namePattern" @change="savePathOrPattern($event, 'namePattern')" />
+          </label>
+          <NamePreview :pattern="patternDraft ?? settings.namePattern" :content="settings.content" :container="settings.container" />
+          <div class="setting-row setting-note muted">{id} 视频编号 · {title} 主标题 · {part} 分集标题 · {number} 序号 · {partSuffix} 分集后缀 · {av} AV 号 · {bv} BV 号 · {cid} CID</div>
+          <div class="setting-row button-row"><button @click="save({ namePattern: '' })">恢复默认模板</button></div>
+        </div>
+      </template>
+      <template v-else-if="tab === '弹幕'">
+        <h2>显示内容</h2>
+        <div class="settings-group">
+          <label class="setting-row">过滤顶部弹幕 <input :checked="!settings.attachments.style.top" type="checkbox" @change="settings.attachments.style.top = !settings.attachments.style.top; save()" /></label>
+          <label class="setting-row">过滤底部弹幕 <input :checked="!settings.attachments.style.bottom" type="checkbox" @change="settings.attachments.style.bottom = !settings.attachments.style.bottom; save()" /></label>
+          <label class="setting-row">过滤滚动弹幕 <input :checked="!settings.attachments.style.scrolling" type="checkbox" @change="settings.attachments.style.scrolling = !settings.attachments.style.scrolling; save()" /></label>
+        </div>
+        <h2>字幕画布</h2>
+        <div class="settings-group">
+          <label class="setting-row">自定义分辨率 <input :checked="customResolution" type="checkbox" @change="setResolution" /></label>
+          <template v-if="customResolution">
+            <SettingNumber v-model="settings.attachments.style.width" label="宽度" :min="320" :max="7680" @change="save()" />
+            <SettingNumber v-model="settings.attachments.style.height" label="高度" :min="180" :max="4320" @change="save()" />
+          </template>
+          <label class="setting-row">字体
+            <input :value="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
+              :placeholder="defaults?.danmakuFont" @change="saveFont" />
+          </label>
+          <SettingStepper v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" />
+          <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
+          <label class="setting-row">布局
+            <select v-model="settings.attachments.style.avoidOverlap" @change="save()"><option :value="true">避免同轨重叠</option><option :value="false">允许同轨重叠</option></select>
+          </label>
+        </div>
+      </template>
+      <template v-else>
+        <div class="about-heading">
+          <img src="/DownKyi.png" alt="" width="80" height="80" />
+          <h2>DownKyi Next</h2>
+          <div v-if="buildInfo" class="version-row">
+            <strong>{{ buildInfo.version }}</strong><span class="channel">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
+          </div>
+        </div>
+        <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
+        <div class="about-links">
+          <button class="text-link" :disabled="!githubURL" :title="githubURL || '链接暂未配置'"
+            @click="run(() => Browser.OpenURL(githubURL))">GitHub</button>
+          <span class="muted" aria-hidden="true">·</span>
+          <button class="text-link" title="GPL-3.0" @click="run(() => Browser.OpenURL('https://www.gnu.org/licenses/gpl-3.0.en.html'))">开源许可</button>
+        </div>
+      </template>
+      <div v-if="tab !== '关于'" class="reset-section">
+        <button :disabled="!canReset" @click="confirmingReset = tab">恢复「{{ tab }}」默认设置…</button>
+      </div>
+    </div>
+    <WarningDialog v-if="confirmingReset" :platform="platform" :title="`恢复「${confirmingReset}」默认设置？`"
+      :message="confirmingReset === '网络' ? '将清除代理、Aria2 密钥和未保存的下载器设置。其他分类保持不变。' : '此分类的设置将恢复为默认值。其他分类保持不变。'"
+      confirm-label="恢复默认" @cancel="confirmingReset = undefined" @confirm="restoreDefaults" />
+  </section>
+</template>

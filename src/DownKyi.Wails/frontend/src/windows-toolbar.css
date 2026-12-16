@@ -1,0 +1,70 @@
+/* The Windows title bar is rendered in WebView2. Keep caption buttons and
+   draggable areas separate from the glass surfaces. */
+[data-platform='windows'] .titlebar {
+  --rim: color-mix(in srgb, var(--text) 16%, transparent);
+  --glint: color-mix(in srgb, var(--surface) 45%, white);
+  background:
+    radial-gradient(ellipse 46% 150% at 45% -60%, color-mix(in srgb, var(--accent) 9%, transparent), transparent),
+    linear-gradient(105deg, var(--titlebar), var(--surface));
+}
+[data-platform='windows'] :is(.primary-tabs, .toolbar-button) {
+  border: 1px solid var(--rim);
+  background:
+    radial-gradient(ellipse at 24% -25%, #fff4, transparent 64%),
+    linear-gradient(155deg, #fff1, transparent 53%, #00000008),
+    color-mix(in srgb, var(--toolbar-fill) 72%, transparent);
+  backdrop-filter: blur(18px) saturate(155%);
+  box-shadow: inset 0 1px 1px #ffffff52, inset 0 -1px 1px #ffffff18, 0 2px 5px #00000012;
+}
+[data-platform='windows'] .primary-tabs {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+[data-platform='windows'] .primary-tabs::before {
+  content: '';
+  position: absolute;
+  inset: 2px auto 2px 2px;
+  width: calc((100% - 4px) / 3);
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: linear-gradient(155deg, #ffffff26, transparent 55%), var(--selected);
+  box-shadow: inset 0 1px 1px #fff6, inset 0 0 0 1px #fff2, 0 1px 3px #0002;
+  transition: transform 240ms cubic-bezier(.22,.85,.28,1.08), opacity 120ms;
+}
+[data-platform='windows'] .primary-tabs:has(.selected)::before { opacity: 1; }
+[data-platform='windows'] .primary-tabs:has(:nth-child(2).selected)::before { transform: translateX(100%); }
+[data-platform='windows'] .primary-tabs:has(:nth-child(3).selected)::before { transform: translateX(200%); }
+[data-platform='windows'] .primary-tabs button { position: relative; padding: 0; }
+[data-platform='windows'] .primary-tabs button.selected { background: transparent; box-shadow: none; }
+[data-platform='windows'] .primary-tabs button:not(.selected):hover { background: #ffffff1c; }
+[data-platform='windows'] .toolbar-button {
+  transition: transform 140ms ease, background-color 140ms ease;
+  background-color: color-mix(in srgb, var(--toolbar-button-fill) 68%, transparent);
+}
+[data-platform='windows'] .toolbar-button:is(:hover, [aria-expanded='true']) {
+  background-color: color-mix(in srgb, var(--toolbar-button-fill) 83%, var(--glint));
+  transform: translateY(-1px);
+}
+[data-platform='windows'] .toolbar-button:active { transform: scale(.94); }
+@media (max-width: 670px) {
+  [data-platform='windows'] .toolbar-actions { gap: 5px; right: 5px; }
+  [data-platform='windows'] .caption-buttons button { width: 29px; padding-inline: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-platform='windows'] .primary-tabs::before,
+  [data-platform='windows'] .toolbar-button { transition: none; }
+  [data-platform='windows'] .toolbar-button:is(:hover, :active, [aria-expanded='true']) { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce), (forced-colors: active) {
+  [data-platform='windows'] :is(.primary-tabs, .toolbar-button) {
+    background: var(--toolbar-fill);
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+  [data-platform='windows'] .primary-tabs::before { background: var(--selected); }
+}
+@media (forced-colors: active) {
+  [data-platform='windows'] .primary-tabs button.selected { outline: 2px solid Highlight; }
+}

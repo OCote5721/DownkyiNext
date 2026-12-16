@@ -1,0 +1,5 @@
+/.task/
+/frontend/bindings/
+/frontend/dist/
+/frontend/node_modules/
+/wails_windows_*.syso

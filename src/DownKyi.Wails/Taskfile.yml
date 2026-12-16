@@ -1,0 +1,29 @@
+version: '3'
+
+vars:
+  APP_NAME:
+    sh: node build/metadata.mjs name
+  BIN_DIR: ../../tmp/wails-build/bin
+  VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
+  GOOS: '{{.GOOS | default OS}}'
+
+includes:
+  common: ./build/Taskfile.yml
+  darwin: ./build/darwin/Taskfile.yml
+  windows: ./build/windows/Taskfile.yml
+
+tasks:
+  build:
+    cmds:
+      - task: '{{.GOOS}}:build'
+        vars: { TARGET_ARCH: '{{.ARCH | default ARCH}}', DEV: '{{.DEV}}' }
+  package:
+    cmds:
+      - task: '{{.GOOS}}:package'
+        vars: { TARGET_ARCH: '{{.ARCH | default ARCH}}' }
+  run:
+    cmds:
+      - task: '{{.GOOS}}:run'
+  dev:
+    cmds:
+      - wails3 dev -port {{.VITE_PORT}}

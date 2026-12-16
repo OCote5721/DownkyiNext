@@ -1,0 +1,35 @@
+version: '3'
+
+includes:
+  common: ../Taskfile.yml
+
+tasks:
+  build:
+    deps: ['{{if eq .DEV "true"}}common:generate:bindings{{else}}common:build:frontend{{end}}']
+    vars:
+      WINDOWS_ARCH: '{{.TARGET_ARCH | default ARCH}}'
+    env:
+      GOOS: windows
+      GOARCH: '{{.WINDOWS_ARCH}}'
+      CGO_ENABLED: 0
+    cmds:
+      - mkdir -p "{{.BIN_DIR}}"
+      - node build/metadata.mjs windows build/windows/info.json "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json"
+      - wails3 generate syso -arch {{.WINDOWS_ARCH}} -icon build/windows/DownKyi.ico -manifest build/windows/wails.exe.manifest -info "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json" -out "wails_windows_{{.WINDOWS_ARCH}}.syso"
+      - go build {{if ne .DEV "true"}}-tags production -trimpath -ldflags="-H windowsgui"{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.exe" .
+
+  package:
+    platforms: [windows]
+    deps:
+      - task: build
+        vars: { TARGET_ARCH: '{{.TARGET_ARCH}}' }
+    cmds:
+      - >-
+        powershell -NoProfile -Command
+        "Compress-Archive -Force -LiteralPath '{{.BIN_DIR}}/{{.APP_NAME}}.exe','../../LICENSE','../../docs/INSTALL.md'
+        -DestinationPath '{{.BIN_DIR}}/{{.APP_NAME}}-{{.TARGET_ARCH | default ARCH}}.zip'"
+
+  run:
+    platforms: [windows]
+    cmds:
+      - '"{{.BIN_DIR}}/{{.APP_NAME}}-dev.exe"'

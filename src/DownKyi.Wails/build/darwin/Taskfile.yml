@@ -1,0 +1,46 @@
+version: '3'
+
+includes:
+  common: ../Taskfile.yml
+
+tasks:
+  build:
+    preconditions:
+      - sh: '[ "{{OS}}" = darwin ]'
+        msg: Build the macOS app on macOS with the Xcode command-line tools.
+    deps: ['{{if eq .DEV "true"}}common:generate:bindings{{else}}common:build:frontend{{end}}']
+    env:
+      GOOS: darwin
+      GOARCH: '{{.TARGET_ARCH | default ARCH}}'
+      CGO_ENABLED: 1
+      CGO_CFLAGS: '-mmacosx-version-min=13.0'
+      CGO_LDFLAGS: '-mmacosx-version-min=13.0'
+      MACOSX_DEPLOYMENT_TARGET: '13.0'
+    cmds:
+      - wails3 tool prepare-macos-output --dir "{{.BIN_DIR}}"
+      - go build {{if ne .DEV "true"}}-tags production -trimpath{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}" .
+
+  package:
+    deps:
+      - task: build
+        vars: { TARGET_ARCH: '{{.TARGET_ARCH}}' }
+    cmds:
+      - task: bundle
+
+  bundle:
+    vars:
+      BUNDLE: '{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.app'
+      EXECUTABLE: '{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}'
+    cmds:
+      - mkdir -p "{{.BUNDLE}}/Contents/MacOS" "{{.BUNDLE}}/Contents/Resources"
+      - cp "{{.BIN_DIR}}/{{.EXECUTABLE}}" "{{.BUNDLE}}/Contents/MacOS/{{.APP_NAME}}"
+      - cp build/darwin/DownKyi.icns "{{.BUNDLE}}/Contents/Resources/DownKyi.icns"
+      - node build/metadata.mjs darwin "build/darwin/Info{{if eq .DEV "true"}}.dev{{end}}.plist" "{{.BUNDLE}}/Contents/Info.plist"
+      - codesign --force --sign - "{{.BUNDLE}}"
+      - codesign --verify --strict "{{.BUNDLE}}"
+
+  run:
+    cmds:
+      - task: bundle
+        vars: { DEV: 'true' }
+      - '"{{.BIN_DIR}}/{{.APP_NAME}}-dev.app/Contents/MacOS/{{.APP_NAME}}"'
