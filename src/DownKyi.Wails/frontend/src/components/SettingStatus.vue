@@ -13,7 +13,7 @@ defineProps<{ status?: { message: string, error?: boolean, pending?: boolean } }
 <style scoped>
 .field-status { justify-content: flex-start; gap: 6px; overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 .success { color: var(--success); }
-.failure { color: var(--danger); }
+.failure { color: var(--field-error); }
 .symbol {
   display: grid;
   place-items: center;
@@ -25,5 +25,5 @@ defineProps<{ status?: { message: string, error?: boolean, pending?: boolean } }
   color: white;
   font: bold 11px/1 system-ui;
 }
-.failure .symbol { background: var(--danger); font-size: 14px; }
+.failure .symbol { background: var(--field-error); color: var(--panel); font-size: 14px; }
 </style>

@@ -14,6 +14,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 .app-shell[data-platform='windows'] {
   --surface: #f3f3f3;
   --titlebar: #f3f3f3;
+  --win-body-size: 14px;
+  --win-body-line: 20px;
   --panel: #fbfbfb;
   --task-fill: #ffffff;
   --task-edge: rgba(0, 0, 0, 0.075);
@@ -157,9 +159,10 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   .task-toggle, .select-trigger, .select-option, .text-link, [slot],
   :is(.queue-actions, .stepper-buttons, .settings-tabs, .segmented, .action-menu, .select-popup, dialog) button
 )) {
-  min-height: 30px;
+  min-height: 32px;
   padding: 4px 12px;
-  font-size: 13px;
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
   border-radius: 4px;
   background: var(--control);
   border: 1px solid var(--win-ctrl-border);
@@ -196,7 +199,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 [data-platform='windows'] .input-row > input {
   height: 32px;
-  font-size: 13px;
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
   border-radius: 4px;
   padding: 4px 10px;
   border: 1px solid var(--win-ctrl-border);
@@ -382,12 +386,14 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 
 /* WinUI 3 SettingsCard Groups & Rows */
 [data-platform='windows'] .settings-scroll {
-  padding: 0 min(3vw, 18px) 6px;
+  padding: 0 min(3vw, 18px) 12px;
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
 }
 [data-platform='windows'] .settings-scroll h2 {
-  font-size: 13.5px;
+  font-size: var(--win-body-size);
   font-weight: 600;
-  margin: 20px 2px 8px;
+  margin: 24px 0 8px;
 }
 [data-platform='windows'] .settings-scroll h2:first-of-type {
   margin-top: 8px;
@@ -398,11 +404,16 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   border-radius: 6px;
 }
 [data-platform='windows'] .setting-row {
-  min-height: 42px;
-  padding: 7px 14px;
+  min-height: 48px;
+  padding: 8px 16px;
+}
+[data-platform='windows'] .setting-row.field-status {
+  min-height: 40px;
+  font-size: 13px;
+  gap: 8px;
 }
 [data-platform='windows'] .setting-row.button-row {
-  min-height: 44px;
+  flex-wrap: wrap;
   gap: 8px;
 }
 [data-platform='windows'] .stepper-buttons {

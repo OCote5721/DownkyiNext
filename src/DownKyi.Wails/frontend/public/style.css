@@ -50,6 +50,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --accent: #0066da;
   --success: #258742;
   --danger: #a82435;
+  --field-error: #b42318;
   --link: #065ebc;
   --toolbar-fill: #e0dfdd;
   --toolbar-border: #d4d2cf;
@@ -87,6 +88,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --accent: #277eea;
   --success: #31d359;
   --danger: #ff8f97;
+  --field-error: #ff6757;
   --link: #6aaaff;
   --toolbar-fill: #474543;
   --toolbar-border: #565452;
@@ -116,6 +118,7 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
     --accent: #277eea;
     --success: #31d359;
     --danger: #ff8f97;
+    --field-error: #ff6757;
     --link: #6aaaff;
     --toolbar-fill: #474543;
     --toolbar-border: #565452;
