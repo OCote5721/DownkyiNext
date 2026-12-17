@@ -138,6 +138,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   @supports (backdrop-filter: blur(1px)) {
     .app-shell[data-platform='windows'][data-mica] {
       --flyout-fill: color-mix(in srgb, var(--panel) 84%, transparent);
+      /* ComboBox lists overlap the current value and neighbouring fields. */
+      --combo-fill: color-mix(in srgb, var(--panel) 98%, transparent);
       --flyout-filter: blur(24px) saturate(150%);
     }
   }
@@ -280,7 +282,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 [data-platform='windows'] .select-popup {
   border-radius: 8px;
-  background: var(--flyout-fill, var(--panel));
+  background: var(--combo-fill, var(--panel));
   backdrop-filter: var(--flyout-filter, none);
   border: 1px solid var(--win-ctrl-border);
   box-shadow: var(--win-flyout-shadow);
@@ -309,16 +311,22 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   [data-platform='windows'] .select-trigger { transition: background-color 90ms; }
   [data-platform='windows'] .select-chevron { transition: transform 110ms ease-out; }
   [data-platform='windows'] .select-popup.ready {
+    --combo-closed: inset(var(--clip-top) 0 var(--clip-bottom) round 4px);
+    --combo-open: inset(-32px round 8px);
     animation: combo-reveal 150ms cubic-bezier(.1,.9,.2,1);
   }
   [data-platform='windows'] .select-popup.combo-leave-active {
-    animation: combo-reveal 90ms ease-in reverse;
+    animation: combo-collapse 90ms ease-in forwards;
     pointer-events: none;
   }
 }
 @keyframes combo-reveal {
-  from { clip-path: inset(var(--clip-top) 0 var(--clip-bottom) round 4px); opacity: .45; }
-  to { clip-path: inset(-32px round 8px); opacity: 1; }
+  from { clip-path: var(--combo-closed); }
+  to { clip-path: var(--combo-open); }
+}
+@keyframes combo-collapse {
+  from { clip-path: var(--combo-open); }
+  to { clip-path: var(--combo-closed); }
 }
 @media (forced-colors: active) {
   [data-platform='windows'] .select-popup { border-color: CanvasText; background: Canvas; }
