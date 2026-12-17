@@ -112,4 +112,18 @@ span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .destructive { color: var(--danger); }
 button:hover:not(:disabled), button:focus-visible { background: var(--accent); color: white; outline: none; }
 hr { border: 0; height: 1px; background: color-mix(in srgb, var(--text) 14%, transparent); margin: 4px 7px; }
+[data-platform='windows'] .action-menu {
+  background: var(--surface);
+  backdrop-filter: none;
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 8px 20px #0002, 0 2px 4px #0001;
+}
+[data-platform='windows'] button { border-radius: 4px; min-height: 32px; }
+[data-platform='windows'] button:is(:hover, :focus-visible):not(:disabled) {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+[data-platform='windows'] button.destructive:not(:disabled) { color: var(--danger); }
+[data-platform='windows'] button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
 </style>

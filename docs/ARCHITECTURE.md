@@ -9,7 +9,9 @@
 | `main.go` | 组合服务、创建应用窗口和系统入口，处理关闭窗口和显式退出。 |
 | `frontend/src/App.vue` | 顶部导航，订阅队列变更并将快照传给页面。 |
 | `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
+| `toolbar_windows.go` | Windows 保留原生系统标题栏并由 Vue 渲染下方导航行，随应用主题通过 DWM 同步标题栏深浅色与边框色。 |
 | `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
+| `frontend/src/components/SelectMenu.vue` | 统一选择器接口，从 App.vue 注入平台。macOS 使用 WebKit 的 `<select>`，Windows 使用 Vue 列表并处理边界、滚动与键盘焦点。 |
 | `frontend/src/components/WarningDialog.vue` | 队列和设置共用确认流程。macOS 调用 `ConfirmAction`，Windows 和原生不可用时使用页面内模态弹窗。 |
 | `frontend/src/components/LoginDialog.vue` | 扫码弹窗，负责获取二维码、轮询状态与取消请求。 |
 | `frontend/src/components/NamePreview.vue` | 等待输入短暂停顿后调用 Go 的 `download.PreviewName`，使用成品命名函数并忽略过期响应。 |

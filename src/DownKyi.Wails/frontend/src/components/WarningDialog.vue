@@ -36,9 +36,9 @@ onBeforeUnmount(() => {
       <strong v-if="target" :title="target">{{ target }}</strong>
       <p>{{ message }}</p>
     </div>
-    <div class="warning-actions">
-      <button autofocus @click="emit('cancel')">{{ cancelLabel ?? '取消' }}</button>
+    <div class="warning-actions" :class="{ windows: platform === 'windows' }">
       <button class="danger" @click="emit('confirm')">{{ confirmLabel }}</button>
+      <button autofocus @click="emit('cancel')">{{ cancelLabel ?? '取消' }}</button>
     </div>
   </dialog>
 </template>
@@ -82,6 +82,27 @@ button[autofocus]:active:not(:disabled) { background: #484b52; }
 button.danger { background: #c7212b; }
 button.danger:hover:not(:disabled) { background: #b41c25; }
 button.danger:active:not(:disabled) { background: #a1161f; }
+[data-platform='windows'] dialog[open] {
+  width: min(368px, 92vw);
+  padding: 24px 24px 0;
+  gap: 12px;
+  border-radius: 8px;
+  background: var(--surface);
+  backdrop-filter: none;
+  box-shadow: 0 12px 32px #0003;
+}
+[data-platform='windows'] h2 { font-size: 20px; line-height: 1.35; }
+[data-platform='windows'] p { color: var(--text); font-size: 14px; }
+.warning-actions.windows {
+  width: calc(100% + 48px);
+  margin: 12px -24px 0;
+  padding: 16px 24px;
+  gap: 8px;
+  border-top: 1px solid var(--divider);
+  background: var(--panel);
+  border-radius: 0 0 7px 7px;
+}
+.warning-actions.windows button { min-height: 32px; border-radius: 4px; font-size: 14px; }
 @media (forced-colors: active) {
   button { border-color: ButtonText; }
   button.danger { background: ButtonFace; color: ButtonText; }

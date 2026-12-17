@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, provide, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/downkyinext.local/app'
 import type { Account } from '../bindings/downkyinext.local/app/download/models'
@@ -26,6 +26,7 @@ const buildInfo = ref<BuildInfo>()
 const active = ref<Tab>('download')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
+provide('platform', platform)
 const account = ref<Account>()
 const accountError = ref('')
 const checkingAccount = ref(false)
@@ -144,7 +145,9 @@ function releaseFocus(event: KeyboardEvent) {
   if (event.isComposing || event.keyCode === 229 || event.defaultPrevented) return
   const control = event.target
   if (!(control instanceof HTMLElement)) return
-  if (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button')) return
+  // WebKit can consume keydown while its native picker is open.
+  if (!(control instanceof HTMLSelectElement) &&
+      (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button'))) return
   event.preventDefault()
   control.blur()
 }

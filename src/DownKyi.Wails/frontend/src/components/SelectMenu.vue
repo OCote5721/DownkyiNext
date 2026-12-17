@@ -3,7 +3,7 @@ let closeActiveMenu: (() => void) | null = null
 </script>
 
 <script setup lang="ts" generic="T extends string | number | boolean">
-import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { computed, inject, type Ref, nextTick, onUnmounted, ref, useId, watch } from 'vue'
 
 export type SelectOption<V = string | number | boolean> = {
   value: V
@@ -25,6 +25,12 @@ const emit = defineEmits<{
   'update:modelValue': [value: T]
   change: [value: T]
 }>()
+
+const platform = inject<Ref<string>>('platform')
+const nativeValue = computed({
+  get: () => props.modelValue,
+  set: (value: T) => choose(props.options.findIndex(item => Object.is(item.value, value))),
+})
 
 const open = ref(false)
 const positioned = ref(false)
@@ -73,9 +79,11 @@ function positionPopup() {
   const triggerRect = button.getBoundingClientRect()
   const labelRect = label.getBoundingClientRect()
 
+  const minWidth = Math.min(window.innerWidth - margin * 2, Math.ceil(triggerRect.width) + 12)
+
   // Reset sizing constraints before measuring natural popup dimensions.
   el.style.maxHeight = `${maxHeight}px`
-  el.style.minWidth = `${Math.ceil(triggerRect.width)}px`
+  el.style.minWidth = `${minWidth}px`
   el.style.left = '0px'
   el.style.top = '0px'
   el.scrollTop = 0
@@ -125,7 +133,7 @@ function positionPopup() {
     left: `${Math.round(left * dpr) / dpr}px`,
     top: `${Math.round(top * dpr) / dpr}px`,
     maxHeight: `${maxHeight}px`,
-    minWidth: `${Math.ceil(triggerRect.width)}px`,
+    minWidth: `${minWidth}px`,
   }
   positioned.value = true
 }
@@ -166,6 +174,8 @@ async function openMenu() {
   attachListeners()
   await nextTick()
   positionPopup()
+  // Apply the visible state before moving keyboard focus into the list.
+  await nextTick()
   panel.value?.focus({ preventScroll: true })
 }
 
@@ -228,6 +238,7 @@ function onTriggerKeydown(event: KeyboardEvent) {
 }
 
 function onListKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
   if (event.key === 'Escape') {
     event.preventDefault()
     event.stopPropagation()
@@ -285,12 +296,18 @@ watch(() => props.disabled, disabled => {
 })
 
 onUnmounted(() => {
-  detachListeners()
+  closeWithoutFocus()
 })
 </script>
 
 <template>
+  <select v-if="platform === 'darwin'" v-model="nativeValue" :disabled="disabled" :aria-label="ariaLabel">
+    <option v-for="item in options" :key="String(item.value)" :value="item.value" :disabled="item.disabled">
+      {{ item.label }}
+    </option>
+  </select>
   <button
+    v-else
     ref="trigger"
     type="button"
     class="select-trigger"
@@ -306,16 +323,16 @@ onUnmounted(() => {
     <span ref="labelEl" class="select-label">{{ currentLabel }}</span>
     <span class="select-chevron" aria-hidden="true">
       <svg width="16" height="16" viewBox="0 0 16 16">
-        <path d="M5.5 6.4 8 3.9l2.5 2.5M5.5 9.6 8 12.1l2.5-2.5" />
+        <path d="m3 6 5 5 5-5" />
       </svg>
     </span>
   </button>
-  <Teleport :to="teleportTarget" :disabled="teleportDisabled">
+  <Teleport v-if="open" :to="teleportTarget" :disabled="teleportDisabled">
     <div
-      v-if="open"
       :id="listId"
       ref="panel"
       role="listbox"
+      :aria-activedescendant="listId + '-' + activeIndex"
       class="select-popup"
       :class="{ ready: positioned }"
       :style="popupStyle"
@@ -329,19 +346,15 @@ onUnmounted(() => {
         :key="String(item.value)"
         type="button"
         role="option"
+        :id="listId + '-' + index"
         tabindex="-1"
         class="select-option"
         :class="{ selected: index === selectedIndex, active: index === activeIndex }"
         :aria-selected="index === selectedIndex"
         :disabled="item.disabled"
-        @mouseenter="!item.disabled && (activeIndex = index)"
+        @pointermove="!item.disabled && (activeIndex = index)"
         @click="choose(index)"
       >
-        <span class="select-check" aria-hidden="true">
-          <svg v-if="index === selectedIndex" width="11" height="11" viewBox="0 0 12 12">
-            <path d="M2.2 6.3 4.8 9 9.8 3.2" />
-          </svg>
-        </span>
         <span class="select-option-label">{{ item.label }}</span>
       </button>
     </div>
