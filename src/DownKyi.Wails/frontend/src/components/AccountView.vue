@@ -92,7 +92,7 @@ onUnmounted(() => { loadID++ })
     <template v-else>
       <div class="setting-row settings-group"><span class="value">{{ account.name }} · UID {{ account.uid }}</span><button @click="logout">退出 B 站登录</button></div>
       <nav class="segmented" aria-label="账号列表"><button v-for="[id, label] in tabs" :key="id" :class="{ selected: section === id }" @click="select(id)">{{ label }}</button></nav>
-      <div v-if="section === 'favorites' && folders.length" class="setting-row"><label>收藏夹 <SelectMenu v-model="folder" :options="folderOptions" @change="load()" /></label></div>
+      <div v-if="section === 'favorites' && folders.length" class="setting-row"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
       <form v-if="section === 'uploads'" class="input-row" @submit.prevent="load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" /><button>查看投稿</button></form>
       <div v-if="entries.length" class="settings-group account-links">
         <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>

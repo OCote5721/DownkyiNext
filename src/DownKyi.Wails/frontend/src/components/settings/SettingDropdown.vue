@@ -171,11 +171,6 @@ function onOutsideScroll(event: Event) {
   closePopup()
 }
 
-function focusControl() {
-  if (props.disabled) return
-  dropdownEl.value?.focus()
-}
-
 function onSelectMenuUpdate(value: T) {
   emit('update:modelValue', value)
 }
@@ -225,7 +220,7 @@ onUnmounted(() => {
     :class="{ disabled }"
     :title="title"
   >
-    <span :id="labelId" class="setting-label" @click="focusControl">{{ label }}</span>
+    <span :id="labelId" class="setting-label">{{ label }}</span>
     <fluent-dropdown
       ref="dropdownEl"
       size="small"
@@ -243,19 +238,21 @@ onUnmounted(() => {
           :disabled.attr="(disabled || item.disabled) ? '' : null"
           :selected="index === selectedIndex || undefined"
         >
+          <span slot="checked-indicator" class="winui-option-pill" aria-hidden="true" />
           {{ item.label }}
         </fluent-option>
       </fluent-listbox>
     </fluent-dropdown>
   </div>
-  <label v-else class="setting-row" :title="title">
-    {{ label }}
+  <div v-else class="setting-row" :title="title">
+    <span :id="labelId" class="setting-label">{{ label }}</span>
     <SelectMenu
       :model-value="modelValue"
       :options="options"
       :disabled="disabled"
+      :aria-labelledby="labelId"
       @update:model-value="onSelectMenuUpdate"
       @change="onSelectMenuChange"
     />
-  </label>
+  </div>
 </template>

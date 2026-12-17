@@ -314,9 +314,9 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     <footer class="download-options">
       <div class="path-row"><button @click="chooseDirectory">下载目录…</button><span :title="target">{{ target }}</span></div>
       <div class="preference-row">
-        <label>默认画质 <SelectMenu v-model="preferred.quality" :options="qualityOptions" /></label>
-        <label>优先编码 <SelectMenu v-model="preferred.codec" :options="codecOptions" /></label>
-        <label>默认音质 <SelectMenu v-model="preferred.audio" :options="audioQualityOptions" :disabled="!includesAudio" /></label>
+        <span class="select-field"><span>默认画质</span><SelectMenu v-model="preferred.quality" :options="qualityOptions" aria-label="默认画质" /></span>
+        <span class="select-field"><span>优先编码</span><SelectMenu v-model="preferred.codec" :options="codecOptions" aria-label="优先编码" /></span>
+        <span class="select-field"><span>默认音质</span><SelectMenu v-model="preferred.audio" :options="audioQualityOptions" aria-label="默认音质" :disabled="!includesAudio" /></span>
       </div>
       <div class="actions-end">
         <button v-if="hasJobs" @click="emit('show-queue')">查看下载队列</button>

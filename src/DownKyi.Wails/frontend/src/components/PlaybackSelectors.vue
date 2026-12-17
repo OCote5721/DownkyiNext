@@ -39,15 +39,15 @@ function update(track: Track, value: number) {
     <span>{{ modelValue.quality ? qualityLabel(modelValue.quality) : '接口未标明' }}</span>
   </div>
   <div v-else class="playback-selectors">
-    <label>画质
+    <span class="select-field"><span>画质</span>
       <SelectMenu :model-value="modelValue.quality" :options="qualityOptions" :aria-label="`第 ${page} 集画质`" :disabled="disabled" @change="update('quality', $event)" />
-    </label>
-    <label v-if="audioOptions.some(audio => audio.value > 0)">音质
+    </span>
+    <span v-if="audioOptions.some(audio => audio.value > 0)" class="select-field"><span>音质</span>
       <SelectMenu :model-value="modelValue.audio" :options="audioOptions" :aria-label="`第 ${page} 集音质`" :disabled="disabled" @change="update('audio', $event)" />
-    </label>
+    </span>
     <span v-else class="muted">无独立音轨</span>
-    <label>编码
+    <span class="select-field"><span>编码</span>
       <SelectMenu :model-value="modelValue.codec" :options="codecOptions" :aria-label="`第 ${page} 集编码`" :disabled="disabled" @change="update('codec', $event)" />
-    </label>
+    </span>
   </div>
 </template>

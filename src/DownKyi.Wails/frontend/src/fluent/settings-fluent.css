@@ -1,11 +1,12 @@
-/* Windows Settings Fluent 2 Web Components pilot styling. Scoped strictly to Windows settings page. */
+/* Windows Settings Fluent 2 Web Components styled to match Windows 11 WinUI 3 desktop feel. */
 [data-platform='windows'] .settings-page .fluent-row {
-  gap: 12px;
+  gap: 14px;
 }
 
 [data-platform='windows'] .settings-page .fluent-row > .setting-label {
   min-width: 0;
   flex: 1 1 auto;
+  font-size: 13px;
 }
 
 [data-platform='windows'] .settings-page .fluent-switch-row:not(.disabled),
@@ -17,20 +18,39 @@
   color: var(--muted);
 }
 
+/* WinUI 3 ToggleSwitch */
 [data-platform='windows'] .settings-page fluent-switch {
   flex: 0 0 auto;
+  --colorNeutralStrokeAccessible: rgba(0, 0, 0, 0.45);
+  --colorNeutralStrokeAccessibleHover: rgba(0, 0, 0, 0.58);
 }
 
+.app-shell[data-platform='windows'][data-theme='dark'] .settings-page fluent-switch {
+  --colorNeutralStrokeAccessible: rgba(255, 255, 255, 0.54);
+  --colorNeutralStrokeAccessibleHover: rgba(255, 255, 255, 0.68);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-shell[data-platform='windows'][data-theme='system'] .settings-page fluent-switch {
+    --colorNeutralStrokeAccessible: rgba(255, 255, 255, 0.54);
+    --colorNeutralStrokeAccessibleHover: rgba(255, 255, 255, 0.68);
+  }
+}
+
+/* WinUI 3 CheckBox */
 [data-platform='windows'] .settings-page .fluent-check-row {
   justify-content: flex-start;
-  gap: 8px;
+  gap: 10px;
 }
 
 [data-platform='windows'] .settings-page fluent-checkbox {
   flex: 0 0 auto;
   margin-inline: 2px;
+  --size: 18px;
+  --borderRadiusSmall: 4px;
 }
 
+/* WinUI 3 TextBox */
 [data-platform='windows'] .settings-page fluent-text-input {
   flex: 0 1 min(65%, 360px);
   width: min(65%, 360px);
@@ -39,9 +59,26 @@
   font-size: 13px;
 }
 
+.app-shell[data-platform='windows'][data-theme='dark'] .settings-page fluent-text-input {
+  --colorNeutralBackground1: #272727;
+}
+.app-shell[data-platform='windows'][data-theme='dark'] .settings-page fluent-text-input:focus-within {
+  --colorNeutralBackground1: #1f1f1f;
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-shell[data-platform='windows'][data-theme='system'] .settings-page fluent-text-input {
+    --colorNeutralBackground1: #272727;
+  }
+  .app-shell[data-platform='windows'][data-theme='system'] .settings-page fluent-text-input:focus-within {
+    --colorNeutralBackground1: #1f1f1f;
+  }
+}
+
 [data-platform='windows'] .settings-page fluent-text-input::part(root) {
-  height: 28px;
-  padding: 0 8px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 4px;
 }
 
 [data-platform='windows'] .settings-page fluent-text-input::part(control) {
@@ -55,10 +92,38 @@
   text-overflow: ellipsis;
 }
 
+/* WinUI 3 ComboBox (removes web-form underline, restores WinUI 3 elevation & left selection pill) */
 [data-platform='windows'] .settings-page fluent-dropdown {
   flex: 0 1 auto;
-  min-width: 148px;
+  min-width: 152px;
   max-width: min(62%, 240px);
+  border-radius: 4px;
+  --borderRadiusMedium: 4px;
+  --colorCompoundBrandStroke: transparent;
+  --colorCompoundBrandBackgroundHover: transparent;
+  --colorCompoundBrandBackgroundPressed: transparent;
+  --colorNeutralStrokeAccessible: var(--select-bottom-border);
+  --colorNeutralStrokeAccessibleHover: var(--select-bottom-border);
+  --colorNeutralStrokeAccessiblePressed: var(--select-border);
+}
+
+[data-platform='windows'] .settings-page fluent-dropdown:not(:has(:focus-visible)) {
+  --colorStrokeFocus1: transparent;
+  --colorStrokeFocus2: transparent;
+}
+
+[data-platform='windows'] .settings-page fluent-dropdown:not([disabled]):hover {
+  --colorNeutralBackground1: var(--select-hover);
+}
+
+.app-shell[data-platform='windows'][data-theme='dark'] .settings-page fluent-dropdown {
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-shell[data-platform='windows'][data-theme='system'] .settings-page fluent-dropdown {
+    box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
+  }
 }
 
 /* Prevent global button styles in public/style.css from overriding light-DOM slotted dropdown control. */
@@ -68,12 +133,13 @@
   width: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 0;
+  padding: 2px 0;
   border: 0;
   border-radius: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  font-size: 13px;
   line-height: 18px;
   text-align: left;
   overflow: hidden;
@@ -98,17 +164,67 @@
   cursor: not-allowed;
 }
 
+/* WinUI 3 ComboBox Flyout List */
 [data-platform='windows'] .settings-page fluent-listbox {
   --listbox-max-height: min(220px, calc(100vh - 96px));
+  --borderRadiusMedium: 8px;
+  --colorNeutralBackground1: #fcfcfc;
+  --colorNeutralBackground1Hover: rgba(0, 0, 0, 0.045);
+  --colorNeutralBackground1Pressed: rgba(0, 0, 0, 0.03);
   max-width: calc(100vw - 24px);
-  border-color: var(--colorNeutralStroke1);
+  padding: 4px;
+  margin-block-start: 3px;
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.08);
   z-index: 25;
 }
 
+.app-shell[data-platform='windows'][data-theme='dark'] .settings-page fluent-listbox {
+  --colorNeutralBackground1: #2c2c2c;
+  --colorNeutralBackground1Hover: rgba(255, 255, 255, 0.065);
+  --colorNeutralBackground1Pressed: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.09);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  .app-shell[data-platform='windows'][data-theme='system'] .settings-page fluent-listbox {
+    --colorNeutralBackground1: #2c2c2c;
+    --colorNeutralBackground1Hover: rgba(255, 255, 255, 0.065);
+    --colorNeutralBackground1Pressed: rgba(255, 255, 255, 0.045);
+    border-color: rgba(255, 255, 255, 0.09);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 2px 8px rgba(0, 0, 0, 0.28);
+  }
+}
+
 [data-platform='windows'] .settings-page fluent-option {
-  min-height: 28px;
+  min-height: 30px;
+  padding: 4px 10px 4px 8px;
+  border-radius: 4px;
   font-size: 13px;
   white-space: nowrap;
+  background-color: transparent;
+}
+
+[data-platform='windows'] .settings-page fluent-option:state(selected),
+[data-platform='windows'] .settings-page fluent-option[current-selected] {
+  background-color: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+[data-platform='windows'] .settings-page .winui-option-pill {
+  display: block;
+  aspect-ratio: auto;
+  width: 3px;
+  height: 16px;
+  border-radius: 2px;
+  background: var(--accent);
+  margin-inline-end: 4px;
+  visibility: hidden;
+}
+
+[data-platform='windows'] .settings-page fluent-option:state(selected) .winui-option-pill,
+[data-platform='windows'] .settings-page fluent-option[current-selected] .winui-option-pill {
+  visibility: visible;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -122,5 +238,9 @@
 @media (forced-colors: active) {
   [data-platform='windows'] .settings-page fluent-listbox {
     border-color: CanvasText;
+  }
+  [data-platform='windows'] .settings-page .winui-option-pill {
+    background: Highlight;
+    forced-color-adjust: none;
   }
 }

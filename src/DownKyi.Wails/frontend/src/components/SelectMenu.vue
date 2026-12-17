@@ -16,9 +16,11 @@ const props = withDefaults(defineProps<{
   options: ReadonlyArray<SelectOption<T>>
   disabled?: boolean
   ariaLabel?: string
+  ariaLabelledby?: string
 }>(), {
   disabled: false,
   ariaLabel: undefined,
+  ariaLabelledby: undefined,
 })
 
 const emit = defineEmits<{
@@ -213,8 +215,7 @@ function choose(index: number) {
 function onOutsidePointerDown(event: PointerEvent) {
   const node = event.target as Node | null
   if (!node) return
-  const ownerLabel = trigger.value?.closest('label')
-  if (panel.value?.contains(node) || trigger.value?.contains(node) || ownerLabel?.contains(node)) return
+  if (panel.value?.contains(node) || trigger.value?.contains(node)) return
   close(false)
 }
 
@@ -301,7 +302,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <select v-if="platform === 'darwin'" v-model="nativeValue" :disabled="disabled" :aria-label="ariaLabel">
+  <select v-if="platform === 'darwin'" v-model="nativeValue" :disabled="disabled" :aria-label="ariaLabel" :aria-labelledby="ariaLabelledby">
     <option v-for="item in options" :key="String(item.value)" :value="item.value" :disabled="item.disabled">
       {{ item.label }}
     </option>
@@ -316,6 +317,7 @@ onUnmounted(() => {
     :aria-expanded="open"
     :aria-controls="open ? listId : undefined"
     :aria-label="ariaLabel"
+    :aria-labelledby="ariaLabelledby"
     :disabled="disabled"
     @click="toggle"
     @keydown="onTriggerKeydown"

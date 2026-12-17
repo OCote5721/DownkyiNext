@@ -83,29 +83,46 @@ button.danger { background: #c7212b; }
 button.danger:hover:not(:disabled) { background: #b41c25; }
 button.danger:active:not(:disabled) { background: #a1161f; }
 [data-platform='windows'] dialog[open] {
-  width: min(368px, 92vw);
-  padding: 24px 24px 0;
-  gap: 12px;
+  width: min(296px, calc(100vw - 48px));
+  padding: 16px 18px 0;
+  gap: 6px;
   border-radius: 8px;
-  background: var(--surface);
+  border: 1px solid var(--win-ctrl-border);
+  background: var(--task-fill);
   backdrop-filter: none;
-  box-shadow: 0 12px 32px #0003;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14);
 }
-[data-platform='windows'] h2 { font-size: 20px; line-height: 1.35; }
-[data-platform='windows'] p { color: var(--text); font-size: 14px; }
+[data-platform='windows'] dialog::backdrop { background: rgba(0, 0, 0, 0.34); }
+[data-platform='windows'] h2 { font-size: 14.5px; line-height: 1.35; font-weight: 600; }
+[data-platform='windows'] strong { font-size: 12px; color: var(--text); margin-bottom: 4px; }
+[data-platform='windows'] p { color: var(--muted); font-size: 12px; line-height: 1.5; text-wrap: wrap; }
 .warning-actions.windows {
-  width: calc(100% + 48px);
-  margin: 12px -24px 0;
-  padding: 16px 24px;
+  width: calc(100% + 36px);
+  margin: 12px -18px 0;
+  padding: 12px 18px;
   gap: 8px;
   border-top: 1px solid var(--divider);
-  background: var(--panel);
+  background: var(--surface);
   border-radius: 0 0 7px 7px;
 }
-.warning-actions.windows button { min-height: 32px; border-radius: 4px; font-size: 14px; }
+.warning-actions.windows button {
+  min-height: 27px;
+  padding: 2px 10px;
+  border-radius: 5px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.warning-actions.windows button.danger { background: #c42b1c; }
+.warning-actions.windows button.danger:hover:not(:disabled) { background: #b12518; }
+.warning-actions.windows button.danger:active:not(:disabled) { background: #9c2014; }
+.warning-actions.windows button[autofocus] { background: #5a5d64; }
+.warning-actions.windows button[autofocus]:hover:not(:disabled) { background: #4e5158; }
+.warning-actions.windows button[autofocus]:active:not(:disabled) { background: #43464c; }
 @media (forced-colors: active) {
-  button { border-color: ButtonText; }
-  button.danger { background: ButtonFace; color: ButtonText; }
-  button[autofocus] { background: Highlight; color: HighlightText; }
+  .warning-actions button { border-color: ButtonText; }
+  .warning-actions button.danger,
+  .warning-actions.windows button.danger { background: ButtonFace; color: ButtonText; }
+  .warning-actions button[autofocus],
+  .warning-actions.windows button[autofocus] { background: Highlight; color: HighlightText; }
 }
 </style>
