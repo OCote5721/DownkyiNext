@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"downkyinext.local/app/download"
+	"downkyinext.local/app/internal/mediatool"
 )
 
 type ToolRequest struct {
@@ -104,7 +105,7 @@ func (*DesktopService) ProcessMedia(ctx context.Context, request ToolRequest) er
 	}
 	defer os.RemoveAll(temporary)
 	result := filepath.Join(temporary, filepath.Base(request.Target))
-	output, err := exec.CommandContext(ctx, program, append(args, result)...).CombinedOutput()
+	output, err := mediatool.CommandContext(ctx, program, append(args, result)...).CombinedOutput()
 	if err != nil {
 		return fmt.Errorf("FFmpeg 处理失败：%s", strings.TrimSpace(string(output)))
 	}
@@ -146,7 +147,7 @@ func (*DesktopService) SubtitleTracks(ctx context.Context, input, ffmpegPath str
 	}
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, candidate, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "s",
+	output, err := mediatool.CommandContext(ctx, candidate, "-v", "error", "-protocol_whitelist", "file", "-select_streams", "s",
 		"-show_entries", "stream=codec_name:stream_tags=language,title", "-of", "json", input).Output()
 	if err != nil {
 		return nil, fmt.Errorf("读取字幕轨: %w", err)

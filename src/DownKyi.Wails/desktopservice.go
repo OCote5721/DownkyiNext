@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
 
 	"downkyinext.local/app/download"
+	"downkyinext.local/app/internal/mediatool"
 	"downkyinext.local/app/queue"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
@@ -85,7 +85,7 @@ func (s *DesktopService) TestFFmpeg(ctx context.Context, path string) (string, e
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	output, err := exec.CommandContext(ctx, ffmpeg, "-version").Output()
+	output, err := mediatool.CommandContext(ctx, ffmpeg, "-version").Output()
 	if err != nil {
 		return "", fmt.Errorf("无法运行 FFmpeg: %w", err)
 	}

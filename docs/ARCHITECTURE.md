@@ -21,6 +21,7 @@
 | `frontend/src/DownloadInput.vue` | 接收输入、解析并选择分集，向后端提交任务。 |
 | `previewservice.go`、`desktopservice.go` | 将 Go 方法暴露为 Wails 绑定，封装目录对话框和队列操作。 |
 | `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |
+| `internal/mediatool/` | FFmpeg 与 FFprobe 共用命令入口。Windows 禁止子进程创建控制台，保留输出捕获和超时取消。 |
 | `download/` | B 站接口、播放流、HTTP／Aria2 传输、FFmpeg 混流、文件交付和恢复。 |
 | `accountservice.go`、`toolservice.go` | 账号列表、扫码登录和本地媒体工具的桌面入口。 |
 | `cmd/downkyi/` | 可独立验证解析和下载的命令行，与桌面共用下载核心。 |

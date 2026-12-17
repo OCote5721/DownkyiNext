@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/url"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -15,6 +14,8 @@ import (
 	"sync"
 	"syscall"
 	"time"
+
+	"downkyinext.local/app/internal/mediatool"
 )
 
 type stream struct {
@@ -393,7 +394,7 @@ func mux(ctx context.Context, ffmpeg, work string, streams []stream, attachments
 		return err
 	}
 	args = append(args, "-c", "copy", "-f", format, temp)
-	command := exec.CommandContext(ctx, ffmpeg, args...)
+	command := mediatool.CommandContext(ctx, ffmpeg, args...)
 	if runtime.GOOS != "windows" {
 		command.Cancel = func() error { return command.Process.Signal(syscall.SIGTERM) }
 		command.WaitDelay = 1500 * time.Millisecond
