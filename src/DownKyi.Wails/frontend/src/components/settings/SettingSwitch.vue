@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { inject, type Ref } from 'vue'
 import { useFluentToggle } from './useFluentToggle'
+
+const platform = inject<Ref<string>>('platform')
 
 const props = withDefaults(defineProps<{
   modelValue: boolean
@@ -18,7 +21,7 @@ const emit = defineEmits<{
   change: [value: boolean]
 }>()
 
-const { labelId, fluentEl, onNativeChange, onFluentChange, onRowClick } = useFluentToggle(props, next => {
+const { labelId, fluentEl, onNativeChange, onFluentChange } = useFluentToggle(props, next => {
   emit('update:modelValue', next)
   emit('change', next)
 })
@@ -30,7 +33,6 @@ const { labelId, fluentEl, onNativeChange, onFluentChange, onRowClick } = useFlu
     class="setting-row fluent-row fluent-switch-row"
     :class="{ disabled }"
     :title="title"
-    @click="onRowClick"
   >
     <span :id="labelId" class="setting-label">{{ label }}</span>
     <fluent-switch
@@ -41,8 +43,8 @@ const { labelId, fluentEl, onNativeChange, onFluentChange, onRowClick } = useFlu
       @change="onFluentChange"
     />
   </div>
-  <label v-else class="setting-row" :title="title">
-    {{ label }}
-    <input type="checkbox" :checked="modelValue" :disabled="disabled" @change="onNativeChange" />
-  </label>
+  <component v-else :is="platform === 'windows' ? 'div' : 'label'" class="setting-row" :title="title">
+    <span :id="labelId">{{ label }}</span>
+    <input type="checkbox" :aria-labelledby="labelId" :checked="modelValue" :disabled="disabled" @change="onNativeChange" />
+  </component>
 </template>

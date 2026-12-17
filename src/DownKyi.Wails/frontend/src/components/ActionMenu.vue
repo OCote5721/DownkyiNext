@@ -114,9 +114,9 @@ span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button:hover:not(:disabled), button:focus-visible { background: var(--accent); color: white; outline: none; }
 hr { border: 0; height: 1px; background: color-mix(in srgb, var(--text) 14%, transparent); margin: 4px 7px; }
 [data-platform='windows'] .action-menu {
-  background: var(--panel);
+  background: var(--flyout-fill, var(--panel));
   border-color: var(--win-ctrl-border);
-  backdrop-filter: none;
+  backdrop-filter: var(--flyout-filter, none);
   border-radius: 8px;
   padding: 4px;
   box-shadow: var(--win-flyout-shadow);

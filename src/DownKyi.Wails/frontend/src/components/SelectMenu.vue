@@ -352,10 +352,9 @@ onUnmounted(() => {
           :id="listId + '-' + index"
           tabindex="-1"
           class="select-option"
-          :class="{ selected: index === selectedIndex, active: index === activeIndex }"
+          :class="{ selected: index === selectedIndex, active: keyboardNavigation && index === activeIndex }"
           :aria-selected="index === selectedIndex"
           :disabled="item.disabled"
-          @pointermove="!item.disabled && (activeIndex = index)"
           @click="choose(index)"
         >
           <span class="select-option-label">{{ item.label }}</span>

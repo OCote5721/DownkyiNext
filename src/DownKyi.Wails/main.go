@@ -105,7 +105,7 @@ func main() {
 			return true
 		},
 	})
-	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+	options := application.WebviewWindowOptions{
 		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
 		URL: "/",
 		Mac: application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
@@ -115,7 +115,9 @@ func main() {
 			CustomTheme: windowsThemeSettings(),
 		},
 		BackgroundColour: application.NewRGB(34, 33, 32),
-	})
+	}
+	desktop.mica = configureBackdrop(&options)
+	window = app.Window.NewWithOptions(options)
 	desktop.app, desktop.window = app, window
 	downloads.SetOnAccountExpired(func() { app.Event.Emit("account:changed") })
 	jobs.SetOnChange(func() { app.Event.Emit("downloads:changed") })

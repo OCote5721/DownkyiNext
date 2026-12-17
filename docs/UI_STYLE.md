@@ -1,14 +1,17 @@
 # 界面规范
 
-双端共用页面布局与业务流程。macOS 参考 SwiftUI 版，优先保留 AppKit 和 WebKit 原生交互。Windows 以 Build 31 为视觉基准，使用 Vue、CSS 和 Fluent 2 Web Components 实现 WinUI 3 风格。本页记录导航、表单和系统交互验收规则。SwiftUI 仅供对照。旧版验收记录见[原生版历史](history/README.md)。Wails 界面接入进度见[开发计划](PLANS.md)。
+双端共用页面布局与业务流程。macOS 参考 SwiftUI 版，优先保留 AppKit 和 WebKit 原生交互。Windows 以 Build 32 为纯色对照，使用 Vue、CSS 和 Fluent 2 Web Components 实现 WinUI 3 风格。本页记录导航、表单和系统交互验收规则。SwiftUI 仅供对照。旧版验收记录见[原生版历史](history/README.md)。Wails 界面接入进度见[开发计划](PLANS.md)。
 
-macOS 验收参考 SwiftUI Dev Build 48 的下载页、队列与设置截图。Windows 验收对照 Wails Build 31 的浅深色界面，并在 WebView2 中检查缩放与键盘操作。 [本地截图说明](../tests/ui-reference/)
+macOS 验收参考 SwiftUI Dev Build 48 的下载页、队列与设置截图。Windows 验收对照 Wails Build 32 的浅深色界面，并在 WebView2 中检查缩放与键盘操作。 [本地截图说明](../tests/ui-reference/)
 
 ## Wails 界面
 
+- Windows Build 33 在支持系统背景材质且开启透明效果时使用 Mica。原生标题栏和主导航透出系统材质，设置分组与队列卡片保留半透明底色。下拉列表和应用内操作菜单仅模糊其背后的页面内容。强制颜色、减少透明度或材质不可用时，页面使用不透明背景。警告弹窗始终保持实色。
+- Windows 设置开关只允许点击开关本体或聚焦后用空格切换，文字保留无障碍名称。下拉菜单的鼠标高亮只随悬停显示，移出后不残留，已选项标识与键盘导航状态独立。
+
 - 整页固定在窗口内，底色随应用主题变化。连续滚动到顶部或底部时，工具栏和固定操作区保持原位。简介和分集列表滚到边缘时允许继续滚动解析结果区，滚动止于该区域。
 
-- 下载队列的「队列操作」和已完成任务的「文件操作」共用弹出式操作菜单。macOS 用 AppKit 原生菜单，Windows 使用实色圆角菜单。菜单右侧与省略号按钮对齐，下方空间不足时优先向上展开。批量取消与清理记录分组，文件定位、附件、移除记录分别成组。停用不可用的操作，移除或清除记录仍需确认。单项取消、单项移除、批量清理和批量取消使用无图标模态弹窗，显示任务名或数量、操作后果和明确的动作按钮。macOS 使用系统 NSAlert，收起图标行，沿用系统按钮宽度、背景和边线。Windows 采用实色内容区与分隔的操作区，左侧为执行操作，右侧为取消或返回，遵循[微软对话框指南](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs)。危险操作使用红底白字，取消或返回使用灰底白字。弹窗期间暂停页面导航，默认聚焦「取消」或「返回」，按 Esc 关闭。
+- 下载队列的「队列操作」和已完成任务的「文件操作」共用弹出式操作菜单。macOS 用 AppKit 原生菜单，Windows 使用圆角菜单，按系统设置显示磨砂或实色背景。菜单右侧与省略号按钮对齐，下方空间不足时优先向上展开。批量取消与清理记录分组，文件定位、附件、移除记录分别成组。停用不可用的操作，移除或清除记录仍需确认。单项取消、单项移除、批量清理和批量取消使用无图标模态弹窗，显示任务名或数量、操作后果和明确的动作按钮。macOS 使用系统 NSAlert，收起图标行，沿用系统按钮宽度、背景和边线。Windows 采用实色内容区与分隔的操作区，左侧为执行操作，右侧为取消或返回，遵循[微软对话框指南](https://learn.microsoft.com/en-us/windows/apps/develop/ui/controls/dialogs-and-flyouts/dialogs)。危险操作使用红底白字，取消或返回使用灰底白字。弹窗期间暂停页面导航，默认聚焦「取消」或「返回」，按 Esc 关闭。
 
 - 各页共用选择器，且仅在光标对准控件本体时触发或聚焦（点击同行标签文字或空白不展开菜单也不触发聚焦框，通过无障碍属性保留名称）。macOS 使用 WebKit 原生下拉菜单，Esc 取消选择并支持退焦。Windows 各页共用 WinUI 3 风格的 SelectMenu，设置页保留微软 Fluent 的 Switch、Checkbox 与 Text Input。列表以当前值为锚点展开，选中行显示左侧强调色短竖条。F4 可展开或关闭，Alt + ↑ 取消选择。系统启用减少动态效果时关闭展开、收起和箭头动画。悬停和键盘移动不提交，长列表在窗口内避让并滚动。展开后支持方向键、Home/End、回车或空格选定；第一次 Esc 关闭菜单并保留原值与焦点，再按 Esc 退焦。Tab 导航保留表单焦点环，跳过顶部导航和滚动容器。输入法组字和弹窗各自处理 Esc。
 

@@ -9,7 +9,7 @@
   font-size: 13px;
 }
 
-[data-platform='windows'] .settings-page .fluent-switch-row:not(.disabled),
+[data-platform='windows'] .settings-page fluent-switch:not([disabled]),
 [data-platform='windows'] .settings-page .fluent-check-row:not(.disabled) {
   cursor: pointer;
 }

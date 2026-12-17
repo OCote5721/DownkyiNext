@@ -24,7 +24,10 @@ type DesktopService struct {
 	downloads *download.Service
 	jobs      *queue.Queue
 	profile   string
+	mica      bool
 }
+
+func (s *DesktopService) MicaEnabled() bool { return s.mica && transparencyEnabled() }
 
 func (s *DesktopService) Snapshot() queue.Snapshot { return s.jobs.Snapshot() }
 func (*DesktopService) Platform() string           { return runtime.GOOS }

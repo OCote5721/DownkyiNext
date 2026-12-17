@@ -57,6 +57,12 @@ let unsubscribe: Array<() => void> = []
 let accountRequest = 0
 
 const nativeToolbar = ref(false)
+const mica = ref(false)
+async function refreshMaterial() {
+  if (platform.value === 'windows') {
+    mica.value = await DesktopService.MicaEnabled().catch(() => false)
+  }
+}
 watch(() => account.value?.loggedIn, loggedIn => { if (loggedIn) showLogin.value = false })
 watch([platform, active, () => account.value?.loggedIn, modalOpen, theme], async () => {
   if (platform.value !== 'darwin' && platform.value !== 'windows') return
@@ -202,9 +208,11 @@ onMounted(async () => {
   void DesktopService.BuildInfo().then(value => { buildInfo.value = value }).catch(err => { error.value = messageOf(err) })
   await refresh()
   platform.value = await DesktopService.Platform()
+  void refreshMaterial()
 })
 function lostFocus() { releaseQuit() }
 function checkAccountOnFocus() {
+  void refreshMaterial()
   if (!checkingAccount.value) void refreshAccount()
   if (snapshotError.value) void refresh()
 }
@@ -221,7 +229,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell" :data-theme="theme" :data-platform="platform" @keydown.esc="menuOpen = false">
+  <div class="app-shell" :data-theme="theme" :data-platform="platform" :data-mica="mica || undefined" @keydown.esc="menuOpen = false">
     <header class="titlebar">
       <template v-if="!nativeToolbar">
       <nav class="primary-tabs" aria-label="主导航">
