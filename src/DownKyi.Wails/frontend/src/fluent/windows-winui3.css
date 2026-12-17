@@ -127,9 +127,14 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   padding: 20px 28px 24px;
 }
 
-/* WinUI 3 Standard & Accent Buttons */
-[data-platform='windows'] .workspace button:not(.task-toggle, .select-trigger, .select-option, .text-link, .queue-action, .step-up, .step-down, [slot='control']),
-[data-platform='windows'] .workspace .reset-section button {
+/* WinUI 3 Standard & Accent Buttons.
+   Only plain command buttons get the standard frame. Composite controls style their own buttons:
+   queue command bars, steppers, the settings pivot, segmented lists, menus, select popups, dialogs
+   and Fluent internals ([slot]). :where() keeps this at (0,2,1) so local rules override it by order. */
+[data-platform='windows'] .workspace button:where(:not(
+  .task-toggle, .select-trigger, .select-option, .text-link, [slot],
+  :is(.queue-actions, .stepper-buttons, .settings-tabs, .segmented, .action-menu, .select-popup, dialog) button
+)) {
   min-height: 30px;
   padding: 4px 12px;
   font-size: 13px;
@@ -139,13 +144,14 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   border-top-color: var(--win-ctrl-top);
   border-bottom-color: var(--win-ctrl-bottom);
   box-shadow: none;
-}
-[data-platform='windows'] .workspace button:not(.task-toggle, .select-trigger, .select-option, .text-link, .queue-action, .step-up, .step-down, [slot='control']):hover:not(:disabled) {
-  background: var(--hover);
-}
-[data-platform='windows'] .workspace button:not(.task-toggle, .select-trigger, .select-option, .text-link, .queue-action, .step-up, .step-down, [slot='control']):active:not(:disabled) {
-  background: var(--control-pressed);
-  filter: none;
+
+  &:hover:not(:disabled) {
+    background: var(--hover);
+  }
+  &:active:not(:disabled) {
+    background: var(--control-pressed);
+    filter: none;
+  }
 }
 [data-platform='windows'] .workspace button.primary:not(:disabled) {
   background: var(--accent);
@@ -298,27 +304,28 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   }
 }
 
-/* WinUI 3 Settings Pivot Navigation (replaces macOS pill) */
+/* WinUI 3 Settings Pivot Navigation (replaces macOS pill).
+   Secondary level: smaller type, medium weight and a shorter, thinner indicator than the primary nav. */
 [data-platform='windows'] .settings-tabs {
   display: inline-flex;
   align-items: center;
   align-self: center;
-  gap: 4px;
-  padding: 0 2px 4px;
+  gap: 2px;
+  padding: 0 2px 3px;
   margin-bottom: 12px;
   border-radius: 0;
   background: transparent;
   backdrop-filter: none;
-  box-shadow: inset 0 -1px var(--divider);
+  box-shadow: none;
 }
 [data-platform='windows'] .settings-tabs::before {
   display: none;
 }
 [data-platform='windows'] .workspace .settings-tabs button {
   position: relative;
-  min-height: 30px;
-  min-width: 56px;
-  padding: 4px 12px;
+  min-height: 28px;
+  min-width: 52px;
+  padding: 3px 10px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -337,16 +344,16 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 [data-platform='windows'] .workspace .settings-tabs button.selected:hover {
   color: var(--text);
   background: transparent;
-  font-weight: 600;
+  font-weight: 500;
 }
 [data-platform='windows'] .workspace .settings-tabs button.selected::after {
   content: '';
   position: absolute;
-  bottom: -4px;
-  left: calc(50% - 8px);
-  width: 16px;
-  height: 3px;
-  border-radius: 2px;
+  bottom: -3px;
+  left: calc(50% - 6px);
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
   background: var(--accent);
 }
 [data-platform='windows'] .settings-tabs .selected .unsaved-dot {
@@ -388,21 +395,47 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   width: 20px;
 }
 
-/* WinUI 3 Queue CommandBar & Task Cards */
+/* WinUI 3 Queue CommandBar & Task Cards.
+   The toolbar keeps a faint fill without an outline; card actions sit directly on the card
+   as subtle (borderless) buttons so failed tasks do not nest frames inside the card. */
 [data-platform='windows'] .queue-actions {
+  gap: 2px;
+  padding: 2px;
+  border: 0;
   border-radius: 6px;
-  padding: 3px 6px;
-  background: var(--panel);
-  border: 1px solid var(--win-card-border);
+  background: transparent;
+}
+[data-platform='windows'] .queue-toolbar > .queue-actions {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
 }
 [data-platform='windows'] .queue-actions button {
-  border-radius: 4px;
-  min-height: 24px;
+  min-height: 26px;
   border: 0;
+  border-radius: 4px;
   background: transparent;
+  box-shadow: none;
+  color: var(--text);
+}
+[data-platform='windows'] .queue-actions .queue-action { width: 28px; }
+[data-platform='windows'] .queue-actions button:not(.queue-action) {
+  padding: 0 9px;
+  font-size: 13px;
 }
 [data-platform='windows'] .queue-actions button:hover:not(:disabled) {
   background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+[data-platform='windows'] .queue-actions button:active:not(:disabled),
+[data-platform='windows'] .queue-actions button[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--text) 11%, transparent);
+  filter: none;
+}
+[data-platform='windows'] .queue-actions button:disabled {
+  background: transparent;
+  opacity: 0.4;
+}
+[data-platform='windows'] .queue-actions button:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: -2px;
 }
 [data-platform='windows'] .task-card {
   border-radius: 8px;

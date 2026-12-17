@@ -84,8 +84,8 @@ button.danger:hover:not(:disabled) { background: #b41c25; }
 button.danger:active:not(:disabled) { background: #a1161f; }
 [data-platform='windows'] dialog[open] {
   width: min(296px, calc(100vw - 48px));
-  padding: 16px 18px 0;
-  gap: 6px;
+  padding: 18px 20px 0;
+  gap: 8px;
   border-radius: 8px;
   border: 1px solid var(--win-ctrl-border);
   background: var(--task-fill);
@@ -93,23 +93,24 @@ button.danger:active:not(:disabled) { background: #a1161f; }
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 [data-platform='windows'] dialog::backdrop { background: rgba(0, 0, 0, 0.34); }
-[data-platform='windows'] h2 { font-size: 14.5px; line-height: 1.35; font-weight: 600; }
-[data-platform='windows'] strong { font-size: 12px; color: var(--text); margin-bottom: 4px; }
-[data-platform='windows'] p { color: var(--muted); font-size: 12px; line-height: 1.5; text-wrap: wrap; }
+[data-platform='windows'] h2 { font-size: 16px; line-height: 1.35; font-weight: 600; }
+[data-platform='windows'] strong { font-size: 13px; color: var(--text); margin-bottom: 4px; }
+[data-platform='windows'] p { color: var(--muted); font-size: 13px; line-height: 1.5; text-wrap: wrap; }
 .warning-actions.windows {
-  width: calc(100% + 36px);
-  margin: 12px -18px 0;
-  padding: 12px 18px;
+  width: calc(100% + 40px);
+  margin: 14px -20px 0;
+  padding: 14px 20px;
   gap: 8px;
   border-top: 1px solid var(--divider);
   background: var(--surface);
   border-radius: 0 0 7px 7px;
 }
 .warning-actions.windows button {
-  min-height: 27px;
-  padding: 2px 10px;
-  border-radius: 5px;
-  font-size: 12px;
+  min-height: 30px;
+  padding: 3px 12px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  font-size: 13px;
   font-weight: 500;
 }
 .warning-actions.windows button.danger { background: #c42b1c; }

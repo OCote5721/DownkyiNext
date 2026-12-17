@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { trashPath } from './actionIcons'
 type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
 
 const props = defineProps<{ anchor: HTMLButtonElement, items: MenuItem[] }>()
@@ -10,7 +11,7 @@ const icons: Record<string, string> = {
   toolbox: 'M3 7h18v13H3zM8 7V4h8v3M3 12h18M9 11v3h6v-3',
   quit: 'M12 2v10M6 5a9 9 0 1 0 12 0',
   folder: 'M2 5h7l2 2h11v12H2z',
-  trash: 'M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  trash: trashPath,
   paperclip: 'M20 11 11 20a5 5 0 0 1-7-7L14 3a3.5 3.5 0 0 1 5 5L9 18a2 2 0 0 1-3-3l9-9',
   'checkmark.circle': 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M7.5 12l3 3 6-6',
   'xmark.circle': 'M21.5 12a9.5 9.5 0 1 1-19 0 9.5 9.5 0 1 1 19 0M9 9l6 6m0-6-6 6',
@@ -113,13 +114,14 @@ span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 button:hover:not(:disabled), button:focus-visible { background: var(--accent); color: white; outline: none; }
 hr { border: 0; height: 1px; background: color-mix(in srgb, var(--text) 14%, transparent); margin: 4px 7px; }
 [data-platform='windows'] .action-menu {
-  background: var(--surface);
+  background: var(--panel);
+  border-color: var(--win-ctrl-border);
   backdrop-filter: none;
   border-radius: 8px;
   padding: 4px;
-  box-shadow: 0 8px 20px #0002, 0 2px 4px #0001;
+  box-shadow: var(--win-flyout-shadow);
 }
-[data-platform='windows'] button { border-radius: 4px; min-height: 32px; }
+[data-platform='windows'] button { border-radius: 4px; min-height: 30px; }
 [data-platform='windows'] button:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);

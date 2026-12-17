@@ -13,7 +13,8 @@ tasks:
       GOARCH: '{{.WINDOWS_ARCH}}'
       CGO_ENABLED: 0
     cmds:
-      - mkdir -p "{{.BIN_DIR}}"
+      - >-
+        node -e "require('node:fs').mkdirSync(process.argv[1], { recursive: true })" "{{.BIN_DIR}}"
       - node build/metadata.mjs windows build/windows/info.json "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json"
       - wails3 generate syso -arch {{.WINDOWS_ARCH}} -icon build/windows/DownKyi.ico -manifest build/windows/wails.exe.manifest -info "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json" -out "wails_windows_{{.WINDOWS_ARCH}}.syso"
       - go build {{if ne .DEV "true"}}-tags production -trimpath -ldflags="-H windowsgui"{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.exe" .

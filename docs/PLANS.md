@@ -6,7 +6,7 @@
 
 | 工作 | 通过条件 |
 | --- | --- |
-| [Windows Build 32](#windows-build-32) | 在 Windows 11 实机复核移除图标、两类选择器和标题栏，完成缩放与键盘检查。 |
+| [Windows Build 32](#windows-build-32) | 在 Windows 11 实机复核移除图标、共用选择器和标题栏，完成缩放与键盘检查。 |
 | Beta 前界面复查 | macOS 对照 SwiftUI Build 48 截图，Windows 以 Wails Build 32 为实测起点，检查浅色、深色和系统缩放。覆盖最小窗口长简介与入队提示、队列展开和菜单、设置退焦、中文输入及扫码弹窗。 |
 | 首个 Beta 的应用命名 | 在首个实际 BETA 包上核对两端系统显示名、窗口标题、关于页应用名及文件名均为 `DownKyi Next`，升级后能读取 DEV 账号和队列。 |
 | macOS 桌面交互 | 实机检查下载中短按和长按 `⌘Q`、退出保存失败对话框、Dock 恢复窗口，以及混合分集和 FFmpeg 缺失提示。 |
@@ -21,12 +21,10 @@
 
 先在「设置 → 关于」确认运行的是 Build 32，并核对[版本配置](../src/DownKyi.Wails/build/version.json)。Build 31 可用于前后对照。Build 32 的截图和交互测试来自 macOS 上的无头 Chromium 模拟，尚未验证 Windows 11 的 WebView2、系统字体和原生标题栏。
 
-### 界面审查发现
+### Windows 界面调整待验收
 
-| 项目 | 复现与判断 | 处理方向 |
-| --- | --- | --- |
-| 移除图标辨识度低 | 浅色模式下，失败任务右侧的垃圾桶看起来接近空框。打开队列右上角「更多」，对比清除任务菜单中的图标。 | 实机若仍难辨，优先让 Windows 卡片复用菜单的 SVG 图形。保留按钮点击范围、辅助名称和移除确认。对照 [QueueAction.vue](../src/DownKyi.Wails/frontend/src/components/QueueAction.vue)、[style.css](../src/DownKyi.Wails/frontend/public/style.css) 的 `.queue-icon` 和 [ActionMenu.vue](../src/DownKyi.Wails/frontend/src/components/ActionMenu.vue)。 |
-| 下拉选择器外观有差异 | 对比下载页「默认画质」与设置常规页「封装格式」。两处分别使用自绘菜单和 Fluent Dropdown。检查控件高度、文字基线、箭头留白、边框和焦点环。 | 以实机并排截图判断哪些细节需要统一。保留按内容分配的宽度和现有键盘行为。对照 [SelectMenu.vue](../src/DownKyi.Wails/frontend/src/components/SelectMenu.vue) 和 [SettingDropdown.vue](../src/DownKyi.Wails/frontend/src/components/settings/SettingDropdown.vue)。 |
+- 在 12 月 18 日复打的 Windows Build 32 中，对比失败任务的移除按钮与队列清理菜单，确认浅深色下垃圾桶盖、桶身及内部线条清晰，其他操作图标、辅助名称与点击范围正常。
+- 对比下载页「默认画质」与设置页「封装格式」，核对 32 像素高度、文字基线、箭头留白、边框、键盘焦点及展开菜单。检查浅深色与跟随系统。
 
 ### 实机待验证
 
