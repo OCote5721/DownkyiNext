@@ -34,6 +34,7 @@ type Settings struct {
 	Container    string                     `json:"container"`
 	Content      string                     `json:"content"`
 	Theme        string                     `json:"theme"`
+	UIFont       string                     `json:"uiFont"`
 	Parallel     int                        `json:"parallel"`
 	Quality      int                        `json:"quality"`
 	Codec        int                        `json:"codec"`
@@ -111,10 +112,16 @@ type Queue struct {
 func DefaultSettings() Settings {
 	return Settings{
 		Directory: DefaultDownloadsDirectory(), DirectFolder: true, Container: "mkv",
-		Content: "both", Theme: "system", Parallel: 3, Quality: 120, Codec: 7, Audio: 30280,
+		Content: "both", Theme: "system", UIFont: "system", Parallel: 3, Quality: 120, Codec: 7, Audio: 30280,
 		Engine: "built-in", Clipboard: "off", ParseScope: "selected",
 		Attachments: download.AttachmentOptions{Style: download.DefaultDanmakuStyle()},
 		NamePattern: download.DefaultNamePattern,
+	}
+}
+
+func (s *Settings) normalizeUIFont() {
+	if s.UIFont != "noto-sans-sc" {
+		s.UIFont = "system"
 	}
 }
 
@@ -129,6 +136,7 @@ func Open(directory string, runner Runner) *Queue {
 		settings := q.state.Settings
 		loaded := Snapshot{Settings: settings}
 		err = json.Unmarshal(data, &loaded)
+		loaded.Settings.normalizeUIFont()
 		if err == nil && loaded.Jobs == nil {
 			// A legacy empty queue may encode jobs as null. A missing field can
 			// indicate an unrelated or malformed file and must not be overwritten.
@@ -248,6 +256,7 @@ func validate(settings Settings) error {
 }
 
 func (q *Queue) SaveSettings(settings Settings) error {
+	settings.normalizeUIFont()
 	if err := validate(settings); err != nil {
 		return err
 	}

@@ -17,6 +17,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   --win-body-size: 14px;
   --win-body-line: 20px;
   --panel: #fbfbfb;
+  --win-flyout-tint: rgba(252, 252, 252, 0.72);
+  --win-flyout-brightness: 145%;
   --task-fill: #ffffff;
   --task-edge: rgba(0, 0, 0, 0.075);
   --task-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
@@ -46,13 +48,21 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   --win-flyout-shadow: 0 8px 24px #00000024, 0 2px 6px #00000014;
   --select-border: rgba(0, 0, 0, 0.08);
   --select-bottom-border: rgba(0, 0, 0, 0.17);
-  font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --win-system-font: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
+  --win-ui-font: var(--win-system-font);
+  font-family: var(--win-ui-font);
+}
+
+.app-shell[data-platform='windows'][data-ui-font='noto-sans-sc'] {
+  --win-ui-font: 'Noto Sans SC', 'Noto Sans CJK SC', var(--win-system-font);
 }
 
 .app-shell[data-platform='windows'][data-theme='dark'] {
   --surface: #202020;
   --titlebar: #202020;
   --panel: #2b2b2b;
+  --win-flyout-tint: rgba(44, 44, 44, 0.78);
+  --win-flyout-brightness: 50%;
   --task-fill: #2b2b2b;
   --task-edge: rgba(255, 255, 255, 0.065);
   --task-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
@@ -89,6 +99,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
     --surface: #202020;
     --titlebar: #202020;
     --panel: #2b2b2b;
+    --win-flyout-tint: rgba(44, 44, 44, 0.78);
+    --win-flyout-brightness: 50%;
     --task-fill: #2b2b2b;
     --task-edge: rgba(255, 255, 255, 0.065);
     --task-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
@@ -137,9 +149,9 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   }
   @supports (backdrop-filter: blur(1px)) {
     .app-shell[data-platform='windows'][data-mica] {
-      /* Keep underlying text from showing through menus and ComboBox lists. */
-      --flyout-fill: color-mix(in srgb, var(--panel) 98%, transparent);
-      --flyout-filter: blur(24px) saturate(150%);
+      /* Blur detail and compress contrast before restoring colour and theme brightness. */
+      --flyout-fill: var(--win-flyout-tint);
+      --flyout-filter: blur(32px) contrast(36%) saturate(165%) brightness(var(--win-flyout-brightness));
     }
   }
 }

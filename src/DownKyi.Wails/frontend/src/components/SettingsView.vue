@@ -49,6 +49,7 @@ const clipboardOptions = [{ value: 'off', label: '不处理' }, { value: 'fill',
 const parseScopeOptions = [{ value: 'selected', label: '所选分集' }, { value: 'all', label: '全部分集' }] as const
 const quitOptions = [{ value: false, label: '无操作' }, { value: true, label: '退出应用' }] as const
 const themeOptions = [{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }] as const
+const uiFontOptions = [{ value: 'system', label: '系统默认' }, { value: 'noto-sans-sc', label: 'Noto Sans SC' }] as const
 const engineOptions = [{ value: 'built-in', label: '内建下载器' }, { value: 'aria2', label: '外部 Aria2' }] as const
 const allocationOptions = [
   { value: '', label: '引擎默认' }, { value: 'none', label: '无' }, { value: 'prealloc', label: '预分配' },
@@ -357,6 +358,8 @@ function browseDirectory() {
         <h2>外观</h2>
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
+          <SettingDropdown v-if="platform === 'windows'" label="界面字体" v-model="settings.uiFont" :options="uiFontOptions"
+            title="使用本机字体。未安装 Noto Sans SC 或 Noto Sans CJK SC 时使用系统默认字体。" @change="save()" />
         </div>
       </template>
       <template v-else-if="tab === '网络'">

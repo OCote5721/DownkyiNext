@@ -230,7 +230,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="app-shell" :data-theme="theme" :data-platform="platform" :data-mica="mica || undefined" @keydown.esc="menuOpen = false">
+  <div class="app-shell" :data-theme="theme" :data-platform="platform" :data-mica="mica || undefined"
+    :data-ui-font="snapshot?.settings.uiFont" @keydown.esc="menuOpen = false">
     <header class="titlebar">
       <template v-if="!nativeToolbar">
       <nav class="primary-tabs" aria-label="主导航">

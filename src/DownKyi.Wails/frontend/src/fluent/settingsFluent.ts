@@ -9,7 +9,7 @@ interface FluentRuntime {
   darkTheme: ThemeTokens
 }
 
-const FONT_FAMILY = "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif"
+const FONT_FAMILY = 'var(--win-ui-font, system-ui)'
 
 const FLUENT_SETTINGS_TAGS = [
   'fluent-switch',
