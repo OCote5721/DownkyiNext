@@ -128,4 +128,12 @@ hr { border: 0; height: 1px; background: color-mix(in srgb, var(--text) 14%, tra
 }
 [data-platform='windows'] button.destructive:not(:disabled) { color: var(--danger); }
 [data-platform='windows'] button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
+@media (forced-colors: active) {
+  [data-platform='windows'] .action-menu { border-color: CanvasText; background: Canvas; }
+  [data-platform='windows'] hr { border-top: 1px solid CanvasText; }
+  [data-platform='windows'] button:is(:hover, :focus-visible):not(:disabled) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
 </style>

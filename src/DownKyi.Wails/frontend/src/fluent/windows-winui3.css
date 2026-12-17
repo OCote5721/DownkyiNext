@@ -137,9 +137,8 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   }
   @supports (backdrop-filter: blur(1px)) {
     .app-shell[data-platform='windows'][data-mica] {
-      --flyout-fill: color-mix(in srgb, var(--panel) 84%, transparent);
-      /* ComboBox lists overlap the current value and neighbouring fields. */
-      --combo-fill: color-mix(in srgb, var(--panel) 98%, transparent);
+      /* Keep underlying text from showing through menus and ComboBox lists. */
+      --flyout-fill: color-mix(in srgb, var(--panel) 98%, transparent);
       --flyout-filter: blur(24px) saturate(150%);
     }
   }
@@ -282,7 +281,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 [data-platform='windows'] .select-popup {
   border-radius: 8px;
-  background: var(--combo-fill, var(--panel));
+  background: var(--flyout-fill, var(--panel));
   backdrop-filter: var(--flyout-filter, none);
   border: 1px solid var(--win-ctrl-border);
   box-shadow: var(--win-flyout-shadow);

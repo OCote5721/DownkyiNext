@@ -49,11 +49,11 @@
 }
 [data-platform='windows'] .toolbar-button::after { display: none; }
 [data-platform='windows'] .toolbar-svg { width: 18px; height: 18px; }
-[data-platform='windows'] .titlebar button:is(:hover, [aria-expanded='true']) {
+[data-platform='windows'] .titlebar :is(.primary-tabs, .toolbar-actions) > button:is(:hover, [aria-expanded='true']) {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-[data-platform='windows'] .titlebar button:active {
+[data-platform='windows'] .titlebar :is(.primary-tabs, .toolbar-actions) > button:active {
   background: color-mix(in srgb, var(--text) 10%, transparent);
 }
 @media (forced-colors: active) {
