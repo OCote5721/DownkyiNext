@@ -7,7 +7,9 @@ cd src/DownKyi.Wails
 wails3 dev
 ```
 
-Wails 界面以 SwiftUI 版为参考，已接入视频解析、下载队列、设置、账号和工具箱。本地成品与实测范围记录在 `release/BUILD_INFO.md`，构建产物不纳入 Git。想学习 Wails 3，可以沿输入框一路读到 TypeScript 绑定和 Go 下载队列。 [源码阅读顺序](src/DownKyi.Wails/README.md#从输入框开始读源码)
+Wails 两端共用业务逻辑和页面布局。macOS 参考 SwiftUI，Windows 以 Build 31 的 WinUI 3 风格为基准，使用 Vue、CSS 和 Fluent 2 Web Components。[界面规范](docs/UI_STYLE.md)
+
+已接入视频解析、下载队列、设置、账号和工具箱。本地成品与实测范围记录在 `release/BUILD_INFO.md`，构建产物不纳入 Git。想学习 Wails 3，可以沿输入框一路读到 TypeScript 绑定和 Go 下载队列。 [源码阅读顺序](src/DownKyi.Wails/README.md#从输入框开始读源码)
 
 ## 项目文档
 

@@ -1,6 +1,6 @@
 # 架构
 
-`src/DownKyi.Wails/` 是开发入口。Wails 3 加载 Vue 和 TypeScript 界面，macOS 由 WebKit 渲染，Windows 由 WebView2 渲染。界面沿用 SwiftUI 版顶部导航、下载区、队列卡片和设置表单。 [界面参考](UI_STYLE.md)
+`src/DownKyi.Wails/` 是开发入口。Wails 3 加载 Vue 和 TypeScript 界面，macOS 由 WebKit 渲染，Windows 由 WebView2 渲染。下载区、队列卡片和设置表单共用 Vue 页面。macOS 参考 SwiftUI，Windows 以 Build 31 为视觉基准，通过 WebView2 呈现 WinUI 3 风格，无需引入 Windows App SDK。 [界面参考](UI_STYLE.md)
 
 ## 入口与职责
 
@@ -12,7 +12,8 @@
 | `toolbar_windows.go` | Windows 保留原生系统标题栏并由 Vue 渲染下方导航行，随应用主题通过 DWM 同步标题栏深浅色与边框色。 |
 | `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
 | `frontend/src/components/SelectMenu.vue` | 统一选择器接口，从 App.vue 注入平台。macOS 使用 WebKit 的 `<select>`，Windows 设置页以外使用 Vue 列表并处理边界、滚动与键盘焦点。 |
-| `frontend/src/components/settings/`、`frontend/src/fluent/` | 设置表单封装 Vue 数据绑定与保存事件。Windows 动态加载本地 Fluent UI Web Components，主题只作用于设置页。macOS 和组件加载失败时沿用原有表单控件。 |
+| `frontend/src/components/settings/`、`frontend/src/fluent/` | 设置表单封装 Vue 数据绑定与保存事件。Windows 动态加载本地 Fluent UI Web Components，Fluent 主题变量只作用于设置页。macOS 和组件加载失败时沿用原有表单控件。 |
+| `frontend/src/fluent/windows-winui3.css`、`frontend/src/windows-toolbar.css` | 前者定义 Windows 全局配色、按钮、设置卡片和队列样式，后者处理原生标题栏下方的主导航。平台规则限定在 Windows，通用布局由 `frontend/public/style.css` 提供。 |
 | `frontend/src/components/WarningDialog.vue` | 队列和设置共用确认流程。macOS 调用 `ConfirmAction`，Windows 和原生不可用时使用页面内模态弹窗。 |
 | `frontend/src/components/LoginDialog.vue` | 扫码弹窗，负责获取二维码、轮询状态与取消请求。 |
 | `frontend/src/components/NamePreview.vue` | 等待输入短暂停顿后调用 Go 的 `download.PreviewName`，使用成品命名函数并忽略过期响应。 |
