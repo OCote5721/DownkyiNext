@@ -147,8 +147,11 @@ function releaseFocus(event: KeyboardEvent) {
   if (!(control instanceof HTMLElement)) return
   // WebKit can consume keydown while its native picker is open.
   if (!(control instanceof HTMLSelectElement) &&
-      (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button'))) return
+      (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button, fluent-text-input, fluent-switch, fluent-checkbox'))) return
   event.preventDefault()
+  if (control.shadowRoot?.activeElement instanceof HTMLElement) {
+    control.shadowRoot.activeElement.blur()
+  }
   control.blur()
 }
 

@@ -10,6 +10,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fluentui/tokens": "1.0.0-alpha.25",
+    "@fluentui/web-components": "3.2.7",
     "@wailsio/runtime": "3.0.0",
     "vue": "^3.2.45"
   },

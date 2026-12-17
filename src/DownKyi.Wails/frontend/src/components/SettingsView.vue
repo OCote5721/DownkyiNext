@@ -7,19 +7,26 @@ import type { Settings } from '../../bindings/downkyinext.local/app/queue/models
 import { audioQualities, codecs, messageOf, qualities } from '../format'
 import NamePreview from './NamePreview.vue'
 import { resetSection, sectionIsDefault, type SettingsSection } from '../settingsReset'
-import SelectMenu from './SelectMenu.vue'
+import SettingCheckbox from './settings/SettingCheckbox.vue'
+import SettingDropdown from './settings/SettingDropdown.vue'
+import SettingSwitch from './settings/SettingSwitch.vue'
+import SettingTextInput from './settings/SettingTextInput.vue'
 import SettingStatus from './SettingStatus.vue'
 import SettingNumber from './SettingNumber.vue'
 import SettingStepper from './SettingStepper.vue'
 import WarningDialog from './WarningDialog.vue'
+import { useFluentSettings } from '../fluent/settingsFluent'
+import '../fluent/settings-fluent.css'
 
 const emit = defineEmits<{ modal: [open: boolean] }>()
 const props = defineProps<{ active: boolean, settings: Settings, platform: string, buildInfo?: BuildInfo }>()
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 const tab = ref<typeof tabs[number]>('常规')
+const settingsPage = ref<HTMLElement>()
 const settingsScroll = ref<HTMLDivElement>()
 const settings = ref<Settings>(copySettings(props.settings))
+const { useFluent } = useFluentSettings(() => props.platform, () => settings.value.theme, settingsPage)
 const engine = ref(props.settings.engine)
 const external = ref({ ...props.settings.external })
 const proxyEnabled = ref(Boolean(props.settings.network.proxyURL))
@@ -269,8 +276,9 @@ function hasTrack(value: string) {
   return value === 'ass' || value === 'srt'
 }
 
-function setResolution(event: Event) {
-  settings.value.attachments.style.customResolution = (event.target as HTMLInputElement).checked
+function setResolution(checked: boolean) {
+  if (customResolution.value === checked) return
+  settings.value.attachments.style.customResolution = checked
   void save()
 }
 
@@ -281,20 +289,19 @@ function chooseTransferDirectory() {
   }, 'transferDir')
 }
 
-function savePathOrPattern(event: Event, field: 'directory' | 'namePattern') {
-  const input = event.target as HTMLInputElement
-  const value = input.value.trim()
-  if (value === defaults.value?.[field]) input.value = ''
-  else input.value = value
+function savePathOrPattern(raw: string, field: 'directory' | 'namePattern') {
+  const value = raw.trim()
   if (field === 'directory') directoryDraft.value = undefined
+  else patternDraft.value = undefined
   const next = field === 'directory' ? value || defaults.value?.directory || committedSettings.value.directory : value
+  if (next === settings.value[field]) return
   void save({ [field]: next }, field === 'directory' ? field : undefined)
 }
 
-function saveFont(event: Event) {
-  const input = event.target as HTMLInputElement
-  const font = input.value.trim()
-  input.value = font === defaults.value?.danmakuFont ? '' : font
+function saveFont(raw: string) {
+  const font = raw.trim()
+  if (font === settings.value.attachments.style.font) return
+  if (!font && settings.value.attachments.style.font === defaults.value?.danmakuFont) return
   settings.value.attachments.style.font = font
   void save()
 }
@@ -308,7 +315,7 @@ function browseDirectory() {
 </script>
 
 <template>
-  <section class="settings-page" aria-label="设置">
+  <section ref="settingsPage" class="settings-page" aria-label="设置">
     <nav class="settings-tabs" :style="{ '--tab-index': tabs.indexOf(tab), '--tabs': tabs.length }" aria-label="设置分类">
       <button v-for="item in tabs" :key="item" :class="{ selected: tab === item }" :aria-current="tab === item ? 'true' : undefined" @click="selectTab(item)">{{ item }}<span
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
@@ -320,30 +327,37 @@ function browseDirectory() {
       <template v-if="tab === '常规'">
         <h2>保存位置与格式</h2>
         <div class="settings-group">
-          <label class="setting-row">下载目录
-            <input :value="directoryDraft ?? (settings.directory === defaults?.directory ? '' : settings.directory)" class="path-field"
-              :placeholder="defaults?.directory" @input="directoryDraft = ($event.target as HTMLInputElement).value; delete statuses.directory" @blur="directoryDraft = undefined" :title="directoryDraft || settings.directory" @change="savePathOrPattern($event, 'directory')" />
-          </label>
+          <SettingTextInput
+            :use-fluent="useFluent"
+            label="下载目录"
+            :model-value="directoryDraft ?? (settings.directory === defaults?.directory ? '' : settings.directory)"
+            :placeholder="defaults?.directory"
+            :input-title="directoryDraft || settings.directory"
+            path-field
+            @input="directoryDraft = $event; delete statuses.directory"
+            @blur="directoryDraft = undefined"
+            @change="savePathOrPattern($event, 'directory')"
+          />
           <div class="setting-row button-row"><button @click="browseDirectory">选择下载目录…</button><button @click="run(() => DesktopService.OpenDirectory(settings.directory), 'directory')">{{ fileManager }}</button></div>
           <SettingStatus :status="statuses.directory" />
-          <label class="setting-row">直接使用下载目录 <input v-model="settings.directFolder" type="checkbox" @change="save()" /></label>
-          <label class="setting-row">封装格式<SelectMenu v-model="settings.container" :options="containerOptions" @change="save()" /></label>
+          <SettingSwitch :use-fluent="useFluent" label="直接使用下载目录" v-model="settings.directFolder" @change="save()" />
+          <SettingDropdown :use-fluent="useFluent" label="封装格式" v-model="settings.container" :options="containerOptions" @change="save()" />
         </div>
         <h2>剪贴板与解析</h2>
         <div class="settings-group">
-          <label class="setting-row">复制 B 站链接时<SelectMenu v-model="settings.clipboard" :options="clipboardOptions" @change="save()" /></label>
-          <label class="setting-row">获取视频详情后自动解析播放流 <input v-model="settings.autoParse" type="checkbox" @change="save()" /></label>
-          <label class="setting-row">默认解析范围<SelectMenu v-model="settings.parseScope" :options="parseScopeOptions" @change="save()" /></label>
-          <label class="setting-row">解析完成后自动下载 <input v-model="settings.autoDownload" type="checkbox" @change="save()" /></label>
+          <SettingDropdown :use-fluent="useFluent" label="复制 B 站链接时" v-model="settings.clipboard" :options="clipboardOptions" @change="save()" />
+          <SettingSwitch :use-fluent="useFluent" label="获取视频详情后自动解析播放流" v-model="settings.autoParse" @change="save()" />
+          <SettingDropdown :use-fluent="useFluent" label="默认解析范围" v-model="settings.parseScope" :options="parseScopeOptions" @change="save()" />
+          <SettingSwitch :use-fluent="useFluent" label="解析完成后自动下载" v-model="settings.autoDownload" @change="save()" />
         </div>
         <h2>下载完成</h2>
         <div class="settings-group">
-          <label class="setting-row">全部保存成功后
-            <SelectMenu v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
-          </label>
+          <SettingDropdown :use-fluent="useFluent" label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
         </div>
         <h2>外观</h2>
-        <div class="settings-group"><label class="setting-row">主题<SelectMenu v-model="settings.theme" :options="themeOptions" @change="save()" /></label></div>
+        <div class="settings-group">
+          <SettingDropdown :use-fluent="useFluent" label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
+        </div>
       </template>
       <template v-else-if="tab === '网络'">
         <h2>请求</h2>
@@ -357,24 +371,33 @@ function browseDirectory() {
         </div>
         <h2>HTTP 代理</h2>
         <div class="settings-group">
-          <label class="setting-row">对 B 站接口和内建下载器使用代理
-            <input v-model="proxyEnabled" type="checkbox" @change="updateProxy" />
-          </label>
-          <label v-if="proxyEnabled" class="setting-row">代理地址
-            <input v-model="proxyAddress" placeholder="使用环境代理或直连" spellcheck="false" @change="updateProxy" />
-          </label>
+          <SettingSwitch :use-fluent="useFluent" label="对 B 站接口和内建下载器使用代理" v-model="proxyEnabled" @change="updateProxy" />
+          <SettingTextInput
+            v-if="proxyEnabled"
+            :use-fluent="useFluent"
+            label="代理地址"
+            v-model="proxyAddress"
+            placeholder="使用环境代理或直连"
+            :spellcheck="false"
+            @change="updateProxy"
+          />
           <SettingStatus :status="statuses.proxy" />
         </div>
         <h2>下载器</h2>
         <div class="settings-group">
           <SettingStepper v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" />
-          <label class="setting-row">音视频下载器
-            <SelectMenu v-model="engine" :options="engineOptions" @change="updateEngine" />
-          </label>
-          <label class="setting-row">本机中转目录
-            <input v-model.trim="settings.transferDir" class="path-field" :placeholder="defaults?.transferDir"
-              @input="delete statuses.transferDir" :title="settings.transferDir || defaults?.transferDir" @change="save({}, 'transferDir')" />
-          </label>
+          <SettingDropdown :use-fluent="useFluent" label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
+          <SettingTextInput
+            :use-fluent="useFluent"
+            label="本机中转目录"
+            v-model="settings.transferDir"
+            :placeholder="defaults?.transferDir"
+            :input-title="settings.transferDir || defaults?.transferDir"
+            path-field
+            trim
+            @input="delete statuses.transferDir"
+            @change="save({}, 'transferDir')"
+          />
           <div class="setting-row button-row">
             <button @click="chooseTransferDirectory">更改中转目录…</button>
             <button @click="run(() => DesktopService.OpenTransferDirectory(settings.transferDir), 'transferDir')">{{ fileManager }}</button>
@@ -382,15 +405,48 @@ function browseDirectory() {
           </div>
           <SettingStatus :status="statuses.transferDir" />
           <template v-if="engine === 'aria2'">
-            <label class="setting-row" title="用于连接 Aria2 的 JSON-RPC 服务，留空使用本机默认地址。">RPC 地址 <input v-model.trim="rpcAddress" :placeholder="defaults?.rpcEndpoint" /></label>
-            <label class="setting-row">RPC 密钥 <input v-model="external.secret" type="password" autocomplete="off" /></label>
-            <label class="setting-row" title="远程 Aria2 访问本机中转目录时使用的对应路径。">Aria2 端共享目录 <input v-model.trim="external.remoteDirectory" class="path-field" :title="external.remoteDirectory || sharedDirectoryHint" :placeholder="sharedDirectoryHint" /></label>
+            <SettingTextInput
+              :use-fluent="useFluent"
+              label="RPC 地址"
+              title="用于连接 Aria2 的 JSON-RPC 服务，留空使用本机默认地址。"
+              v-model="rpcAddress"
+              :placeholder="defaults?.rpcEndpoint"
+              trim
+            />
+            <SettingTextInput
+              :use-fluent="useFluent"
+              label="RPC 密钥"
+              v-model="external.secret"
+              type="password"
+              autocomplete="off"
+            />
+            <SettingTextInput
+              :use-fluent="useFluent"
+              label="Aria2 端共享目录"
+              title="远程 Aria2 访问本机中转目录时使用的对应路径。"
+              v-model="external.remoteDirectory"
+              :placeholder="sharedDirectoryHint"
+              :input-title="external.remoteDirectory || sharedDirectoryHint"
+              path-field
+              trim
+            />
             <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
             <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" />
-            <label class="setting-row" title="控制 Aria2 在下载前如何分配磁盘空间。">文件预分配
-              <SelectMenu v-model="external.allocation" :options="allocationOptions" />
-            </label>
-            <label class="setting-row" title="只影响 Aria2 下载，不影响 B 站接口请求。">Aria2 下载代理 <input v-model.trim="external.proxy" placeholder="使用 Aria2 的代理设置" /></label>
+            <SettingDropdown
+              :use-fluent="useFluent"
+              label="文件预分配"
+              title="控制 Aria2 在下载前如何分配磁盘空间。"
+              v-model="external.allocation"
+              :options="allocationOptions"
+            />
+            <SettingTextInput
+              :use-fluent="useFluent"
+              label="Aria2 下载代理"
+              title="只影响 Aria2 下载，不影响 B 站接口请求。"
+              v-model="external.proxy"
+              placeholder="使用 Aria2 的代理设置"
+              trim
+            />
             <div class="setting-row button-row">
               <button :disabled="statuses.rpc?.pending" @click="testTool('rpc')">测试 RPC 连接</button>
               <button class="primary" :disabled="!externalDirty || savingExternal" @click="saveExternal">保存下载器设置</button>
@@ -405,10 +461,16 @@ function browseDirectory() {
       <template v-else-if="tab === '视频'">
         <h2>FFmpeg</h2>
         <div class="settings-group">
-          <label class="setting-row">FFmpeg 路径
-            <input v-model.trim="settings.ffmpegPath" class="path-field"
-              :placeholder="defaults?.ffmpegPath || '未检测到 FFmpeg'" :title="settings.ffmpegPath || defaults?.ffmpegPath" @change="save({}, 'ffmpeg')" />
-          </label>
+          <SettingTextInput
+            :use-fluent="useFluent"
+            label="FFmpeg 路径"
+            v-model="settings.ffmpegPath"
+            :placeholder="defaults?.ffmpegPath || '未检测到 FFmpeg'"
+            :input-title="settings.ffmpegPath || defaults?.ffmpegPath"
+            path-field
+            trim
+            @change="save({}, 'ffmpeg')"
+          />
           <div class="setting-row button-row">
             <button @click="run(async () => { const path = await DesktopService.ChooseFFmpeg(); if (path) await save({ ffmpegPath: path }, 'ffmpeg') }, 'ffmpeg')">选择可执行文件…</button>
             <button :disabled="!settings.ffmpegPath" @click="save({ ffmpegPath: '' }, 'ffmpeg')">恢复自动检测</button>
@@ -418,40 +480,36 @@ function browseDirectory() {
         </div>
         <h2>画质与下载内容</h2>
         <div class="settings-group">
-          <label class="setting-row">画质<SelectMenu v-model="settings.quality" :options="qualityOptions" @change="save()" /></label>
-          <label class="setting-row">优先编码<SelectMenu v-model="settings.codec" :options="codecOptions" @change="save()" /></label>
-          <label class="setting-row">音质<SelectMenu v-model="settings.audio" :options="audioQualityOptions" :disabled="!includesAudio" @change="save()" /></label>
+          <SettingDropdown :use-fluent="useFluent" label="画质" v-model="settings.quality" :options="qualityOptions" @change="save()" />
+          <SettingDropdown :use-fluent="useFluent" label="优先编码" v-model="settings.codec" :options="codecOptions" @change="save()" />
+          <SettingDropdown :use-fluent="useFluent" label="音质" v-model="settings.audio" :options="audioQualityOptions" :disabled="!includesAudio" @change="save()" />
           <div class="setting-row button-row"><button @click="save({ quality: 120, codec: 7, audio: 30280 })">恢复原版画质、编码和音质</button></div>
-          <label class="setting-row">音视频<SelectMenu v-model="settings.content" :options="contentOptions" @change="save()" /></label>
-          <label class="setting-row">保存封面 <input v-model="settings.attachments.cover" type="checkbox" @change="save()" /></label>
+          <SettingDropdown :use-fluent="useFluent" label="音视频" v-model="settings.content" :options="contentOptions" @change="save()" />
+          <SettingSwitch :use-fluent="useFluent" label="保存封面" v-model="settings.attachments.cover" @change="save()" />
         </div>
         <h2>字幕与弹幕</h2>
         <div class="settings-group">
-          <label class="setting-row">字幕
-            <SelectMenu v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
-          </label>
-          <label class="setting-row">弹幕
-            <SelectMenu v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
-          </label>
+          <SettingDropdown :use-fluent="useFluent" label="字幕" v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
+          <SettingDropdown :use-fluent="useFluent" label="弹幕" v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
           <template v-if="includesVideo && settings.container === 'mkv'">
-            <label class="setting-row check-row">将字幕封装进 MKV
-              <input v-model="settings.attachments.embedSubtitle" type="checkbox" :disabled="!hasTrack(tracks[0])" @change="save()" />
-            </label>
-            <label class="setting-row check-row">将弹幕封装进 MKV
-              <input v-model="settings.attachments.embedDanmaku" type="checkbox" :disabled="!hasTrack(tracks[1])" @change="save()" />
-            </label>
+            <SettingCheckbox :use-fluent="useFluent" label="将字幕封装进 MKV" v-model="settings.attachments.embedSubtitle" :disabled="!hasTrack(tracks[0])" @change="save()" />
+            <SettingCheckbox :use-fluent="useFluent" label="将弹幕封装进 MKV" v-model="settings.attachments.embedDanmaku" :disabled="!hasTrack(tracks[1])" @change="save()" />
           </template>
           <div v-else-if="includesVideo && settings.container === 'mp4' && tracks.some(hasTrack)" class="setting-row muted">MP4 下载任务将字幕和弹幕保存为独立文件。</div>
           <div v-if="settings.attachments.danmaku === 'srt'" class="setting-row muted">SRT 弹幕仅保留文字和时间。</div>
         </div>
         <h2>文件命名</h2>
         <div class="settings-group" ref="namingGroup">
-          <label class="setting-row">命名模板
-            <input :value="patternDraft ?? (settings.namePattern === defaults?.namePattern ? '' : settings.namePattern)"
-              @focus="namingGroup?.scrollIntoView({ block: 'nearest' })"
-              @input="patternDraft = ($event.target as HTMLInputElement).value" @blur="patternDraft = undefined"
-              :placeholder="defaults?.namePattern" @change="savePathOrPattern($event, 'namePattern')" />
-          </label>
+          <SettingTextInput
+            :use-fluent="useFluent"
+            label="命名模板"
+            :model-value="patternDraft ?? (settings.namePattern === defaults?.namePattern ? '' : settings.namePattern)"
+            :placeholder="defaults?.namePattern"
+            @focus="namingGroup?.scrollIntoView({ block: 'nearest' })"
+            @input="patternDraft = $event"
+            @blur="patternDraft = undefined"
+            @change="savePathOrPattern($event, 'namePattern')"
+          />
           <NamePreview :pattern="patternDraft ?? settings.namePattern" :content="settings.content" :container="settings.container" />
           <div class="setting-row setting-note muted">{id} 视频编号 · {title} 主标题 · {part} 分集标题 · {number} 序号 · {partSuffix} 分集后缀 · {av} AV 号 · {bv} BV 号 · {cid} CID</div>
           <div class="setting-row button-row"><button @click="save({ namePattern: '' })">恢复默认模板</button></div>
@@ -460,26 +518,27 @@ function browseDirectory() {
       <template v-else-if="tab === '弹幕'">
         <h2>显示内容</h2>
         <div class="settings-group">
-          <label class="setting-row">过滤顶部弹幕 <input :checked="!settings.attachments.style.top" type="checkbox" @change="settings.attachments.style.top = !settings.attachments.style.top; save()" /></label>
-          <label class="setting-row">过滤底部弹幕 <input :checked="!settings.attachments.style.bottom" type="checkbox" @change="settings.attachments.style.bottom = !settings.attachments.style.bottom; save()" /></label>
-          <label class="setting-row">过滤滚动弹幕 <input :checked="!settings.attachments.style.scrolling" type="checkbox" @change="settings.attachments.style.scrolling = !settings.attachments.style.scrolling; save()" /></label>
+          <SettingSwitch :use-fluent="useFluent" label="过滤顶部弹幕" :model-value="!settings.attachments.style.top" @change="settings.attachments.style.top = !$event; save()" />
+          <SettingSwitch :use-fluent="useFluent" label="过滤底部弹幕" :model-value="!settings.attachments.style.bottom" @change="settings.attachments.style.bottom = !$event; save()" />
+          <SettingSwitch :use-fluent="useFluent" label="过滤滚动弹幕" :model-value="!settings.attachments.style.scrolling" @change="settings.attachments.style.scrolling = !$event; save()" />
         </div>
         <h2>字幕画布</h2>
         <div class="settings-group">
-          <label class="setting-row">自定义分辨率 <input :checked="customResolution" type="checkbox" @change="setResolution" /></label>
+          <SettingSwitch :use-fluent="useFluent" label="自定义分辨率" :model-value="customResolution" @change="setResolution" />
           <template v-if="customResolution">
             <SettingNumber v-model="settings.attachments.style.width" label="宽度" :min="320" :max="7680" @change="save()" />
             <SettingNumber v-model="settings.attachments.style.height" label="高度" :min="180" :max="4320" @change="save()" />
           </template>
-          <label class="setting-row">字体
-            <input :value="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
-              :placeholder="defaults?.danmakuFont" @change="saveFont" />
-          </label>
+          <SettingTextInput
+            :use-fluent="useFluent"
+            label="字体"
+            :model-value="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
+            :placeholder="defaults?.danmakuFont"
+            @change="saveFont"
+          />
           <SettingStepper v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" />
           <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
-          <label class="setting-row">布局
-            <SelectMenu v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
-          </label>
+          <SettingDropdown :use-fluent="useFluent" label="布局" v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
         </div>
       </template>
       <template v-else>
