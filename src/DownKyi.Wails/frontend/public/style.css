@@ -190,6 +190,7 @@ select option { background: var(--panel); color: var(--text); }
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.select-measure { display: none; }
 .select-chevron { display: flex; flex: none; }
 .select-chevron svg {
   fill: none;

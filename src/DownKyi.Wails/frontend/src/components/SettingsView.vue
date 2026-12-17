@@ -341,22 +341,22 @@ function browseDirectory() {
           <div class="setting-row button-row"><button @click="browseDirectory">选择下载目录…</button><button @click="run(() => DesktopService.OpenDirectory(settings.directory), 'directory')">{{ fileManager }}</button></div>
           <SettingStatus :status="statuses.directory" />
           <SettingSwitch :use-fluent="useFluent" label="直接使用下载目录" v-model="settings.directFolder" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="封装格式" v-model="settings.container" :options="containerOptions" @change="save()" />
+          <SettingDropdown label="封装格式" v-model="settings.container" :options="containerOptions" @change="save()" />
         </div>
         <h2>剪贴板与解析</h2>
         <div class="settings-group">
-          <SettingDropdown :use-fluent="useFluent" label="复制 B 站链接时" v-model="settings.clipboard" :options="clipboardOptions" @change="save()" />
+          <SettingDropdown label="复制 B 站链接时" v-model="settings.clipboard" :options="clipboardOptions" @change="save()" />
           <SettingSwitch :use-fluent="useFluent" label="获取视频详情后自动解析播放流" v-model="settings.autoParse" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="默认解析范围" v-model="settings.parseScope" :options="parseScopeOptions" @change="save()" />
+          <SettingDropdown label="默认解析范围" v-model="settings.parseScope" :options="parseScopeOptions" @change="save()" />
           <SettingSwitch :use-fluent="useFluent" label="解析完成后自动下载" v-model="settings.autoDownload" @change="save()" />
         </div>
         <h2>下载完成</h2>
         <div class="settings-group">
-          <SettingDropdown :use-fluent="useFluent" label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
+          <SettingDropdown label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
         </div>
         <h2>外观</h2>
         <div class="settings-group">
-          <SettingDropdown :use-fluent="useFluent" label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
+          <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
         </div>
       </template>
       <template v-else-if="tab === '网络'">
@@ -386,7 +386,7 @@ function browseDirectory() {
         <h2>下载器</h2>
         <div class="settings-group">
           <SettingStepper v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
+          <SettingDropdown label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
           <SettingTextInput
             :use-fluent="useFluent"
             label="本机中转目录"
@@ -433,7 +433,6 @@ function browseDirectory() {
             <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
             <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" />
             <SettingDropdown
-              :use-fluent="useFluent"
               label="文件预分配"
               title="控制 Aria2 在下载前如何分配磁盘空间。"
               v-model="external.allocation"
@@ -480,17 +479,17 @@ function browseDirectory() {
         </div>
         <h2>画质与下载内容</h2>
         <div class="settings-group">
-          <SettingDropdown :use-fluent="useFluent" label="画质" v-model="settings.quality" :options="qualityOptions" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="优先编码" v-model="settings.codec" :options="codecOptions" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="音质" v-model="settings.audio" :options="audioQualityOptions" :disabled="!includesAudio" @change="save()" />
+          <SettingDropdown label="画质" v-model="settings.quality" :options="qualityOptions" @change="save()" />
+          <SettingDropdown label="优先编码" v-model="settings.codec" :options="codecOptions" @change="save()" />
+          <SettingDropdown label="音质" v-model="settings.audio" :options="audioQualityOptions" :disabled="!includesAudio" @change="save()" />
           <div class="setting-row button-row"><button @click="save({ quality: 120, codec: 7, audio: 30280 })">恢复原版画质、编码和音质</button></div>
-          <SettingDropdown :use-fluent="useFluent" label="音视频" v-model="settings.content" :options="contentOptions" @change="save()" />
+          <SettingDropdown label="音视频" v-model="settings.content" :options="contentOptions" @change="save()" />
           <SettingSwitch :use-fluent="useFluent" label="保存封面" v-model="settings.attachments.cover" @change="save()" />
         </div>
         <h2>字幕与弹幕</h2>
         <div class="settings-group">
-          <SettingDropdown :use-fluent="useFluent" label="字幕" v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="弹幕" v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
+          <SettingDropdown label="字幕" v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
+          <SettingDropdown label="弹幕" v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
           <template v-if="includesVideo && settings.container === 'mkv'">
             <SettingCheckbox :use-fluent="useFluent" label="将字幕封装进 MKV" v-model="settings.attachments.embedSubtitle" :disabled="!hasTrack(tracks[0])" @change="save()" />
             <SettingCheckbox :use-fluent="useFluent" label="将弹幕封装进 MKV" v-model="settings.attachments.embedDanmaku" :disabled="!hasTrack(tracks[1])" @change="save()" />
@@ -538,7 +537,7 @@ function browseDirectory() {
           />
           <SettingStepper v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" />
           <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
-          <SettingDropdown :use-fluent="useFluent" label="布局" v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
+          <SettingDropdown label="布局" v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
         </div>
       </template>
       <template v-else>

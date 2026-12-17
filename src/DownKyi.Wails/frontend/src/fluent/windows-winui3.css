@@ -41,6 +41,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   --win-ctrl-bottom: rgba(0, 0, 0, 0.17);
   --select-fill: #ffffff;
   --select-hover: #f9f9f9;
+  --win-flyout-shadow: 0 8px 24px #00000024, 0 2px 6px #00000014;
   --select-border: rgba(0, 0, 0, 0.08);
   --select-bottom-border: rgba(0, 0, 0, 0.17);
   font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', sans-serif;
@@ -76,6 +77,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   --win-ctrl-bottom: rgba(255, 255, 255, 0.07);
   --select-fill: #323232;
   --select-hover: #3a3a3a;
+  --win-flyout-shadow: 0 10px 28px #00000073, 0 2px 8px #00000047;
   --select-border: rgba(255, 255, 255, 0.07);
   --select-bottom-border: rgba(255, 255, 255, 0.07);
 }
@@ -111,6 +113,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
     --win-ctrl-bottom: rgba(255, 255, 255, 0.07);
     --select-fill: #323232;
     --select-hover: #3a3a3a;
+    --win-flyout-shadow: 0 10px 28px #00000073, 0 2px 8px #00000047;
     --select-border: rgba(255, 255, 255, 0.07);
     --select-bottom-border: rgba(255, 255, 255, 0.07);
   }
@@ -182,27 +185,117 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   border-radius: 4px;
 }
 
-/* WinUI 3 ComboBox & Popup (Download / Playback / Auxiliary pages) */
+/* Shared non-editable ComboBox. Reserve a fixed trailing column for the glyph. */
 [data-platform='windows'] .select-trigger {
-  min-height: 30px;
-  padding: 3px 8px 3px 10px;
-  font-size: 13px;
+  min-height: 32px;
+  padding: 4px 0 6px 11px;
+  gap: 0;
+  font-size: 14px;
+  line-height: 20px;
   border-radius: 4px;
-  background: var(--select-fill);
+  background: color-mix(in srgb, var(--select-fill) 82%, transparent);
   border: 1px solid var(--select-border);
   border-top-color: var(--win-ctrl-top);
   border-bottom-color: var(--select-bottom-border);
   box-shadow: none;
 }
+/* A zero-height line per option sizes the control with the actual system font. */
+[data-platform='windows'] :is(.settings-page, .preference-row) .select-measure {
+  display: block;
+  white-space: pre;
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+}
+[data-platform='windows'] .settings-page .setting-row > .select-trigger {
+  width: max-content;
+  min-width: 88px;
+  max-width: 62%;
+  flex: none;
+}
+[data-platform='windows'] .settings-page .setting-label:has(+ .select-trigger:disabled) {
+  color: var(--muted);
+}
 [data-platform='windows'] .select-trigger:hover:not(:disabled),
 [data-platform='windows'] .select-trigger[aria-expanded='true'] {
   background: var(--select-hover);
+}
+[data-platform='windows'] .workspace .select-trigger:enabled:active {
+  background: var(--control-pressed);
+  color: var(--muted);
+  border-bottom-color: var(--select-border);
+  filter: none;
+}
+[data-platform='windows'] .select-trigger:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 0;
+}
+[data-platform='windows'] .select-chevron {
+  width: 32px;
+  justify-content: center;
+  color: var(--muted);
+  transform: translateY(1px);
+}
+[data-platform='windows'] .select-chevron svg { stroke-width: 1.35; }
+[data-platform='windows'] .select-trigger:enabled:active .select-chevron {
+  transform: translateY(3px);
+}
+/* Keep all three preferences on one line in the 610px content viewport. */
+[data-platform='windows'] .preference-row .select-trigger { width: max-content; }
+@media (max-width: 670px) {
+  [data-platform='windows'] .preference-row { column-gap: 7px; }
+  [data-platform='windows'] .preference-row .select-field { gap: 5px; }
 }
 [data-platform='windows'] .select-popup {
   border-radius: 8px;
   background: var(--panel);
   border: 1px solid var(--win-ctrl-border);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 2px 6px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--win-flyout-shadow);
+}
+[data-platform='windows'] .select-option {
+  min-height: 32px;
+  padding: 5px 12px 7px;
+  font-size: 14px;
+  line-height: 20px;
+}
+[data-platform='windows'] .select-option.selected::before {
+  left: 0;
+  top: 8px;
+}
+[data-platform='windows'] .select-option.active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+[data-platform='windows'] .select-popup:not(.keyboard) .select-option.active {
+  outline: none;
+}
+[data-platform='windows'] .select-popup.keyboard .select-option.active {
+  outline: 2px solid currentColor;
+  outline-offset: 0;
+}
+[data-platform='windows'] .select-popup.keyboard .select-option:not(.active, .selected):hover {
+  background: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] .select-trigger { transition: background-color 90ms; }
+  [data-platform='windows'] .select-chevron { transition: transform 110ms ease-out; }
+  [data-platform='windows'] .select-popup.ready {
+    animation: combo-reveal 150ms cubic-bezier(.1,.9,.2,1);
+  }
+  [data-platform='windows'] .select-popup.combo-leave-active {
+    animation: combo-reveal 90ms ease-in reverse;
+    pointer-events: none;
+  }
+}
+@keyframes combo-reveal {
+  from { clip-path: inset(var(--clip-top) 0 var(--clip-bottom) round 4px); opacity: .45; }
+  to { clip-path: inset(-32px round 8px); opacity: 1; }
+}
+@media (forced-colors: active) {
+  [data-platform='windows'] .select-popup { border-color: CanvasText; background: Canvas; }
+  [data-platform='windows'] .select-option.active:not(:disabled) {
+    background: Highlight;
+    color: HighlightText;
+  }
 }
 
 /* WinUI 3 Settings Pivot Navigation (replaces macOS pill) */

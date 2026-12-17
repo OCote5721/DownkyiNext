@@ -15,9 +15,6 @@ const FLUENT_SETTINGS_TAGS = [
   'fluent-switch',
   'fluent-checkbox',
   'fluent-text-input',
-  'fluent-dropdown',
-  'fluent-listbox',
-  'fluent-option',
 ] as const
 
 let runtimePromise: Promise<FluentRuntime> | null = null
@@ -30,12 +27,9 @@ export function ensureFluentSettingsRuntime(): Promise<FluentRuntime> {
       import('@fluentui/web-components/switch.js'),
       import('@fluentui/web-components/checkbox.js'),
       import('@fluentui/web-components/text-input.js'),
-      import('@fluentui/web-components/dropdown.js'),
-      import('@fluentui/web-components/listbox.js'),
-      import('@fluentui/web-components/option.js'),
       import('@fluentui/web-components/theme/set-theme.js'),
       import('@fluentui/tokens'),
-    ]).then(async ([, , , , , , themeModule, tokensModule]) => {
+    ]).then(async ([, , , themeModule, tokensModule]) => {
       await Promise.all(FLUENT_SETTINGS_TAGS.map(tag => customElements.whenDefined(tag)))
       const lightBase = tokensModule.webLightTheme as ThemeTokens
       const darkBase = tokensModule.webDarkTheme as ThemeTokens
