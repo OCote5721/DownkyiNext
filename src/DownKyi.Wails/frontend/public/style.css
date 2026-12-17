@@ -670,12 +670,14 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
   overflow-wrap: anywhere;
   pointer-events: none;
 }
-.settings-scroll .check-row { justify-content: flex-start; gap: 6px; }
+.settings-scroll .check-row { justify-content: flex-start; }
+.settings-scroll .check-row label { display: inline-flex; align-items: center; gap: 6px; }
+[data-platform='darwin'] .settings-scroll .check-row { padding: 0; }
+[data-platform='darwin'] .settings-scroll .check-row label { width: 100%; min-height: 38px; padding: 6px 10px; }
 .settings-scroll .check-row:has(:disabled) { color: var(--muted); }
-.settings-scroll .check-row:has(:enabled) { cursor: pointer; }
+.settings-scroll .check-row label:has(:enabled) { cursor: pointer; }
 .settings-scroll .check-row input:enabled { cursor: inherit; }
 .settings-scroll .check-row input:disabled:checked { background: var(--muted); }
-.settings-scroll .check-row input { order: -1; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox'] {
   position: relative;
   appearance: none;

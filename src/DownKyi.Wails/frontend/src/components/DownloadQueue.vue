@@ -6,6 +6,7 @@ import type { QueueFiles, QueueMenuItem } from '../../bindings/downkyinext.local
 import type { Job } from '../../bindings/downkyinext.local/app/queue/models'
 import { audioLabel, codecLabel, messageOf, qualityLabel, size } from '../format'
 import ActionMenu from './ActionMenu.vue'
+import EmptyState from './EmptyState.vue'
 import QueueAction from './QueueAction.vue'
 import WarningDialog from './WarningDialog.vue'
 
@@ -358,13 +359,7 @@ function megabytes(bytes: number) {
     <WarningDialog v-if="confirmation" :platform="platform" :title="confirmation.title" :message="confirmation.message"
       :target="confirmation.target" :confirm-label="confirmation.confirmLabel" :cancel-label="confirmation.cancelLabel"
       @cancel="confirmation = undefined" @confirm="active && act(confirmation.action)" />
-    <div v-if="!jobs.length" class="empty">
-      <svg width="36" height="36" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2"
-        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M18 4v17m-7-7 7 7 7-7M5 21v6a4 4 0 0 0 4 4h18a4 4 0 0 0 4-4v-6" />
-      </svg>
-      <span>加入下载的分集会显示在这里</span>
-    </div>
+    <EmptyState v-if="!jobs.length" page="queue" />
     <div v-else ref="list" class="queue-list" tabindex="-1" @scroll="onQueueScroll">
       <article v-for="job in jobs" :key="job.id" class="task-card" :data-status="job.status" :data-transferring="transferring(job)">
         <button class="task-toggle" :aria-expanded="expanded.has(job.id)" :aria-controls="'details-' + job.id"

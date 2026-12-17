@@ -41,11 +41,14 @@
 }
 [data-platform='windows'] .toolbar-actions { right: 12px; gap: 4px; }
 [data-platform='windows'] .toolbar-button {
+  width: 36px;
   height: 32px;
   border: none;
   border-radius: 4px;
   background: transparent;
 }
+[data-platform='windows'] .toolbar-button::after { display: none; }
+[data-platform='windows'] .toolbar-svg { width: 18px; height: 18px; }
 [data-platform='windows'] .titlebar button:is(:hover, [aria-expanded='true']) {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, transparent);

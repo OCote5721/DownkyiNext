@@ -6,6 +6,7 @@ import type { Choice, PlaybackOptions, Video } from '../bindings/downkyinext.loc
 import type { Settings } from '../bindings/downkyinext.local/app/queue/models'
 import { audioQualities, codecs, duration, messageOf, qualities } from './format'
 import PlaybackSelectors from './components/PlaybackSelectors.vue'
+import EmptyState from './components/EmptyState.vue'
 import SelectMenu from './components/SelectMenu.vue'
 
 const qualityOptions = qualities.map(([value, label]) => ({ value, label }))
@@ -296,7 +297,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
       </div>
     </div>
     <div v-else-if="error" class="empty" role="alert"><span class="lookup-error-icon" aria-hidden="true">!</span><span>{{ error }}</span></div>
-    <div v-else class="empty"><span class="link-icon" aria-hidden="true" /><span>粘贴视频、番剧或课程链接开始下载</span></div>
+    <EmptyState v-else page="download" />
     <div v-if="confirmation" class="confirmation" role="alert">
       <span>
         <template v-if="confirmation.added">已加入 {{ confirmation.added }} 个新分集。</template>

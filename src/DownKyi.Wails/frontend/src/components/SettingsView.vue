@@ -491,8 +491,8 @@ function browseDirectory() {
           <SettingDropdown label="字幕" v-model="settings.attachments.subtitle" :options="subtitleOptions" @change="save()" />
           <SettingDropdown label="弹幕" v-model="settings.attachments.danmaku" :options="danmakuOptions" @change="save()" />
           <template v-if="includesVideo && settings.container === 'mkv'">
-            <SettingCheckbox :use-fluent="useFluent" label="将字幕封装进 MKV" v-model="settings.attachments.embedSubtitle" :disabled="!hasTrack(tracks[0])" @change="save()" />
-            <SettingCheckbox :use-fluent="useFluent" label="将弹幕封装进 MKV" v-model="settings.attachments.embedDanmaku" :disabled="!hasTrack(tracks[1])" @change="save()" />
+            <SettingCheckbox label="将字幕封装进 MKV" v-model="settings.attachments.embedSubtitle" :disabled="!hasTrack(tracks[0])" @change="save()" />
+            <SettingCheckbox label="将弹幕封装进 MKV" v-model="settings.attachments.embedDanmaku" :disabled="!hasTrack(tracks[1])" @change="save()" />
           </template>
           <div v-else-if="includesVideo && settings.container === 'mp4' && tracks.some(hasTrack)" class="setting-row muted">MP4 下载任务将字幕和弹幕保存为独立文件。</div>
           <div v-if="settings.attachments.danmaku === 'srt'" class="setting-row muted">SRT 弹幕仅保留文字和时间。</div>

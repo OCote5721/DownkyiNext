@@ -46,14 +46,6 @@ export function useFluentToggle(
     emitChange(next)
   }
 
-  function onRowClick() {
-    if (props.disabled) return
-    const el = fluentEl.value
-    if (!el) return
-    el.focus()
-    el.click()
-  }
-
   watch([() => props.modelValue, () => props.disabled, () => props.useFluent, fluentEl], () => {
     syncFluentState()
     queueMicrotask(syncFluentState)
@@ -64,5 +56,5 @@ export function useFluentToggle(
     queueMicrotask(syncFluentState)
   })
 
-  return { labelId, fluentEl, onNativeChange, onFluentChange, onRowClick }
+  return { labelId, fluentEl, onNativeChange, onFluentChange }
 }

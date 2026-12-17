@@ -13,7 +13,6 @@ const FONT_FAMILY = "'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI',
 
 const FLUENT_SETTINGS_TAGS = [
   'fluent-switch',
-  'fluent-checkbox',
   'fluent-text-input',
 ] as const
 
@@ -25,11 +24,10 @@ export function ensureFluentSettingsRuntime(): Promise<FluentRuntime> {
   if (!runtimePromise) {
     runtimePromise = Promise.all([
       import('@fluentui/web-components/switch.js'),
-      import('@fluentui/web-components/checkbox.js'),
       import('@fluentui/web-components/text-input.js'),
       import('@fluentui/web-components/theme/set-theme.js'),
       import('@fluentui/tokens'),
-    ]).then(async ([, , , themeModule, tokensModule]) => {
+    ]).then(async ([, , themeModule, tokensModule]) => {
       await Promise.all(FLUENT_SETTINGS_TAGS.map(tag => customElements.whenDefined(tag)))
       const lightBase = tokensModule.webLightTheme as ThemeTokens
       const darkBase = tokensModule.webDarkTheme as ThemeTokens

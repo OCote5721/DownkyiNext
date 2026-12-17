@@ -6,6 +6,7 @@ import type { Account } from '../bindings/downkyinext.local/app/download/models'
 import type { BuildInfo } from '../bindings/downkyinext.local/app/models'
 import type { Snapshot } from '../bindings/downkyinext.local/app/queue/models'
 import ActionMenu from './components/ActionMenu.vue'
+import { queueIcons } from './components/actionIcons'
 import './windows-toolbar.css'
 import './fluent/windows-winui3.css'
 import DownloadInput from './DownloadInput.vue'
@@ -154,7 +155,7 @@ function releaseFocus(event: KeyboardEvent) {
   if (!(control instanceof HTMLElement)) return
   // WebKit can consume keydown while its native picker is open.
   if (!(control instanceof HTMLSelectElement) &&
-      (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button, fluent-text-input, fluent-switch, fluent-checkbox'))) return
+      (event.type === 'keyup' || !control.matches('input, textarea, .select-trigger, .settings-page button, fluent-text-input, fluent-switch'))) return
   event.preventDefault()
   if (control.shadowRoot?.activeElement instanceof HTMLElement) {
     control.shadowRoot.activeElement.blur()
@@ -251,7 +252,10 @@ onUnmounted(() => {
           </svg>
         </button>
         <button ref="moreButton" type="button" tabindex="-1" class="toolbar-button more-button" title="更多" aria-label="更多" aria-haspopup="true" :aria-expanded="menuOpen" @click="openMore">
-          <svg class="toolbar-svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <svg v-if="platform === 'windows'" class="toolbar-svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path :d="queueIcons.more" stroke-width="3.5" />
+          </svg>
+          <svg v-else class="toolbar-svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="9.2" />
             <circle class="dot" cx="8.2" cy="12" r="1.15" />
             <circle class="dot" cx="12" cy="12" r="1.15" />

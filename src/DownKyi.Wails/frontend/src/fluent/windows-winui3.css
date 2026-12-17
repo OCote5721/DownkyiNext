@@ -481,20 +481,48 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   box-shadow: inset 0 0 0 1px var(--task-edge), var(--task-shadow);
 }
 
-/* WinUI 3 Episode Checkbox & Segmented Controls */
-[data-platform='windows'] .episode-heading input[type='checkbox'] {
+/* Episodes and MKV tracks share the same checkbox, including its focus and press states. */
+[data-platform='windows'] .settings-scroll .check-row label {
+  min-height: 32px;
+  gap: 8px;
+}
+[data-platform='windows'] :is(.episode-heading, .settings-scroll .check-row) input[type='checkbox'] {
   border-radius: 4px;
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--text) 52%, transparent);
   box-shadow: none;
+
+  &:enabled { cursor: pointer; }
+  &:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  &:checked::after { border-color: var(--accent-fg); }
+  &:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  &:disabled:checked { background: var(--muted); border-color: transparent; }
 }
-[data-platform='windows'] .episode-heading input[type='checkbox']:checked {
-  background: var(--accent);
-  border-color: var(--accent);
-  box-shadow: none;
+[data-platform='windows'] :is(.episode-heading, .check-row) label {
+  &:hover input[type='checkbox']:enabled:not(:checked) {
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+  }
+  &:hover input[type='checkbox']:enabled:checked {
+    background: var(--accent-hover);
+    border-color: var(--accent-hover);
+  }
+  &:active input[type='checkbox']:enabled:not(:checked) {
+    background: color-mix(in srgb, var(--text) 12%, transparent);
+  }
+  &:active input[type='checkbox']:enabled:checked {
+    background: var(--accent-active);
+    border-color: var(--accent-active);
+  }
 }
-[data-platform='windows'] .episode-heading input[type='checkbox']:checked::after {
-  border-color: var(--accent-fg);
+@media (forced-colors: active) {
+  [data-platform='windows'] :is(.episode-heading, .settings-scroll .check-row) input[type='checkbox'] {
+    appearance: auto;
+    display: inline-block;
+    &::after { content: none; }
+  }
 }
 [data-platform='windows'] .segmented {
   border-radius: 6px;

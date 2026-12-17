@@ -16,7 +16,6 @@ export interface FluentTextInputElement extends HTMLElement {
 declare global {
   interface HTMLElementTagNameMap {
     'fluent-switch': FluentToggleElement
-    'fluent-checkbox': FluentToggleElement
     'fluent-text-input': FluentTextInputElement
   }
 }

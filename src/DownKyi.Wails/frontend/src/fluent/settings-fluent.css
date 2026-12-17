@@ -9,8 +9,7 @@
   font-size: var(--win-body-size);
 }
 
-[data-platform='windows'] .settings-page fluent-switch:not([disabled]),
-[data-platform='windows'] .settings-page .fluent-check-row:not(.disabled) {
+[data-platform='windows'] .settings-page fluent-switch:not([disabled]) {
   cursor: pointer;
 }
 
@@ -35,19 +34,6 @@
     --colorNeutralStrokeAccessible: rgba(255, 255, 255, 0.54);
     --colorNeutralStrokeAccessibleHover: rgba(255, 255, 255, 0.68);
   }
-}
-
-/* WinUI 3 CheckBox */
-[data-platform='windows'] .settings-page .fluent-check-row {
-  justify-content: flex-start;
-  gap: 10px;
-}
-
-[data-platform='windows'] .settings-page fluent-checkbox {
-  flex: 0 0 auto;
-  margin-inline: 2px;
-  --size: 18px;
-  --borderRadiusSmall: 4px;
 }
 
 /* WinUI 3 TextBox */
