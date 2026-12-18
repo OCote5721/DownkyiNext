@@ -152,19 +152,8 @@ func main() {
 			app.Event.Emit("queue:check-files")
 		})
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { showWindow() })
-	} else if runtime.GOOS == "windows" {
-		menu := app.NewMenu()
-		menu.Add("显示主窗口").OnClick(func(*application.Context) { showWindow() })
-		for _, page := range []struct{ label, id string }{{"下载队列", "queue"}, {"设置", "settings"}} {
-			menu.Add(page.label).OnClick(func(*application.Context) {
-				showWindow()
-				app.Event.Emit("navigation:open", page.id)
-			})
-		}
-		menu.AddSeparator()
-		menu.Add("退出 DownKyi Next").OnClick(func(*application.Context) { app.Quit() })
-		tray := app.SystemTray.New().SetIcon(appIcon).SetMenu(menu).OnClick(showWindow)
-		tray.SetTooltip("DownKyi Next")
+	} else {
+		desktop.installTray(showWindow)
 	}
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

@@ -7,6 +7,7 @@
 | 入口 | 职责 |
 | --- | --- |
 | `main.go` | 组合服务、创建应用窗口和系统入口，处理关闭窗口和显式退出。 |
+| `tray_windows.go` | 保留 Win32 通知图标和备用菜单。独立 WebView2 窗口通过 `/?tray` 仅加载 TrayMenu，接收主题、字体和运行任务数。Go 校验动作来源并复用主窗口导航和退出流程。 |
 | `frontend/src/App.vue` | 顶部导航，订阅队列变更并将快照传给页面。 |
 | `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
 | `toolbar_windows.go` | Windows 启动时按系统能力与透明设置选择 Mica 或纯色。DWM 管理云母标题栏，纯色模式保留主题配色。Vue 通过 DesktopService.MicaEnabled 在启动和窗口重新聚焦时确认是否透出系统背景。 |

@@ -1,4 +1,6 @@
 import { createApp } from 'vue'
-import App from './App.vue'
 
-createApp(App).mount('#app')
+const entry = new URLSearchParams(location.search).has('tray')
+  ? import('./components/TrayMenu.vue')
+  : import('./App.vue')
+void entry.then(({ default: root }) => createApp(root).mount('#app'))
