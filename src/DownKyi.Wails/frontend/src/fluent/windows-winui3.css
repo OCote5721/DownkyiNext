@@ -160,6 +160,19 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 [data-platform='windows'] .titlebar {
   box-shadow: inset 0 -1px var(--divider);
 }
+[data-platform='windows'] .development-ribbon {
+  height: 48px;
+  width: 48px;
+  clip-path: polygon(0 0, 20px 0, 100% 28px, 100% 100%);
+}
+[data-platform='windows'] .development-ribbon span {
+  left: 29px;
+  top: 19px;
+  right: auto;
+  transform: translate(-50%, -50%) rotate(45deg);
+  font: 700 10px/1 var(--win-ui-font);
+  letter-spacing: 0.04em;
+}
 [data-platform='windows'] .workspace {
   padding: 20px 28px 24px;
   overflow-x: clip;
@@ -489,6 +502,11 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 
 /* WinUI 3 SettingsCard Groups & Rows */
+[data-platform='windows'] .settings-status {
+  margin: 0 min(3vw, 18px) 8px;
+  border-radius: 6px;
+  border-color: var(--win-card-border);
+}
 [data-platform='windows'] .settings-scroll {
   padding: 0 min(3vw, 18px) 12px;
   font-size: var(--win-body-size);

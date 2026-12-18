@@ -50,6 +50,8 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --accent: #0066da;
   --success: #258742;
   --danger: #a82435;
+  --channel-beta: #7340b8;
+  --channel-release: #3c7a57;
   --field-error: #b42318;
   --link: #065ebc;
   --toolbar-fill: #e0dfdd;
@@ -88,6 +90,8 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
   --accent: #277eea;
   --success: #31d359;
   --danger: #ff8f97;
+  --channel-beta: #c29dff;
+  --channel-release: #82c49a;
   --field-error: #ff6757;
   --link: #6aaaff;
   --toolbar-fill: #474543;
@@ -118,6 +122,8 @@ input:not([type='checkbox']), textarea, [contenteditable='true'], pre,
     --accent: #277eea;
     --success: #31d359;
     --danger: #ff8f97;
+    --channel-beta: #c29dff;
+    --channel-release: #82c49a;
     --field-error: #ff6757;
     --link: #6aaaff;
     --toolbar-fill: #474543;
@@ -357,6 +363,8 @@ button.danger, .error { color: var(--danger); }
 .workspace { flex: 1; min-height: 0; padding: 30px 34px 32px; display: flex; }
 .workspace > section { min-width: 0; width: 100%; }
 .banner {
+  position: relative;
+  z-index: 3;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -794,10 +802,8 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 .step-down::before { transform: translateY(-1px) rotate(225deg); }
 .setting-note { font-size: 12px; -webkit-user-select: text; user-select: text; }
 .settings-status {
-  position: sticky;
-  z-index: 1;
-  top: 0;
-  margin: 0;
+  flex: none;
+  margin: 0 min(4vw, 23px) 8px;
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 7px;
@@ -817,7 +823,9 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 .about-links button:disabled { color: var(--muted); opacity: .8; }
 .version-row { display: flex; align-items: center; gap: 8px; }
 .version-row strong { font-weight: 500; }
-.channel { font-size: 11px; font-weight: 600; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); padding: 2px 7px; border-radius: 999px; }
+.channel { display: inline-flex; align-items: center; flex: none; white-space: nowrap; font-size: 11px; line-height: 1.25; font-weight: 600; color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); padding: 2px 7px; border-radius: 999px; }
+.channel[data-channel='beta'] { color: var(--channel-beta); background: color-mix(in srgb, var(--channel-beta) 15%, transparent); }
+.channel[data-channel='release'] { color: var(--channel-release); background: color-mix(in srgb, var(--channel-release) 15%, transparent); }
 button.text-link { color: var(--link); background: transparent; border: 0; padding: 0; }
 button.text-link:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 

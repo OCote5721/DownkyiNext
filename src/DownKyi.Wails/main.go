@@ -105,16 +105,17 @@ func main() {
 			return true
 		},
 	})
+	theme := jobs.Snapshot().Settings.Theme
 	options := application.WebviewWindowOptions{
 		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
 		URL: "/",
 		Mac: application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 		Windows: application.WindowsWindow{
-			Theme:       windowsTheme(jobs.Snapshot().Settings.Theme),
+			Theme:       windowsTheme(theme),
 			DisableMenu: true,
 			CustomTheme: windowsThemeSettings(),
 		},
-		BackgroundColour: application.NewRGB(34, 33, 32),
+		BackgroundColour: initialBackgroundColour(theme),
 	}
 	desktop.mica = configureBackdrop(&options)
 	window = app.Window.NewWithOptions(options)

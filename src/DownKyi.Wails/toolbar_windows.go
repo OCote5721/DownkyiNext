@@ -60,6 +60,17 @@ func isDarkTheme(theme string) bool {
 	return resolveDarkTheme(theme, windowsSystemDarkMode())
 }
 
+func windowsBackgroundColour(dark bool) application.RGBA {
+	if dark {
+		return application.NewRGB(32, 32, 32)
+	}
+	return application.NewRGB(243, 243, 243)
+}
+
+func initialBackgroundColour(theme string) application.RGBA {
+	return windowsBackgroundColour(isDarkTheme(theme))
+}
+
 func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent bool) {
 	if popup == nil {
 		return

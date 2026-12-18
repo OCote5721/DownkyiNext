@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { Browser } from '@wailsio/runtime'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { BuildInfo, SettingsDefaults } from '../../bindings/downkyinext.local/app/models'
@@ -24,12 +24,25 @@ const emit = defineEmits<{ modal: [open: boolean] }>()
 const props = defineProps<{ active: boolean, settings: Settings, platform: string, fonts: string[], buildInfo?: BuildInfo }>()
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
-const tab = ref<typeof tabs[number]>('常规')
+type SettingsTab = typeof tabs[number]
+const tab = ref<SettingsTab>('常规')
 const tabDir = ref<'from-right' | 'from-left' | ''>('')
+const mountedTabs = ref(new Set<SettingsTab>(['常规']))
+const resetCount = ref(0)
 const settingsPage = ref<HTMLElement>()
 const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
-const settingsScroll = ref<HTMLDivElement>()
+const paneRefs = new Map<SettingsTab, HTMLElement>()
+function setPaneRef(name: SettingsTab, el: unknown) {
+  if (el instanceof HTMLElement) paneRefs.set(name, el)
+  else paneRefs.delete(name)
+}
+function channelTone(channel?: string) {
+  const upper = (channel ?? '').trim().toUpperCase()
+  if (upper.startsWith('BETA')) return 'beta'
+  if (upper === 'RELEASE') return 'release'
+  return 'dev'
+}
 useSlidingIndicator(
   settingsNav,
   settingsIndicator,
@@ -117,10 +130,20 @@ watch(confirmingReset, value => emit('modal', !!value))
 const savedExternal = ref(false)
 let savedTimer: ReturnType<typeof setTimeout>
 let resetTimer: ReturnType<typeof setTimeout>
+let prewarmTimer: ReturnType<typeof setTimeout> | undefined
 onUnmounted(() => {
   clearTimeout(savedTimer)
   clearTimeout(resetTimer)
+  clearTimeout(prewarmTimer)
 })
+function schedulePrewarm() {
+  if (mountedTabs.value.size === tabs.length) return
+  clearTimeout(prewarmTimer)
+  prewarmTimer = setTimeout(() => {
+    if (!props.active) return
+    for (const item of tabs) mountedTabs.value.add(item)
+  }, 250)
+}
 const resetting = ref(false)
 const savingExternal = ref(false)
 const externalDirty = computed(() => {
@@ -162,9 +185,11 @@ watch(() => props.settings, (value, previous) => {
 })
 watch(() => props.active, active => {
   if (!active) {
+    clearTimeout(prewarmTimer)
     tabDir.value = ''
     return
   }
+  schedulePrewarm()
   void DesktopService.SettingsDefaults().then(value => { defaults.value = value }).catch(error => {
     failed.value = true
     feedback.value = messageOf(error)
@@ -175,17 +200,20 @@ function copySettings(value: Settings): Settings {
   return { ...value, network: { ...value.network }, external: { ...value.external }, attachments: { ...value.attachments, style: { ...value.attachments.style } } }
 }
 
-function selectTab(item: typeof tabs[number]) {
-  if (item !== tab.value) {
-    tabDir.value = tabs.indexOf(item) > tabs.indexOf(tab.value) ? 'from-right' : 'from-left'
+function selectTab(item: SettingsTab) {
+  mountedTabs.value.add(item)
+  const prev = tab.value
+  if (item !== prev) {
+    tabDir.value = tabs.indexOf(item) > tabs.indexOf(prev) ? 'from-right' : 'from-left'
   }
   tab.value = item
   feedback.value = ''
-  scrollToTop()
+  void nextTick(() => scrollToTop(item))
 }
 
-function scrollToTop() {
-  if (settingsScroll.value) settingsScroll.value.scrollTop = 0
+function scrollToTop(target: SettingsTab = tab.value) {
+  const el = paneRefs.get(target)
+  if (el) el.scrollTop = 0
 }
 
 async function run(action: () => Promise<void>, field?: Field) {
@@ -262,6 +290,7 @@ async function restoreDefaults() {
   const ok = await save(resetSection(section, settings.value, initial))
   resetting.value = false
   if (!ok) return
+  resetCount.value++
   if (section === '网络') {
     engine.value = initial.engine
     external.value = { ...initial.external }
@@ -344,11 +373,11 @@ function browseDirectory() {
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
       <span v-if="platform === 'windows'" ref="settingsIndicator" class="nav-indicator" aria-hidden="true" />
     </nav>
-    <div :key="tab" ref="settingsScroll" class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
-      <Transition name="notice">
-        <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
-      </Transition>
-      <template v-if="tab === '常规'">
+    <Transition name="notice">
+      <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
+    </Transition>
+    <div v-if="mountedTabs.has('常规')" v-show="tab === '常规'" :ref="el => setPaneRef('常规', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
         <h2>保存位置与格式</h2>
         <div class="settings-group">
           <SettingTextInput
@@ -383,10 +412,14 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
           <FontPicker v-if="platform === 'windows'" label="界面字体" default-label="系统默认" :fonts="fonts"
-            :active="active" :family="uiFamily" @change="save({ uiFont: $event ? 'family:' + $event : 'system' })" />
+            :active="active && tab === '常规'" :family="uiFamily" @change="save({ uiFont: $event ? 'family:' + $event : 'system' })" />
         </div>
-      </template>
-      <template v-else-if="tab === '网络'">
+        <div class="reset-section">
+          <button :disabled="!canReset" @click="confirmingReset = '常规'">恢复「常规」默认设置…</button>
+        </div>
+    </div>
+    <div v-if="mountedTabs.has('网络')" v-show="tab === '网络'" :ref="el => setPaneRef('网络', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
         <h2>请求</h2>
         <div class="settings-group">
           <label class="setting-row" title="向 B 站发送请求时使用的客户端标识，留空使用默认值。">User-Agent
@@ -459,7 +492,7 @@ function browseDirectory() {
               trim
             />
             <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
-            <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" />
+            <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" :active="active && tab === '网络'" :reset-key="resetCount" />
             <SettingDropdown
               label="文件预分配"
               title="控制 Aria2 在下载前如何分配磁盘空间。"
@@ -484,8 +517,12 @@ function browseDirectory() {
             <SettingStatus :status="statuses.rpc" />
           </template>
         </div>
-      </template>
-      <template v-else-if="tab === '视频'">
+        <div class="reset-section">
+          <button :disabled="!canReset" @click="confirmingReset = '网络'">恢复「网络」默认设置…</button>
+        </div>
+    </div>
+    <div v-if="mountedTabs.has('视频')" v-show="tab === '视频'" :ref="el => setPaneRef('视频', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
         <h2>FFmpeg</h2>
         <div class="settings-group">
           <SettingTextInput
@@ -541,8 +578,12 @@ function browseDirectory() {
           <div class="setting-row setting-note muted">{id} 视频编号 · {title} 主标题 · {part} 分集标题 · {number} 序号 · {partSuffix} 分集后缀 · {av} AV 号 · {bv} BV 号 · {cid} CID</div>
           <div class="setting-row button-row"><button @click="save({ namePattern: '' })">恢复默认模板</button></div>
         </div>
-      </template>
-      <template v-else-if="tab === '弹幕'">
+        <div class="reset-section">
+          <button :disabled="!canReset" @click="confirmingReset = '视频'">恢复「视频」默认设置…</button>
+        </div>
+    </div>
+    <div v-if="mountedTabs.has('弹幕')" v-show="tab === '弹幕'" :ref="el => setPaneRef('弹幕', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
         <h2>显示内容</h2>
         <div class="settings-group">
           <SettingSwitch :use-fluent="useFluent" label="过滤顶部弹幕" :model-value="!settings.attachments.style.top" @change="settings.attachments.style.top = !$event; save()" />
@@ -553,11 +594,11 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingSwitch :use-fluent="useFluent" label="自定义分辨率" :model-value="customResolution" @change="setResolution" />
           <template v-if="customResolution">
-            <SettingNumber v-model="settings.attachments.style.width" label="宽度" :min="320" :max="7680" @change="save()" />
-            <SettingNumber v-model="settings.attachments.style.height" label="高度" :min="180" :max="4320" @change="save()" />
+            <SettingNumber v-model="settings.attachments.style.width" label="宽度" :min="320" :max="7680" :active="active && tab === '弹幕'" :reset-key="resetCount" @change="save()" />
+            <SettingNumber v-model="settings.attachments.style.height" label="高度" :min="180" :max="4320" :active="active && tab === '弹幕'" :reset-key="resetCount" @change="save()" />
           </template>
           <FontPicker v-if="platform === 'windows'" label="字体" default-label="弹幕默认" :fonts="fonts" preserve-missing
-            :active="active" :family="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
+            :active="active && tab === '弹幕'" :family="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
             @change="saveFont" />
           <SettingTextInput v-else
             :use-fluent="useFluent"
@@ -570,13 +611,17 @@ function browseDirectory() {
           <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
           <SettingDropdown label="布局" v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
         </div>
-      </template>
-      <template v-else>
+        <div class="reset-section">
+          <button :disabled="!canReset" @click="confirmingReset = '弹幕'">恢复「弹幕」默认设置…</button>
+        </div>
+    </div>
+    <div v-if="mountedTabs.has('关于')" v-show="tab === '关于'" :ref="el => setPaneRef('关于', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
         <div class="about-heading">
           <img src="/DownKyi.png" alt="" width="80" height="80" />
           <h2>DownKyi Next</h2>
           <div v-if="buildInfo" class="version-row">
-            <strong>{{ buildInfo.version }}</strong><span class="channel">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
+            <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>
         </div>
         <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
@@ -584,12 +629,8 @@ function browseDirectory() {
           <button class="text-link" :disabled="!githubURL" :title="githubURL || '链接暂未配置'"
             @click="run(() => Browser.OpenURL(githubURL))">GitHub</button>
           <span class="muted" aria-hidden="true">·</span>
-          <button class="text-link" title="GPL-3.0" @click="run(() => Browser.OpenURL('https://www.gnu.org/licenses/gpl-3.0.en.html'))">开源许可</button>
+          <button class="text-link" title="GNU General Public License v3.0" @click="run(() => Browser.OpenURL('https://www.gnu.org/licenses/gpl-3.0.en.html'))">开源许可 (GPL-3.0)</button>
         </div>
-      </template>
-      <div v-if="tab !== '关于'" class="reset-section">
-        <button :disabled="!canReset" @click="confirmingReset = tab">恢复「{{ tab }}」默认设置…</button>
-      </div>
     </div>
     <WarningDialog v-if="confirmingReset" :platform="platform" :title="`恢复「${confirmingReset}」默认设置？`"
       :message="confirmingReset === '网络' ? '将清除代理、Aria2 密钥和未保存的下载器设置。其他分类保持不变。' : '此分类的设置将恢复为默认值。其他分类保持不变。'"

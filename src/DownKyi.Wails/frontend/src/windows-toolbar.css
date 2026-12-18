@@ -1,7 +1,10 @@
 /* DWM owns the caption and window buttons. This is the app navigation row. */
+.app-shell[data-platform='windows'] {
+  --titlebar-height: 46px;
+}
 [data-platform='windows'] .titlebar {
   --wails-draggable: no-drag;
-  flex: 0 0 46px;
+  flex: 0 0 var(--titlebar-height);
   background: var(--titlebar);
 }
 [data-platform='windows'] .primary-tabs {

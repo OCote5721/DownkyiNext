@@ -325,7 +325,7 @@ onUnmounted(() => {
       </div>
       </template>
     </header>
-    <div v-if="platform === 'darwin' && buildInfo?.channel === 'DEV'" class="development-ribbon" aria-hidden="true"><span>{{ buildInfo.channel }}</span></div>
+    <div v-if="buildInfo?.channel === 'DEV'" class="development-ribbon" aria-hidden="true"><span>{{ buildInfo.channel }}</span></div>
     <div v-if="bannerMessage" role="alert" class="banner">
       <span class="banner-text">{{ bannerMessage }}</span>
       <button type="button" class="banner-close" aria-label="关闭提示" title="关闭" @click="dismissBanner">

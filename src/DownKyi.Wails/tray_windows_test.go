@@ -41,6 +41,17 @@ func TestResolveDarkTheme(t *testing.T) {
 	}
 }
 
+func TestWindowsBackgroundColour(t *testing.T) {
+	light := windowsBackgroundColour(false)
+	if light.Red != 243 || light.Green != 243 || light.Blue != 243 {
+		t.Fatalf("light = %+v, want #f3f3f3", light)
+	}
+	dark := windowsBackgroundColour(true)
+	if dark.Red != 32 || dark.Green != 32 || dark.Blue != 32 {
+		t.Fatalf("dark = %+v, want #202020", dark)
+	}
+}
+
 func TestTrayBounds(t *testing.T) {
 	mon4K := trayRect{0, 0, 3840, 2160}
 	mon1080 := trayRect{0, 0, 1920, 1080}

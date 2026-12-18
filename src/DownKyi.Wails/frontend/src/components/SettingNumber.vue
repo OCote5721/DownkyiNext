@@ -1,11 +1,32 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import SettingStatus from './SettingStatus.vue'
 
-const props = defineProps<{ label: string, modelValue: number, min: number, max?: number }>()
+const props = withDefaults(defineProps<{
+  label: string
+  modelValue: number
+  min: number
+  max?: number
+  active?: boolean
+  resetKey?: number
+}>(), {
+  active: true,
+  resetKey: 0,
+})
 const emit = defineEmits<{ 'update:modelValue': [value: number], change: [] }>()
 const draft = ref<string>()
 const warning = ref<string>()
+
+watch([() => props.modelValue, () => props.resetKey], () => {
+  draft.value = undefined
+  warning.value = undefined
+})
+watch(() => props.active, active => {
+  if (!active) {
+    draft.value = undefined
+    warning.value = undefined
+  }
+})
 
 function edit(event: Event) {
   draft.value = (event.target as HTMLInputElement).value
