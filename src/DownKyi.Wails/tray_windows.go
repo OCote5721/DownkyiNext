@@ -163,17 +163,44 @@ func (s *DesktopService) installTray(show func()) {
 }
 
 // Use physical coordinates throughout, including on monitors left of the primary
-// screen. The pointer also anchors the menu when the icon is in the overflow panel.
-func trayBounds(x, y, left, top, right, bottom, dpi int) (int, int, int, int) {
+// screen. Anchor a corner to the cursor like native Windows context menus,
+// flipping at work-area edges instead of centering on the pointer.
+func trayBounds(x, y, left, top, right, bottom, dpi int, rightAlign bool) (int, int, int, int) {
 	scale := func(v int) int { return (v*dpi + 48) / 96 }
-	w, h, gap := scale(216), scale(148), scale(6)
-	x -= w / 2
-	if y-h-gap >= top {
-		y -= h + gap
-	} else {
-		y += gap
+	w, h, edge := scale(216), scale(148), scale(4)
+	minX, maxX := left+edge, right-w-edge
+	if minX > maxX {
+		minX, maxX = left, max(left, right-w)
 	}
-	return max(left+gap, min(x, right-w-gap)), max(top+gap, min(y, bottom-h-gap)), w, h
+	minY, maxY := top+edge, bottom-h-edge
+	if minY > maxY {
+		minY, maxY = top, max(top, bottom-h)
+	}
+
+	var px int
+	if rightAlign {
+		if x-w >= minX {
+			px = x - w
+		} else {
+			px = x
+		}
+	} else {
+		if x+w <= right-edge {
+			px = x
+		} else {
+			px = x - w
+		}
+	}
+	px = max(minX, min(px, maxX))
+
+	var py int
+	if y-h >= minY {
+		py = y - h
+	} else {
+		py = y + 1
+	}
+	py = max(minY, min(py, maxY))
+	return px, py, w, h
 }
 
 func positionTray(popup *application.WebviewWindow) bool {
@@ -189,7 +216,17 @@ func positionTray(popup *application.WebviewWindow) bool {
 		return false
 	}
 	r := info.RcWork
-	px, py, w, h := trayBounds(x, y, int(r.Left), int(r.Top), int(r.Right), int(r.Bottom), int(dx))
+	rightAlign := w32.GetSystemMetrics(w32.SM_MENUDROPALIGNMENT) != 0
+	px, py, w, h := trayBounds(x, y, int(r.Left), int(r.Top), int(r.Right), int(r.Bottom), int(dx), rightAlign)
 	hwnd := w32.HWND(uintptr(popup.NativeWindow()))
-	return hwnd != 0 && w32.SetWindowPos(hwnd, 0, px, py, w, h, w32.SWP_NOZORDER|w32.SWP_NOACTIVATE)
+	if hwnd == 0 || !w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h, w32.SWP_NOACTIVATE) {
+		return false
+	}
+	// Moving across monitors with different DPI triggers WM_DPICHANGED inside
+	// Wails's WndProc, which can overwrite the requested rect with the OS
+	// suggested rect. Re-apply once settled on the target monitor.
+	if got := w32.GetWindowRect(hwnd); got == nil || int(got.Left) != px || int(got.Top) != py || int(got.Right-got.Left) != w || int(got.Bottom-got.Top) != h {
+		return w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h, w32.SWP_NOACTIVATE|w32.SWP_FRAMECHANGED)
+	}
+	return true
 }
