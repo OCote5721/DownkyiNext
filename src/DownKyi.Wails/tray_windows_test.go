@@ -21,6 +21,26 @@ func TestTraySummary(t *testing.T) {
 	}
 }
 
+func TestResolveDarkTheme(t *testing.T) {
+	for _, tc := range []struct {
+		theme      string
+		systemDark bool
+		want       bool
+	}{
+		{"dark", false, true},
+		{"dark", true, true},
+		{"light", false, false},
+		{"light", true, false},
+		{"system", false, false},
+		{"system", true, true},
+		{"", true, true},
+	} {
+		if got := resolveDarkTheme(tc.theme, tc.systemDark); got != tc.want {
+			t.Errorf("resolveDarkTheme(%q, %v) = %v, want %v", tc.theme, tc.systemDark, got, tc.want)
+		}
+	}
+}
+
 func TestTrayBounds(t *testing.T) {
 	mon4K := trayRect{0, 0, 3840, 2160}
 	mon1080 := trayRect{0, 0, 1920, 1080}

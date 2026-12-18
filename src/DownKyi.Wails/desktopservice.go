@@ -21,6 +21,7 @@ import (
 type DesktopService struct {
 	app       *application.App
 	window    *application.WebviewWindow
+	trayPopup *application.WebviewWindow
 	downloads *download.Service
 	jobs      *queue.Queue
 	profile   string

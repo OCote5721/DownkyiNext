@@ -52,7 +52,42 @@ func setDwmUint32(hwnd uintptr, attr uint32, value uint32) {
 	_, _, _ = procDwmSetWindowAttr.Call(hwnd, uintptr(attr), uintptr(unsafe.Pointer(&value)), unsafe.Sizeof(value))
 }
 
+func resolveDarkTheme(theme string, systemDark bool) bool {
+	return theme == "dark" || (theme != "light" && systemDark)
+}
+
+func isDarkTheme(theme string) bool {
+	return resolveDarkTheme(theme, windowsSystemDarkMode())
+}
+
+func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent bool) {
+	if popup == nil {
+		return
+	}
+	hwnd := uintptr(popup.NativeWindow())
+	if hwnd == 0 {
+		return
+	}
+	dark := isDarkTheme(theme)
+	var darkFlag uint32
+	if dark {
+		darkFlag = 1
+	}
+	setDwmUint32(hwnd, dwmwaUseImmersiveDarkMode, darkFlag)
+	if translucent {
+		// Restore DWM default border color when Acrylic supplies the backdrop.
+		setDwmUint32(hwnd, dwmwaBorderColor, 0xFFFFFFFF)
+		return
+	}
+	if dark {
+		setDwmUint32(hwnd, dwmwaBorderColor, 0x00454545)
+	} else {
+		setDwmUint32(hwnd, dwmwaBorderColor, 0x00d0d0d0)
+	}
+}
+
 func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string) bool {
+	syncTrayDWM(s.trayPopup, theme, s.MicaEnabled())
 	if s.window == nil {
 		return false
 	}
@@ -60,7 +95,7 @@ func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string) bool {
 	if hwnd == 0 {
 		return false
 	}
-	dark := theme == "dark" || (theme != "light" && windowsSystemDarkMode())
+	dark := isDarkTheme(theme)
 	var darkFlag uint32
 	if dark {
 		darkFlag = 1

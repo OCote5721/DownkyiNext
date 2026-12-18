@@ -28,9 +28,10 @@ func (r trayRect) contains(x, y int) bool {
 }
 
 type trayState struct {
-	Theme string `json:"theme"`
-	Font  string `json:"font"`
-	Count int    `json:"count"`
+	Theme       string `json:"theme"`
+	Font        string `json:"font"`
+	Count       int    `json:"count"`
+	Translucent bool   `json:"translucent"`
 }
 
 func traySummary(snapshot queue.Snapshot) (trayState, string) {
@@ -88,6 +89,7 @@ func (s *DesktopService) installTray(show func()) {
 		show()
 	})
 	state, tip := traySummary(s.jobs.Snapshot())
+	state.Translucent = s.MicaEnabled()
 	tray.SetTooltip(tip)
 	// Progress events can arrive many times per second. Coalesce them off the UI thread.
 	var pending atomic.Bool
@@ -98,6 +100,7 @@ func (s *DesktopService) installTray(show func()) {
 		time.AfterFunc(750*time.Millisecond, func() {
 			pending.Store(false)
 			next, tooltip := traySummary(s.jobs.Snapshot())
+			next.Translucent = s.MicaEnabled()
 			application.InvokeAsync(func() {
 				if tip != tooltip {
 					tip = tooltip
@@ -105,6 +108,7 @@ func (s *DesktopService) installTray(show func()) {
 				}
 				if state != next {
 					state = next
+					syncTrayDWM(popup, state.Theme, state.Translucent)
 					if ready {
 						popup.EmitEvent("tray:state", state)
 					}
@@ -128,6 +132,8 @@ func (s *DesktopService) installTray(show func()) {
 		options.Windows.BackdropType = application.Acrylic
 	}
 	popup = app.Window.NewWithOptions(options)
+	s.trayPopup = popup
+	syncTrayDWM(popup, state.Theme, state.Translucent)
 	popup.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()
 		popup.Hide()
@@ -145,6 +151,8 @@ func (s *DesktopService) installTray(show func()) {
 		}
 		application.InvokeAsync(func() {
 			ready = true
+			state.Translucent = s.MicaEnabled()
+			syncTrayDWM(popup, state.Theme, state.Translucent)
 			popup.EmitEvent("tray:state", state)
 		})
 	})
@@ -177,6 +185,14 @@ func (s *DesktopService) installTray(show func()) {
 			tray.ShowMenu()
 			return
 		}
+		next, tooltip := traySummary(s.jobs.Snapshot())
+		next.Translucent = s.MicaEnabled()
+		if tip != tooltip {
+			tip = tooltip
+			tray.SetTooltip(tip)
+		}
+		state = next
+		syncTrayDWM(popup, state.Theme, state.Translucent)
 		openedAt = time.Now()
 		popup.EmitEvent("tray:open", state)
 		popup.Show().Focus()
