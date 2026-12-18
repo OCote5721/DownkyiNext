@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sync/atomic"
+	"syscall"
 	"time"
 	"unsafe"
 
@@ -14,6 +15,53 @@ import (
 )
 
 const trayName = "tray-menu"
+
+var procFindWindowExW = syscall.NewLazyDLL("user32.dll").NewProc("FindWindowExW")
+
+type trayRect struct {
+	left, top, right, bottom int
+}
+
+func (r trayRect) valid() bool {
+	return r.right > r.left && r.bottom > r.top
+}
+
+func (r trayRect) contains(x, y int) bool {
+	return r.valid() && x >= r.left && x < r.right && y >= r.top && y < r.bottom
+}
+
+type trayIconLocator struct {
+	hwnd w32.HWND
+	uid  uint32
+}
+
+func (l *trayIconLocator) rect() trayRect {
+	if l.hwnd != 0 {
+		if r, err := w32.GetSystrayBounds(l.hwnd, l.uid); err == nil && r != nil {
+			return trayRect{left: int(r.Left), top: int(r.Top), right: int(r.Right), bottom: int(r.Bottom)}
+		}
+		l.hwnd, l.uid = 0, 0
+	}
+	selfPID := os.Getpid()
+	var prev w32.HWND
+	for {
+		next, _, _ := procFindWindowExW.Call(uintptr(w32.HWND_MESSAGE), uintptr(prev), 0, 0)
+		if next == 0 {
+			return trayRect{}
+		}
+		hwnd := w32.HWND(next)
+		prev = hwnd
+		if _, pid := w32.GetWindowThreadProcessId(hwnd); pid != selfPID {
+			continue
+		}
+		for uid := uint32(1); uid <= 4; uid++ {
+			if r, err := w32.GetSystrayBounds(hwnd, uid); err == nil && r != nil {
+				l.hwnd, l.uid = hwnd, uid
+				return trayRect{left: int(r.Left), top: int(r.Top), right: int(r.Right), bottom: int(r.Bottom)}
+			}
+		}
+	}
+}
 
 type trayState struct {
 	Theme string `json:"theme"`
@@ -67,11 +115,16 @@ func (s *DesktopService) installTray(show func()) {
 		}
 		menu.Add(item.label).OnClick(func(*application.Context) { action(item.id) })
 	}
-	tray := app.SystemTray.New().SetIcon(appIcon).SetMenu(menu).OnClick(show)
-	state, tip := traySummary(s.jobs.Snapshot())
-	tray.SetTooltip(tip)
 	var popup *application.WebviewWindow
 	var ready bool
+	tray := app.SystemTray.New().SetIcon(appIcon).SetMenu(menu).OnClick(func() {
+		if popup != nil && popup.IsVisible() {
+			popup.Hide()
+		}
+		show()
+	})
+	state, tip := traySummary(s.jobs.Snapshot())
+	tray.SetTooltip(tip)
 	// Progress events can arrive many times per second. Coalesce them off the UI thread.
 	var pending atomic.Bool
 	app.Event.On("downloads:changed", func(*application.CustomEvent) {
@@ -144,15 +197,24 @@ func (s *DesktopService) installTray(show func()) {
 			action(command)
 		})
 	})
+	var locator trayIconLocator
+	var openedAt time.Time
 	tray.OnRightClick(func() {
-		if popup.IsVisible() {
-			popup.Hide()
+		// Under NOTIFYICON_VERSION_4, Wails v3 dispatches both WM_RBUTTONUP and
+		// WM_CONTEXTMENU to OnRightClick for a single right-click (#6710). Keep
+		// the just-opened menu open instead of toggling it closed immediately.
+		if popup.IsVisible() && time.Since(openedAt) < 250*time.Millisecond {
+			popup.Focus()
 			return
 		}
-		if !ready || w32.GetKeyState(w32.VK_SHIFT) < 0 || !positionTray(popup) {
+		if !ready || w32.GetKeyState(w32.VK_SHIFT) < 0 || !positionTray(popup, &locator) {
+			if popup.IsVisible() {
+				popup.Hide()
+			}
 			tray.ShowMenu()
 			return
 		}
+		openedAt = time.Now()
 		popup.EmitEvent("tray:open", state)
 		popup.Show().Focus()
 		if !popup.IsFocused() {
@@ -163,47 +225,67 @@ func (s *DesktopService) installTray(show func()) {
 }
 
 // Use physical coordinates throughout, including on monitors left of the primary
-// screen. Anchor a corner to the cursor like native Windows context menus,
-// flipping at work-area edges instead of centering on the pointer.
-func trayBounds(x, y, left, top, right, bottom, dpi int, rightAlign bool) (int, int, int, int) {
+// screen. When the icon is pinned in the taskbar (outside the work area), align
+// the menu's bottom-left corner directly to the tray icon; in the overflow panel,
+// anchor a corner to the cursor like native Windows context menus.
+func trayBounds(x, y int, work, icon trayRect, dpi int, rightAlign bool) (int, int, int, int) {
 	scale := func(v int) int { return (v*dpi + 48) / 96 }
-	w, h, edge := scale(216), scale(148), scale(4)
-	minX, maxX := left+edge, right-w-edge
-	if minX > maxX {
-		minX, maxX = left, max(left, right-w)
+	w, h := scale(216), scale(148)
+	clampX := func(v int) int { return max(work.left, min(v, max(work.left, work.right-w))) }
+	clampY := func(v int) int { return max(work.top, min(v, max(work.top, work.bottom-h))) }
+
+	// Taskbar-pinned icon (removed from overflow panel): cursor is outside the work
+	// area or directly over the taskbar icon rect on this monitor.
+	onBottomBar := icon.valid() && icon.top >= work.bottom && icon.right > work.left && icon.left < work.right
+	onTopBar := icon.valid() && icon.bottom <= work.top && icon.right > work.left && icon.left < work.right
+	onLeftBar := icon.valid() && icon.right <= work.left && icon.bottom > work.top && icon.top < work.bottom
+	onRightBar := icon.valid() && icon.left >= work.right && icon.bottom > work.top && icon.top < work.bottom
+	cursorInWork := work.contains(x, y)
+	if (onBottomBar || onTopBar || onLeftBar || onRightBar) && (icon.contains(x, y) || !cursorInWork) {
+		switch {
+		case onBottomBar:
+			return clampX(icon.left), clampY(min(icon.top, work.bottom) - h), w, h
+		case onTopBar:
+			return clampX(icon.left), clampY(max(icon.bottom, work.top)), w, h
+		case onLeftBar:
+			return clampX(max(icon.right, work.left)), clampY(icon.bottom - h), w, h
+		case onRightBar:
+			return clampX(min(icon.left, work.right) - w), clampY(icon.bottom - h), w, h
+		}
 	}
-	minY, maxY := top+edge, bottom-h-edge
-	if minY > maxY {
-		minY, maxY = top, max(top, bottom-h)
+
+	// Fallback when clicking directly on the bottom taskbar without icon bounds.
+	if !cursorInWork && y >= work.bottom {
+		return clampX(x), clampY(work.bottom - h), w, h
 	}
 
 	var px int
 	if rightAlign {
-		if x-w >= minX {
+		if x-w >= work.left {
 			px = x - w
 		} else {
 			px = x
 		}
 	} else {
-		if x+w <= right-edge {
+		if x+w <= work.right {
 			px = x
 		} else {
 			px = x - w
 		}
 	}
-	px = max(minX, min(px, maxX))
+	px = clampX(px)
 
 	var py int
-	if y-h >= minY {
+	if y-h >= work.top {
 		py = y - h
 	} else {
 		py = y + 1
 	}
-	py = max(minY, min(py, maxY))
+	py = clampY(py)
 	return px, py, w, h
 }
 
-func positionTray(popup *application.WebviewWindow) bool {
+func positionTray(popup *application.WebviewWindow, locator *trayIconLocator) bool {
 	x, y, ok := w32.GetCursorPos()
 	if !ok || !w32.HasGetDPIForMonitorFunc() {
 		return false
@@ -216,8 +298,13 @@ func positionTray(popup *application.WebviewWindow) bool {
 		return false
 	}
 	r := info.RcWork
+	work := trayRect{left: int(r.Left), top: int(r.Top), right: int(r.Right), bottom: int(r.Bottom)}
+	var icon trayRect
+	if locator != nil {
+		icon = locator.rect()
+	}
 	rightAlign := w32.GetSystemMetrics(w32.SM_MENUDROPALIGNMENT) != 0
-	px, py, w, h := trayBounds(x, y, int(r.Left), int(r.Top), int(r.Right), int(r.Bottom), int(dx), rightAlign)
+	px, py, w, h := trayBounds(x, y, work, icon, int(dx), rightAlign)
 	hwnd := w32.HWND(uintptr(popup.NativeWindow()))
 	if hwnd == 0 || !w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h, w32.SWP_NOACTIVATE) {
 		return false
