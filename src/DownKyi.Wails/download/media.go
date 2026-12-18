@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -110,7 +111,38 @@ func (p playback) cap() int {
 	return 64
 }
 
-func (p playback) selectStreams(choice Choice, content string) ([]stream, Result, error) {
+// Keep provisional transfer sizes separate from the published file size.
+type selectedMedia struct {
+	Result
+	bitrate int64
+}
+
+func (p playback) earlyTotal(media selectedMedia, duration int) int64 {
+	if media.Progressive {
+		var total int64
+		for _, segment := range p.Segments {
+			if segment.Size <= 0 || segment.Size > math.MaxInt64-total {
+				return 0
+			}
+			total += segment.Size
+		}
+		return total
+	}
+	seconds := float64(p.TimeLength) / 1000
+	if seconds <= 0 {
+		seconds = p.DASH.Duration
+	}
+	if seconds <= 0 {
+		seconds = float64(duration)
+	}
+	bytes := seconds * float64(media.bitrate) / 8
+	if bytes <= 0 || bytes >= math.MaxInt64 {
+		return 0
+	}
+	return int64(bytes)
+}
+
+func (p playback) selectStreams(choice Choice, content string) ([]stream, selectedMedia, error) {
 	limit := p.cap()
 	if choice.Quality > 0 {
 		limit = min(limit, choice.Quality)
@@ -166,17 +198,23 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, Result
 	}
 	if len(videoURLs) > 0 || content == "audio" && len(audioURLs) > 0 {
 		if content != "video" && len(audioURLs) == 0 && (content == "audio" || choice.Exact && choice.Audio > 0 || !choice.Exact && len(audioTracks) > 0) {
-			return nil, Result{}, errors.New("选定的音频流不可用，请重新解析分集")
+			return nil, selectedMedia{}, errors.New("选定的音频流不可用，请重新解析分集")
 		}
 		var streams []stream
-		result := Result{}
+		result := selectedMedia{}
 		if content != "audio" {
 			streams = append(streams, stream{name: "video.m4s", addresses: videoURLs})
 			result.Quality, result.Codec = video.Quality, video.Codec
+			result.bitrate = int64(video.Bandwidth)
 		}
 		if content != "video" && len(audioURLs) > 0 {
 			streams = append(streams, stream{name: "audio.m4s", addresses: audioURLs})
 			result.AudioQuality = audio.Quality
+			if audio.Bandwidth <= 0 || content != "audio" && result.bitrate <= 0 {
+				result.bitrate = 0
+			} else {
+				result.bitrate += int64(audio.Bandwidth)
+			}
 		}
 		return streams, result, nil
 	}
@@ -189,7 +227,7 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, Result
 				n = i + 1
 			}
 			if n < 1 || n > len(positions) || positions[n-1] != 0 {
-				return nil, Result{}, errors.New("直连视频分段编号不完整或重复")
+				return nil, selectedMedia{}, errors.New("直连视频分段编号不完整或重复")
 			}
 			positions[n-1] = i + 1
 		}
@@ -197,13 +235,13 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, Result
 			segment := p.Segments[pos-1]
 			urls := mediaURLs([]string{segment.URL}, segment.Backup, segment.BackupAlt)
 			if len(urls) == 0 {
-				return nil, Result{}, errors.New("B 站未返回完整的直连视频流")
+				return nil, selectedMedia{}, errors.New("B 站未返回完整的直连视频流")
 			}
 			streams = append(streams, stream{name: fmt.Sprintf("segment-%04d.media", index), addresses: urls})
 		}
-		return streams, Result{Quality: p.Quality, Progressive: true}, nil
+		return streams, selectedMedia{Result: Result{Quality: p.Quality, Progressive: true}}, nil
 	}
-	return nil, Result{}, errors.New("选定的视频流不可用，请重新解析分集")
+	return nil, selectedMedia{}, errors.New("选定的视频流不可用，请重新解析分集")
 }
 
 func preferVideo(candidate, current track, codec int) bool {

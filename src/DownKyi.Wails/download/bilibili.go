@@ -120,13 +120,15 @@ type track struct {
 }
 
 type playback struct {
+	TimeLength int64     `json:"timelength"`
 	MaxQuality int       `json:"-"`
 	VideoInfo  *playback `json:"video_info"`
 	Quality    int       `json:"quality"`
 	DASH       struct {
-		Video []track `json:"video"`
-		Audio []track `json:"audio"`
-		Dolby struct {
+		Duration float64 `json:"duration"`
+		Video    []track `json:"video"`
+		Audio    []track `json:"audio"`
+		Dolby    struct {
 			Audio []track `json:"audio"`
 		} `json:"dolby"`
 		FLAC struct {
@@ -134,6 +136,7 @@ type playback struct {
 		} `json:"flac"`
 	} `json:"dash"`
 	Segments []struct {
+		Size      int64    `json:"size"`
 		Order     int      `json:"order"`
 		URL       string   `json:"url"`
 		Backup    []string `json:"backup_url"`

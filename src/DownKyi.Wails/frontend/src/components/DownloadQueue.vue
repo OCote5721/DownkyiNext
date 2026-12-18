@@ -270,13 +270,17 @@ async function toggleMenu(event: MouseEvent, job?: Job) {
   else chooseCommand(index)
 }
 
+function usableTotal(job: Job) {
+  return job.total > 0 && (!job.estimated || job.total > job.bytes)
+}
+
 function indeterminate(job: Job) {
-  return job.status === 'running' && (['muxing', 'publishing', 'attachments'].includes(job.stage) || transferring(job) && !job.total)
+  return job.status === 'running' && (['muxing', 'publishing', 'attachments'].includes(job.stage) || transferring(job) && !usableTotal(job))
 }
 
 function progress(job: Job) {
   if (job.status === 'completed') return 100
-  return job.total ? Math.min(100, 100 * job.bytes / job.total) : 0
+  return usableTotal(job) ? Math.min(job.estimated ? 99 : 100, 100 * job.bytes / job.total) : 0
 }
 
 async function changeDirectory(job: Job) {
@@ -311,7 +315,9 @@ function summary(job: Job) {
     return bytes > 0 ? label + ' · ' + size(bytes) : label
   }
   if (!job.bytes && !job.total && !transferring(job)) return label
-  return label + ' · ' + megabytes(job.bytes || 0) + ' / ' + (job.total ? megabytes(job.total) : '未知') + ' MB'
+  const total = usableTotal(job)
+    ? (job.estimated ? '约 ' : '') + megabytes(job.total) + ' MB' : '未知'
+  return label + ' · ' + megabytes(job.bytes || 0) + ' MB / ' + total
 }
 
 function remaining(job: Job) {
@@ -387,7 +393,7 @@ function megabytes(bytes: number) {
             </template>
           </div>
         </div>
-        <div class="progress" role="progressbar" :aria-label="job.title" :aria-valuenow="!indeterminate(job) && (job.total || job.status === 'completed') ? Math.round(progress(job)) : undefined"
+        <div class="progress" role="progressbar" :aria-label="job.title" :aria-valuenow="!indeterminate(job) && (usableTotal(job) || job.status === 'completed') ? Math.round(progress(job)) : undefined"
           :class="{ indeterminate: indeterminate(job) }">
           <span :style="{ width: `${progress(job)}%` }" />
         </div>

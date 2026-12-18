@@ -178,7 +178,7 @@ func TestDownloadDASH(t *testing.T) {
 			if req.URL.Query().Get("cid") != "102" || req.URL.Query().Get("w_rid") == "" {
 				return nil, fmt.Errorf("missing selected part or signature")
 			}
-			return fixtureResponse(http.StatusOK, []byte(`{"code":0,"data":{"dash":{"video":[{"id":80,"codecid":7,"baseUrl":"https://media.invalid/unexpected"},{"id":64,"codecid":7,"baseUrl":"https://media.invalid/partial","backup_url":["https://media.invalid/video"]}],"audio":[{"id":30280,"base_url":"https://media.invalid/audio"}]}}}`)), nil
+			return fixtureResponse(http.StatusOK, []byte(`{"code":0,"data":{"timelength":250,"dash":{"video":[{"id":80,"codecid":7,"baseUrl":"https://media.invalid/unexpected"},{"id":64,"codecid":7,"bandwidth":320000,"baseUrl":"https://media.invalid/partial","backup_url":["https://media.invalid/video"]}],"audio":[{"id":30280,"bandwidth":128000,"base_url":"https://media.invalid/audio"}]}}}`)), nil
 		}
 		return nil, fmt.Errorf("unexpected API path %q", req.URL.Path)
 	})
@@ -212,9 +212,25 @@ func TestDownloadDASH(t *testing.T) {
 	for _, item := range []struct{ content, ext, tracks string }{{"both", ".mp4", "video,audio"}, {"audio", ".m4a", "audio"}} {
 		direct := request
 		direct.Container, direct.Content = "mp4", item.content
-		res, err := service.Download(ctx, direct, nil)
+		var early, measured int64
+		res, err := service.Download(ctx, direct, func(p Progress) {
+			if p.Stage == "resolving" && p.Estimated {
+				early = p.Total
+			}
+			if p.Stage == "downloading" && !p.Estimated && p.Total > 0 {
+				measured = p.Total
+			}
+		})
 		if err != nil {
 			t.Fatal(err)
+		}
+		wantEarly, wantMeasured := int64(4000), int64(len(audio))
+		if item.content == "both" {
+			wantEarly += 10000
+			wantMeasured += int64(len(video))
+		}
+		if early != wantEarly || measured != wantMeasured {
+			t.Fatalf("%s: initial estimate %d, measured %d, want %d and %d", item.content, early, measured, wantEarly, wantMeasured)
 		}
 		tracks, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", res.Path).CombinedOutput()
 		if err != nil || filepath.Ext(res.Path) != item.ext || strings.Join(strings.Fields(string(tracks)), ",") != item.tracks {

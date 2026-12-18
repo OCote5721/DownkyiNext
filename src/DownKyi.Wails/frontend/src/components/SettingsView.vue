@@ -346,7 +346,8 @@ function browseDirectory() {
           />
           <div class="setting-row button-row"><button @click="browseDirectory">选择下载目录…</button><button @click="run(() => DesktopService.OpenDirectory(settings.directory), 'directory')">{{ fileManager }}</button></div>
           <SettingStatus :status="statuses.directory" />
-          <SettingSwitch :use-fluent="useFluent" label="直接使用下载目录" v-model="settings.directFolder" @change="save()" />
+          <SettingSwitch :use-fluent="useFluent" label="直接使用下载目录" v-model="settings.directFolder"
+            :title="platform === 'windows' ? '关闭时，手动下载到系统下载目录仍会直接保存，其他目录需确认。自动下载需要开启此项。' : undefined" @change="save()" />
           <SettingDropdown label="封装格式" v-model="settings.container" :options="containerOptions" @change="save()" />
         </div>
         <h2>剪贴板与解析</h2>

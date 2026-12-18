@@ -7,6 +7,31 @@ import (
 	"testing"
 )
 
+func TestEarlyTotalRequiresEveryTrack(t *testing.T) {
+	var p playback
+	if err := json.Unmarshal([]byte(`{"dash":{"video":[{"id":64,"bandwidth":8000,"baseUrl":"https://media.invalid/video"}],"audio":[{"id":30280,"baseUrl":"https://media.invalid/audio"}]}}`), &p); err != nil {
+		t.Fatal(err)
+	}
+	for content, want := range map[string]int64{"audio": 0, "video": 3000, "both": 0} {
+		_, media, err := p.selectStreams(Choice{}, content)
+		if err != nil || p.earlyTotal(media, 3) != want || p.earlyTotal(media, 0) != 0 {
+			t.Fatalf("%s: %+v, %v", content, media, err)
+		}
+	}
+	var direct playback
+	if err := json.Unmarshal([]byte(`{"durl":[{"size":100},{"size":20}]}`), &direct); err != nil {
+		t.Fatal(err)
+	}
+	selected := selectedMedia{Result: Result{Progressive: true}}
+	if direct.earlyTotal(selected, 0) != 120 {
+		t.Fatal("expected all segments")
+	}
+	direct.Segments[1].Size = 0
+	if direct.earlyTotal(selected, 0) != 0 {
+		t.Fatal("partial length used as total")
+	}
+}
+
 func TestPlaybackPreferenceAndExactTracks(t *testing.T) {
 	var p playback
 	err := json.Unmarshal([]byte(`{"dash":{"video":[{"id":80,"codecid":7,"baseUrl":"https://example.invalid/high"},{"id":64,"codecid":7,"baseUrl":"https://example.invalid/avc"},{"id":64,"codecid":12,"baseUrl":"https://example.invalid/hevc"}],"audio":[{"id":30280,"baseUrl":"https://example.invalid/audio"}]}}`), &p)

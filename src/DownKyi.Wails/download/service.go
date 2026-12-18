@@ -190,7 +190,7 @@ func (s *Service) Run(ctx context.Context, request Request, work string, progres
 	var bytes int64
 	var streams []stream
 	if request.Content != "attachments" {
-		resolveStreams := func(ctx context.Context) ([]stream, Result, error) {
+		resolveStreams := func(ctx context.Context, initial bool) ([]stream, Result, error) {
 			playback, err := s.playback(ctx, video, part, key)
 			if err != nil {
 				return nil, Result{}, err
@@ -199,16 +199,17 @@ func (s *Service) Run(ctx context.Context, request Request, work string, progres
 			for i := range tracks {
 				tracks[i].key = fmt.Sprintf("%d:%s:%d:%d:%d", part.CID, tracks[i].name, selected.Quality, selected.Codec, selected.AudioQuality)
 			}
-			return tracks, selected, err
+			if initial && err == nil && progress != nil {
+				total := playback.earlyTotal(selected, part.Duration)
+				progress(Progress{Stage: "resolving", Total: total, Estimated: total > 0, Playback: &PlaybackDetails{
+					Quality: selected.Quality, Codec: selected.Codec, AudioQuality: selected.AudioQuality, Progressive: selected.Progressive,
+				}})
+			}
+			return tracks, selected.Result, err
 		}
-		streams, result, err = resolveStreams(ctx)
+		streams, result, err = resolveStreams(ctx, true)
 		if err != nil {
 			return Result{}, err
-		}
-		if progress != nil {
-			progress(Progress{Stage: "resolving", Playback: &PlaybackDetails{
-				Quality: result.Quality, Codec: result.Codec, AudioQuality: result.AudioQuality, Progressive: result.Progressive,
-			}})
 		}
 		if request.External.Endpoint != "" {
 			bytes, err = s.fetchAriaStreams(ctx, work, streams, request.External, progress)
@@ -217,7 +218,7 @@ func (s *Service) Run(ctx context.Context, request Request, work string, progres
 				s.importStreams(ctx, request.LegacyTransfer, work, streams)
 			}
 			bytes, err = s.fetchHTTPStreams(ctx, work, streams, func(ctx context.Context) ([]stream, error) {
-				tracks, _, err := resolveStreams(ctx)
+				tracks, _, err := resolveStreams(ctx, false)
 				return tracks, err
 			}, progress)
 		}

@@ -290,6 +290,7 @@ onUnmounted(() => {
     <main v-if="snapshot" class="workspace" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
       <DownloadInput v-show="active === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
+        :platform="platform" :active="active === 'download'" @modal="warningOpen = $event"
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
       <DownloadQueue v-show="active === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
       <SettingsView @modal="warningOpen = $event" v-show="active === 'settings'" :active="active === 'settings'"

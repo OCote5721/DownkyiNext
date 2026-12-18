@@ -42,12 +42,12 @@ function update(track: Track, value: number) {
     <span class="select-field"><span>画质</span>
       <SelectMenu :model-value="modelValue.quality" :options="qualityOptions" :aria-label="`第 ${page} 集画质`" :disabled="disabled" @change="update('quality', $event)" />
     </span>
+    <span class="select-field"><span>编码</span>
+      <SelectMenu :model-value="modelValue.codec" :options="codecOptions" :aria-label="`第 ${page} 集编码`" :disabled="disabled" @change="update('codec', $event)" />
+    </span>
     <span v-if="audioOptions.some(audio => audio.value > 0)" class="select-field"><span>音质</span>
       <SelectMenu :model-value="modelValue.audio" :options="audioOptions" :aria-label="`第 ${page} 集音质`" :disabled="disabled" @change="update('audio', $event)" />
     </span>
     <span v-else class="muted">无独立音轨</span>
-    <span class="select-field"><span>编码</span>
-      <SelectMenu :model-value="modelValue.codec" :options="codecOptions" :aria-label="`第 ${page} 集编码`" :disabled="disabled" @change="update('codec', $event)" />
-    </span>
   </div>
 </template>

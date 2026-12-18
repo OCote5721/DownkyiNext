@@ -8,13 +8,14 @@ import { audioQualities, codecs, duration, messageOf, qualities } from './format
 import PlaybackSelectors from './components/PlaybackSelectors.vue'
 import EmptyState from './components/EmptyState.vue'
 import SelectMenu from './components/SelectMenu.vue'
+import WarningDialog from './components/WarningDialog.vue'
 
 const qualityOptions = qualities.map(([value, label]) => ({ value, label }))
 const codecOptions = codecs.map(([value, label]) => ({ value, label }))
 const audioQualityOptions = audioQualities.map(([value, label]) => ({ value, label }))
 
-const props = defineProps<{ settings: Settings, incomingLink: string, hasJobs: boolean }>()
-const emit = defineEmits<{ 'show-queue': [], consumed: [] }>()
+const props = defineProps<{ settings: Settings, incomingLink: string, hasJobs: boolean, platform: string, active: boolean }>()
+const emit = defineEmits<{ 'show-queue': [], consumed: [], modal: [open: boolean] }>()
 const linkInput = ref<HTMLInputElement>()
 const link = ref('')
 const source = ref('')
@@ -27,6 +28,17 @@ const parsing = ref(false)
 const loadingChoices = ref(false)
 const queuing = ref(false)
 const confirmation = ref<{ duplicates: number[], missing: boolean, added: number, automatic: boolean }>()
+const showConfirmation = computed(() => props.active && !!confirmation.value)
+watch(showConfirmation, open => emit('modal', open), { flush: 'sync' })
+const confirmationText = computed(() => {
+  const check = confirmation.value
+  if (!check) return ''
+  return [
+    check.added ? `已加入 ${check.added} 个新分集。` : '',
+    check.duplicates.length ? `${check.duplicates.length} 个分集已有任务或成品。重新下载会创建新任务，保留原文件。` : '',
+    check.missing ? '缺少 FFmpeg，可先下载源文件，配置后在队列重试混流。' : '',
+  ].join('')
+})
 const playback = ref<Record<number, { options: PlaybackOptions, choice: Choice }>>({})
 const playbackErrors = ref<Record<number, string>>({})
 const preferred = ref({ quality: 120, codec: 7, audio: 30280 })
@@ -78,6 +90,7 @@ const stats = computed(() => {
   return counters.filter(([count]) => typeof count === 'number')
 })
 const target = computed(() => directory.value || props.settings.directory)
+watch(() => props.settings.directory, () => { directory.value = '' })
 watch([target, () => selected.value.join(','), () => props.settings.content, () => props.settings.ffmpegPath], () => {
   confirmation.value = undefined
 })
@@ -207,7 +220,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
   try {
     if ((mode === 'manual' || mode === 'auto') && !props.settings.directFolder) {
       if (mode === 'auto') return
-      output = await DesktopService.ChooseDirectory(output)
+      output = await DesktopService.ConfirmDownloadDirectory(output)
       if (!output) return
       directory.value = output
     }
@@ -244,8 +257,10 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     }
     confirmation.value = undefined
     emit('show-queue')
-  } catch (err) { error.value = messageOf(err) }
-  finally { queuing.value = false }
+  } catch (err) {
+    confirmation.value = undefined
+    error.value = messageOf(err)
+  } finally { queuing.value = false }
 }
 
 </script>
@@ -298,20 +313,12 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     </div>
     <div v-else-if="error" class="empty" role="alert"><span class="lookup-error-icon" aria-hidden="true">!</span><span>{{ error }}</span></div>
     <EmptyState v-else page="download" />
-    <div v-if="confirmation" class="confirmation" role="alert">
-      <span>
-        <template v-if="confirmation.added">已加入 {{ confirmation.added }} 个新分集。</template>
-        <template v-if="confirmation.duplicates.length">{{ confirmation.duplicates.length }} 个分集已有任务或成品。</template>
-        <template v-if="confirmation.missing">缺少 FFmpeg，可先下载源文件，配置后在队列重试混流。</template>
-      </span>
-      <button :disabled="queuing" @click="confirmation = undefined">返回</button>
-      <button v-if="confirmation.missing && confirmation.duplicates.length && confirmation.duplicates.length < selected.length"
-        :disabled="queuing" @click="enqueue('new')">仅下载新分集</button>
-      <button class="primary" :disabled="queuing" @click="enqueue('all')">
-        <template v-if="!confirmation.duplicates.length">先下载源文件</template>
-        <template v-else>{{ confirmation.missing ? '全部下载' : '重新下载重复项' }}</template>
-      </button>
-    </div>
+    <WarningDialog v-if="confirmation && showConfirmation" :platform="platform" informational :busy="queuing"
+      :title="confirmation.duplicates.length ? '重新下载已有分集？' : '未找到 FFmpeg'"
+      :target="video?.title" :message="confirmationText"
+      :alternative="confirmation.missing && confirmation.duplicates.length && confirmation.duplicates.length < selected.length ? '仅下载新分集' : undefined"
+      :confirm-label="!confirmation.duplicates.length ? '先下载源文件' : confirmation.missing ? '全部下载' : '重新下载'"
+      @cancel="confirmation = undefined" @alternative="enqueue('new')" @confirm="enqueue('all')" />
     <footer class="download-options">
       <div class="path-row"><button @click="chooseDirectory">下载目录…</button><span :title="target">{{ target }}</span></div>
       <div class="preference-row">

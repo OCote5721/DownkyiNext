@@ -3,10 +3,13 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 
-const props = defineProps<{ platform: string, title: string, message: string, target?: string, confirmLabel: string, cancelLabel?: string }>()
-const emit = defineEmits<{ cancel: [], confirm: [] }>()
+const props = defineProps<{
+  platform: string, title: string, message: string, target?: string, confirmLabel: string, cancelLabel?: string,
+  informational?: boolean, alternative?: string, busy?: boolean
+}>()
+const emit = defineEmits<{ cancel: [], confirm: [], alternative: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const web = ref(props.platform !== 'darwin')
+const web = ref(props.platform !== 'darwin' || !!props.informational)
 let disposed = false
 onMounted(async () => {
   if (!web.value) {
@@ -30,15 +33,16 @@ onBeforeUnmount(() => {
 
 <template>
   <dialog v-if="web" ref="dialog" role="alertdialog" aria-labelledby="warning-title" aria-describedby="warning-detail"
-    @cancel.prevent="emit('cancel')" @keydown.esc.stop>
+    :class="{ informational, extended: alternative }" @cancel.prevent="!busy && emit('cancel')" @keydown.esc.stop>
     <h2 id="warning-title">{{ title }}</h2>
     <div id="warning-detail">
       <strong v-if="target" :title="target">{{ target }}</strong>
       <p>{{ message }}</p>
     </div>
     <div class="warning-actions" :class="{ windows: platform === 'windows' }">
-      <button class="danger" @click="emit('confirm')">{{ confirmLabel }}</button>
-      <button autofocus @click="emit('cancel')">{{ cancelLabel ?? '取消' }}</button>
+      <button :class="informational ? 'primary' : 'danger'" :disabled="busy" @click="emit('confirm')">{{ confirmLabel }}</button>
+      <button v-if="alternative" :disabled="busy" @click="emit('alternative')">{{ alternative }}</button>
+      <button autofocus :disabled="busy" @click="emit('cancel')">{{ cancelLabel ?? '取消' }}</button>
     </div>
   </dialog>
 </template>
@@ -119,6 +123,15 @@ button.danger:active:not(:disabled) { background: #a1161f; }
 .warning-actions.windows button[autofocus] { background: #5a5d64; }
 .warning-actions.windows button[autofocus]:hover:not(:disabled) { background: #4e5158; }
 .warning-actions.windows button[autofocus]:active:not(:disabled) { background: #43464c; }
+dialog[open].informational { width: min(366px, calc(100vw - 48px)); }
+dialog[open].extended { width: min(436px, calc(100vw - 48px)); }
+.extended .warning-actions { grid-template-columns: 1fr 1.3fr 1fr; }
+.informational button.primary { background: var(--accent); color: var(--accent-fg, white); }
+.informational button.primary:hover:enabled { background: var(--accent-hover, var(--accent)); }
+.informational button.primary:active:enabled { background: var(--accent-active, var(--accent)); }
+.informational .warning-actions button:not(.primary) { background: var(--control); color: var(--text); }
+.informational .warning-actions button:not(.primary):hover:enabled { background: var(--hover); }
+.informational button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 @media (forced-colors: active) {
   .warning-actions button { border-color: ButtonText; }
   .warning-actions button.danger,

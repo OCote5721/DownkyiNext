@@ -475,9 +475,6 @@ button.danger, .error { color: var(--danger); }
 .auxiliary-page .select-field { display: inline-flex; align-items: center; gap: 8px; }
 .preference-row :is(select, .select-trigger) { width: 120px; }
 .actions-end { justify-content: flex-end; }
-.confirmation { display: flex; align-items: center; gap: 7px; padding: 7px; margin: 5px 0; background: var(--panel); border-radius: 7px; }
-.confirmation span { flex: 1; min-width: 0; line-height: 1.45; }
-.confirmation button { flex: none; }
 .download-page > .error, .queue-page > .error { max-height: 3em; overflow: auto; flex: none; }
 .muted { color: var(--muted); }
 

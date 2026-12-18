@@ -68,6 +68,17 @@ func (s *DesktopService) SaveSettings(settings queue.Settings) error {
 	return nil
 }
 
+// ConfirmDownloadDirectory is only used for manual submission in ask mode.
+// Explicit browse buttons always open the directory picker.
+func (s *DesktopService) ConfirmDownloadDirectory(directory string) (string, error) {
+	if runtime.GOOS == "windows" && strings.EqualFold(filepath.Clean(directory), filepath.Clean(queue.DefaultDownloadsDirectory())) {
+		if info, err := os.Stat(directory); err == nil && info.IsDir() {
+			return directory, nil
+		}
+	}
+	return s.ChooseDirectory(directory)
+}
+
 func (s *DesktopService) ChooseDirectory(directory string) (string, error) {
 	dialog := s.app.Dialog.OpenFile().AttachToWindow(s.window).CanChooseFiles(false).
 		CanChooseDirectories(true).CanCreateDirectories(true).SetTitle("选择下载目录")
