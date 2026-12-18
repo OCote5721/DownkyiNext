@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
 import { trashPath } from './actionIcons'
+import { claimFlyout, releaseFlyout } from './flyout'
 type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
 
 const props = defineProps<{ anchor: HTMLButtonElement, items: MenuItem[] }>()
@@ -39,14 +40,15 @@ function keyboard(event: KeyboardEvent) {
 }
 
 onMounted(() => {
+  claimFlyout(close)
   const el = panel.value!
   const bounds = props.anchor.getBoundingClientRect()
   const below = window.innerHeight - bounds.bottom - 12
   const above = bounds.top - 12
   const up = el.offsetHeight > below && above > below
-  el.style.maxHeight = Math.min(340, up ? above : below) + 'px'
-  el.style.left = Math.max(6, bounds.right - el.offsetWidth) + 'px'
-  el.style.top = (up ? bounds.top - el.offsetHeight - 5 : bounds.bottom + 5) + 'px'
+  el.style.maxHeight = Math.max(80, Math.min(340, up ? above : below)) + 'px'
+  el.style.left = Math.max(6, Math.min(bounds.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 6)) + 'px'
+  el.style.top = Math.max(6, Math.min(up ? bounds.top - el.offsetHeight - 5 : bounds.bottom + 5, window.innerHeight - el.offsetHeight - 6)) + 'px'
   const first = el.querySelector<HTMLButtonElement>('button:enabled') ?? el
   first.focus({ preventScroll: true })
   document.addEventListener('pointerdown', outside, true)
@@ -54,6 +56,7 @@ onMounted(() => {
   window.addEventListener('resize', close)
 })
 onUnmounted(() => {
+  releaseFlyout(close)
   document.removeEventListener('pointerdown', outside, true)
   window.removeEventListener('blur', close)
   window.removeEventListener('resize', close)
@@ -121,13 +124,22 @@ hr { border: 0; height: 1px; background: color-mix(in srgb, var(--text) 14%, tra
   padding: 4px;
   box-shadow: var(--win-flyout-shadow);
 }
-[data-platform='windows'] button { border-radius: 4px; min-height: 30px; }
+[data-platform='windows'] button { border-radius: 4px; min-height: 32px; font-size: 14px; line-height: 20px; padding: 4px 10px; }
 [data-platform='windows'] button:is(:hover, :focus-visible):not(:disabled) {
   background: color-mix(in srgb, var(--text) 8%, transparent);
   color: var(--text);
 }
 [data-platform='windows'] button.destructive:not(:disabled) { color: var(--danger); }
 [data-platform='windows'] button:focus-visible { outline: 1px solid currentColor; outline-offset: -1px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] .action-menu {
+    animation: win-flyout-in 120ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+}
+@keyframes win-flyout-in {
+  from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
 @media (forced-colors: active) {
   [data-platform='windows'] .action-menu { border-color: CanvasText; background: Canvas; }
   [data-platform='windows'] hr { border-top: 1px solid CanvasText; }

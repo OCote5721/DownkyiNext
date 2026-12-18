@@ -162,6 +162,18 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 [data-platform='windows'] .workspace {
   padding: 20px 28px 24px;
+  overflow-x: clip;
+}
+[data-platform='windows'] .banner {
+  padding: 6px 16px 6px 28px;
+  border-bottom: 1px solid var(--divider);
+}
+[data-platform='windows'] :is(.video-preview, .episode-list, .queue-list, .settings-scroll, .auxiliary-page, .select-popup, .action-menu, .banner-text) {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 26%, transparent) transparent;
+}
+[data-platform='windows'] .episode-row {
+  border-radius: 4px;
 }
 
 /* WinUI 3 Standard & Accent Buttons.
@@ -438,18 +450,42 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 [data-platform='windows'] .settings-tabs .selected .unsaved-dot {
   background: var(--accent);
 }
+[data-platform='windows'] .workspace > section,
+[data-platform='windows'] .queue-page .empty,
+[data-platform='windows'] .settings-scroll,
+[data-platform='windows'] .account-content {
+  animation: none;
+}
 @media (prefers-reduced-motion: no-preference) {
   [data-platform='windows'] :is(.settings-tabs, .account-tabs) .nav-indicator {
     transition: opacity 140ms ease, transform 120ms cubic-bezier(0.1, 0.9, 0.2, 1);
   }
-  [data-platform='windows'] .workspace > section,
-  [data-platform='windows'] .settings-scroll {
-    animation: win-page-entrance 160ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  [data-platform='windows'] .workspace[data-nav-dir='from-right'] > section,
+  [data-platform='windows'] :is(.settings-scroll, .account-content)[data-slide='from-right'] {
+    animation: win-slide-from-right 210ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] .workspace[data-nav-dir='from-left'] > section,
+  [data-platform='windows'] :is(.settings-scroll, .account-content)[data-slide='from-left'] {
+    animation: win-slide-from-left 210ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] .workspace[data-nav-dir='aux'] > section {
+    animation: win-aux-in 180ms cubic-bezier(0.1, 0.9, 0.2, 1);
   }
 }
-@keyframes win-page-entrance {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
+@keyframes win-slide-from-right {
+  0% { opacity: 0; transform: translateX(24px); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes win-slide-from-left {
+  0% { opacity: 0; transform: translateX(-24px); }
+  55% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
+}
+@keyframes win-aux-in {
+  0% { opacity: 0; transform: scale(0.985); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: none; }
 }
 
 /* WinUI 3 SettingsCard Groups & Rows */

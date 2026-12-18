@@ -53,7 +53,7 @@ onMounted(() => {
   linkInput.value?.focus()
   clipboardTimer = setInterval(async () => {
     const mode = props.settings.clipboard
-    if (mode === 'off' || confirmation.value || checkingClipboard || parsing.value || loadingChoices.value || queuing.value) return
+    if (!props.active || document.hidden || mode === 'off' || confirmation.value || checkingClipboard || parsing.value || loadingChoices.value || queuing.value) return
     checkingClipboard = true
     try {
       const text = await DesktopService.ClipboardSource()
@@ -300,7 +300,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
       </div>
       <div class="episode-list" tabindex="-1" :aria-busy="loadingChoices">
         <p v-if="!visibleParts.length" class="muted">没有匹配的分集</p>
-        <div v-for="part in visibleParts" :key="part.page" class="episode-row">
+        <div v-for="part in visibleParts" :key="part.page" class="episode-row" :class="{ selected: selected.includes(part.page) }">
           <div class="episode-heading">
             <label><input v-model="selected" type="checkbox" :value="part.page" :disabled="loadingChoices" /><span :title="part.part || video.title">P{{ part.page }}&ensp;{{ part.part || video.title }}</span></label>
             <span v-if="part.duration > 0" class="muted time">{{ duration(part.duration) }}</span>

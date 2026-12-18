@@ -14,6 +14,7 @@ const accountNav = ref<HTMLElement>()
 const accountIndicator = ref<HTMLElement>()
 const error = ref('')
 const section = ref('favorites')
+const sectionDir = ref<'from-right' | 'from-left' | ''>('')
 const sectionIndex = computed(() => tabs.findIndex(([id]) => id === section.value))
 useSlidingIndicator(
   accountNav,
@@ -33,6 +34,13 @@ let loadID = 0
 
 async function select(value: string) {
   const request = ++loadID
+  if (value !== section.value) {
+    const fromIdx = tabs.findIndex(([id]) => id === section.value)
+    const toIdx = tabs.findIndex(([id]) => id === value)
+    if (fromIdx >= 0 && toIdx >= 0) {
+      sectionDir.value = toIdx > fromIdx ? 'from-right' : 'from-left'
+    }
+  }
   section.value = value
   loading.value = false
   error.value = ''
@@ -118,13 +126,15 @@ onUnmounted(() => { loadID++ })
         <button v-for="[id, label] in tabs" :key="id" type="button" :class="{ selected: section === id }" :aria-current="section === id ? 'true' : undefined" @click="select(id)">{{ label }}</button>
         <span v-if="platform === 'windows'" ref="accountIndicator" class="nav-indicator" aria-hidden="true" />
       </nav>
-      <div v-if="section === 'favorites' && folders.length" class="setting-row"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
-      <form v-if="section === 'uploads'" class="input-row" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
-      <div v-if="entries.length" class="settings-group account-links">
-        <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
+      <div :key="section" class="account-content" :data-slide="sectionDir || undefined">
+        <div v-if="section === 'favorites' && folders.length" class="setting-row"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
+        <form v-if="section === 'uploads'" class="input-row" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
+        <div v-if="entries.length" class="settings-group account-links">
+          <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
+        </div>
+        <p v-else class="muted">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
+        <button v-if="next" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
       </div>
-      <p v-else class="muted">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
-      <button v-if="next" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
     </template>
   </section>
 </template>

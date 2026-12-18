@@ -306,6 +306,13 @@ function mediaDetails(job: Job) {
   return result.join(' · ')
 }
 
+function statusTone(job: Job) {
+  if (job.status === 'completed') return 'success'
+  if (job.status === 'failed') return 'danger'
+  if (job.status === 'running') return 'accent'
+  return 'muted'
+}
+
 function summary(job: Job) {
   const label = labels[job.status === 'running' ? job.stage : job.status] ?? job.status
   if (job.status === 'completed') {
@@ -398,7 +405,7 @@ function megabytes(bytes: number) {
           <span :style="{ width: `${progress(job)}%` }" />
         </div>
         <p class="task-metrics muted">
-          <span :class="{ error: job.status === 'failed' }">{{ summary(job) }}</span>
+          <span class="task-status" :class="{ error: job.status === 'failed' }" :data-tone="statusTone(job)"><span class="status-dot" aria-hidden="true" />{{ summary(job) }}</span>
           <span v-if="transferring(job)"><span v-if="remaining(job)" title="按当前传输速度估算，不含混流时间">{{ remaining(job) }} · </span>{{ job.speed > 0 ? megabytes(job.speed) : '—' }} MB/s</span>
           <span v-else-if="job.status === 'completed'">{{ displayDate(job.completedAt ?? job.created) }}</span>
         </p>
@@ -422,7 +429,7 @@ function megabytes(bytes: number) {
             </template>
             <template v-if="job.result.attachments?.length">
               <dt>附件</dt>
-              <dd><button v-for="(path, index) in job.result.attachments" :key="path" class="text-link" :title="path" @click="openAttachment(job, index)">{{ basename(path) }}</button></dd>
+              <dd class="attachment-list"><button v-for="(path, index) in job.result.attachments" :key="path" class="text-link attachment-pill" :title="path" @click="openAttachment(job, index)">{{ basename(path) }}</button></dd>
             </template>
             <template v-if="files[job.id]?.work">
               <dt>中转目录</dt><dd><button class="text-link" @click="act(() => DesktopService.OpenDirectory(files[job.id]?.work ?? ''))">{{ files[job.id]?.work }}</button></dd>

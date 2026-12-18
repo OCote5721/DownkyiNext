@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { claimFlyout, releaseFlyout } from '../flyout'
 
 const props = defineProps<{
   label: string
@@ -40,6 +41,7 @@ function reveal() {
 
 function show() {
   if (open.value || !field.value) return
+  claimFlyout(close)
   const rect = field.value.getBoundingClientRect()
   const below = window.innerHeight - rect.bottom - 12
   const above = rect.top - 12
@@ -68,6 +70,7 @@ function outside(e: PointerEvent) {
   if (!field.value?.contains(e.target as Node) && !list.value?.contains(e.target as Node)) close()
 }
 function close() {
+  releaseFlyout(close)
   open.value = false
   window.removeEventListener('resize', close)
   window.removeEventListener('blur', close)

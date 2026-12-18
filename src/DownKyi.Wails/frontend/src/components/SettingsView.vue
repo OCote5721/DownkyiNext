@@ -25,6 +25,7 @@ const props = defineProps<{ active: boolean, settings: Settings, platform: strin
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 const tab = ref<typeof tabs[number]>('常规')
+const tabDir = ref<'from-right' | 'from-left' | ''>('')
 const settingsPage = ref<HTMLElement>()
 const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
@@ -160,7 +161,10 @@ watch(() => props.settings, (value, previous) => {
   }
 })
 watch(() => props.active, active => {
-  if (!active) return
+  if (!active) {
+    tabDir.value = ''
+    return
+  }
   void DesktopService.SettingsDefaults().then(value => { defaults.value = value }).catch(error => {
     failed.value = true
     feedback.value = messageOf(error)
@@ -172,6 +176,9 @@ function copySettings(value: Settings): Settings {
 }
 
 function selectTab(item: typeof tabs[number]) {
+  if (item !== tab.value) {
+    tabDir.value = tabs.indexOf(item) > tabs.indexOf(tab.value) ? 'from-right' : 'from-left'
+  }
   tab.value = item
   feedback.value = ''
   scrollToTop()
@@ -337,7 +344,7 @@ function browseDirectory() {
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
       <span v-if="platform === 'windows'" ref="settingsIndicator" class="nav-indicator" aria-hidden="true" />
     </nav>
-    <div :key="tab" ref="settingsScroll" class="settings-scroll" tabindex="-1" :inert="resetting">
+    <div :key="tab" ref="settingsScroll" class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
       <Transition name="notice">
         <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
       </Transition>

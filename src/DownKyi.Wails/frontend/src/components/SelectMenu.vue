@@ -1,9 +1,6 @@
-<script lang="ts">
-let closeActiveMenu: (() => void) | null = null
-</script>
-
 <script setup lang="ts" generic="T extends string | number | boolean">
 import { computed, inject, type Ref, nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { claimFlyout, releaseFlyout } from './flyout'
 
 export type SelectOption<V = string | number | boolean> = {
   value: V
@@ -149,10 +146,7 @@ function detachListeners() {
 async function openMenu(fromKeyboard = false) {
   if (props.disabled || !props.options.length || open.value) return
   keyboardNavigation.value = fromKeyboard
-  if (closeActiveMenu && closeActiveMenu !== closeWithoutFocus) {
-    closeActiveMenu()
-  }
-  closeActiveMenu = closeWithoutFocus
+  claimFlyout(closeWithoutFocus)
   const host = trigger.value?.closest('.app-shell')
   if (host instanceof HTMLElement) {
     teleportTarget.value = host
@@ -176,7 +170,7 @@ async function openMenu(fromKeyboard = false) {
 
 function close(restoreFocus = true) {
   if (!open.value) return
-  if (closeActiveMenu === closeWithoutFocus) closeActiveMenu = null
+  releaseFlyout(closeWithoutFocus)
   open.value = false
   positioned.value = false
   detachListeners()

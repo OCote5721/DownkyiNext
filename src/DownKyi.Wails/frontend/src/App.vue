@@ -27,6 +27,7 @@ const tabs = [
 ] as const
 const buildInfo = ref<BuildInfo>()
 const active = ref<Tab>('download')
+const navDir = ref<'from-right' | 'from-left' | 'aux' | ''>('')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
 const windowFocused = ref(typeof document === 'undefined' ? true : document.hasFocus())
@@ -101,6 +102,19 @@ watch([platform, active, () => account.value?.loggedIn, modalOpen, theme], async
 })
 
 const snapshotError = ref('')
+const dismissedSnapshotError = ref('')
+watch(() => snapshot.value?.error, value => {
+  if (!value) dismissedSnapshotError.value = ''
+})
+const bannerMessage = computed(() => {
+  const snapErr = snapshot.value?.error
+  return (snapErr && snapErr !== dismissedSnapshotError.value ? snapErr : '') || snapshotError.value || error.value
+})
+function dismissBanner() {
+  if (snapshot.value?.error) dismissedSnapshotError.value = snapshot.value.error
+  snapshotError.value = ''
+  error.value = ''
+}
 let readingSnapshot = false
 let refreshPending = false
 
@@ -129,6 +143,14 @@ async function refresh() {
 
 function navigate(tab: Tab) {
   if (warningOpen.value) return
+  const prev = active.value
+  if (tab !== prev) {
+    const fromIdx = tabs.findIndex(item => item.id === prev)
+    const toIdx = tabs.findIndex(item => item.id === tab)
+    navDir.value = fromIdx >= 0 && toIdx >= 0
+      ? (toIdx > fromIdx ? 'from-right' : 'from-left')
+      : 'aux'
+  }
   if (tab !== 'tools' && tab !== 'account') lastPrimary.value = tab
   active.value = tab
   menuOpen.value = false
@@ -304,8 +326,13 @@ onUnmounted(() => {
       </template>
     </header>
     <div v-if="platform === 'darwin' && buildInfo?.channel === 'DEV'" class="development-ribbon" aria-hidden="true"><span>{{ buildInfo.channel }}</span></div>
-    <p v-if="snapshot?.error || snapshotError || error" role="alert" class="banner">{{ snapshot?.error || snapshotError || error }}</p>
-    <main v-if="snapshot" class="workspace" @click="menuOpen = false"
+    <div v-if="bannerMessage" role="alert" class="banner">
+      <span class="banner-text">{{ bannerMessage }}</span>
+      <button type="button" class="banner-close" aria-label="关闭提示" title="关闭" @click="dismissBanner">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 9.5 9.5M9.5 2.5l-7 7" /></svg>
+      </button>
+    </div>
+    <main v-if="snapshot" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
       <DownloadInput v-show="active === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
         :platform="platform" :active="active === 'download'" @modal="warningOpen = $event"
