@@ -27,6 +27,9 @@ type DesktopService struct {
 	mica      bool
 }
 
+// InstalledFonts returns family names only, never local font paths.
+func (s *DesktopService) InstalledFonts() ([]string, error) { return installedFonts() }
+
 func (s *DesktopService) MicaEnabled() bool { return s.mica && transparencyEnabled() }
 
 func (s *DesktopService) Snapshot() queue.Snapshot { return s.jobs.Snapshot() }

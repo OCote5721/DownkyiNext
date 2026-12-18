@@ -155,7 +155,14 @@ func main() {
 	} else if runtime.GOOS == "windows" {
 		menu := app.NewMenu()
 		menu.Add("显示主窗口").OnClick(func(*application.Context) { showWindow() })
-		menu.Add("退出").OnClick(func(*application.Context) { app.Quit() })
+		for _, page := range []struct{ label, id string }{{"下载队列", "queue"}, {"设置", "settings"}} {
+			menu.Add(page.label).OnClick(func(*application.Context) {
+				showWindow()
+				app.Event.Emit("navigation:open", page.id)
+			})
+		}
+		menu.AddSeparator()
+		menu.Add("退出 DownKyi Next").OnClick(func(*application.Context) { app.Quit() })
 		tray := app.SystemTray.New().SetIcon(appIcon).SetMenu(menu).OnClick(showWindow)
 		tray.SetTooltip("DownKyi Next")
 	}

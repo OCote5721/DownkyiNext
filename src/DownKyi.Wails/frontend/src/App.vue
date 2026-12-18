@@ -28,6 +28,21 @@ const buildInfo = ref<BuildInfo>()
 const active = ref<Tab>('download')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
+const fonts = ref<string[]>([])
+const uiFont = computed(() => {
+  const value = snapshot.value?.settings.uiFont ?? ''
+  if (platform.value !== 'windows' || !value.startsWith('family:')) return
+  const family = value.slice(7)
+  if (fonts.value.includes(family)) return '"' + CSS.escape(family) + '", var(--win-system-font)'
+})
+async function refreshFonts() {
+  if (platform.value !== 'windows') return
+  try {
+    const families = await DesktopService.InstalledFonts()
+    const collator = new Intl.Collator('zh-CN', { numeric: true })
+    if (families) fonts.value = families.sort(collator.compare)
+  } catch { /* Retain the last successful list and allow the system fallback. */ }
+}
 provide('platform', platform)
 const account = ref<Account>()
 const accountError = ref('')
@@ -209,10 +224,12 @@ onMounted(async () => {
   void DesktopService.BuildInfo().then(value => { buildInfo.value = value }).catch(err => { error.value = messageOf(err) })
   await refresh()
   platform.value = await DesktopService.Platform()
+  void refreshFonts()
   void refreshMaterial()
 })
 function lostFocus() { releaseQuit() }
 function checkAccountOnFocus() {
+  void refreshFonts()
   void refreshMaterial()
   if (!checkingAccount.value) void refreshAccount()
   if (snapshotError.value) void refresh()
@@ -231,7 +248,7 @@ onUnmounted(() => {
 
 <template>
   <div class="app-shell" :data-theme="theme" :data-platform="platform" :data-mica="mica || undefined"
-    :data-ui-font="snapshot?.settings.uiFont" @keydown.esc="menuOpen = false">
+    :data-ui-font="snapshot?.settings.uiFont" :style="{ '--win-ui-font': uiFont }" @keydown.esc="menuOpen = false">
     <header class="titlebar">
       <template v-if="!nativeToolbar">
       <nav class="primary-tabs" aria-label="主导航">
@@ -276,7 +293,7 @@ onUnmounted(() => {
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
       <DownloadQueue v-show="active === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
       <SettingsView @modal="warningOpen = $event" v-show="active === 'settings'" :active="active === 'settings'"
-        :settings="snapshot.settings" :platform="platform" :build-info="buildInfo" />
+        :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" />
       <ToolboxView v-if="active === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
       <AccountView v-if="active === 'account'" :account="account" :account-error="accountError"
         :checking-account="checkingAccount" @login="openAccount" @retry="refreshAccount"

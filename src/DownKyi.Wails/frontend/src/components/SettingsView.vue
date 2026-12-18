@@ -9,6 +9,7 @@ import NamePreview from './NamePreview.vue'
 import { resetSection, sectionIsDefault, type SettingsSection } from '../settingsReset'
 import SettingCheckbox from './settings/SettingCheckbox.vue'
 import SettingDropdown from './settings/SettingDropdown.vue'
+import FontPicker from './settings/FontPicker.vue'
 import SettingSwitch from './settings/SettingSwitch.vue'
 import SettingTextInput from './settings/SettingTextInput.vue'
 import SettingStatus from './SettingStatus.vue'
@@ -19,7 +20,7 @@ import { useFluentSettings } from '../fluent/settingsFluent'
 import '../fluent/settings-fluent.css'
 
 const emit = defineEmits<{ modal: [open: boolean] }>()
-const props = defineProps<{ active: boolean, settings: Settings, platform: string, buildInfo?: BuildInfo }>()
+const props = defineProps<{ active: boolean, settings: Settings, platform: string, fonts: string[], buildInfo?: BuildInfo }>()
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 const tab = ref<typeof tabs[number]>('常规')
@@ -49,7 +50,11 @@ const clipboardOptions = [{ value: 'off', label: '不处理' }, { value: 'fill',
 const parseScopeOptions = [{ value: 'selected', label: '所选分集' }, { value: 'all', label: '全部分集' }] as const
 const quitOptions = [{ value: false, label: '无操作' }, { value: true, label: '退出应用' }] as const
 const themeOptions = [{ value: 'system', label: '跟随系统' }, { value: 'light', label: '浅色' }, { value: 'dark', label: '深色' }] as const
-const uiFontOptions = [{ value: 'system', label: '系统默认' }, { value: 'noto-sans-sc', label: 'Noto Sans SC' }] as const
+const uiFamily = computed(() => {
+  const value = settings.value.uiFont
+  if (value === 'noto-sans-sc') return ['Noto Sans SC', 'Noto Sans CJK SC'].find(name => props.fonts.includes(name)) ?? ''
+  return value.startsWith('family:') ? value.slice(7) : ''
+})
 const engineOptions = [{ value: 'built-in', label: '内建下载器' }, { value: 'aria2', label: '外部 Aria2' }] as const
 const allocationOptions = [
   { value: '', label: '引擎默认' }, { value: 'none', label: '无' }, { value: 'prealloc', label: '预分配' },
@@ -358,8 +363,8 @@ function browseDirectory() {
         <h2>外观</h2>
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
-          <SettingDropdown v-if="platform === 'windows'" label="界面字体" v-model="settings.uiFont" :options="uiFontOptions"
-            title="使用本机字体。未安装 Noto Sans SC 或 Noto Sans CJK SC 时使用系统默认字体。" @change="save()" />
+          <FontPicker v-if="platform === 'windows'" label="界面字体" default-label="系统默认" :fonts="fonts"
+            :active="active" :family="uiFamily" @change="save({ uiFont: $event ? 'family:' + $event : 'system' })" />
         </div>
       </template>
       <template v-else-if="tab === '网络'">
@@ -531,7 +536,10 @@ function browseDirectory() {
             <SettingNumber v-model="settings.attachments.style.width" label="宽度" :min="320" :max="7680" @change="save()" />
             <SettingNumber v-model="settings.attachments.style.height" label="高度" :min="180" :max="4320" @change="save()" />
           </template>
-          <SettingTextInput
+          <FontPicker v-if="platform === 'windows'" label="字体" default-label="弹幕默认" :fonts="fonts" preserve-missing
+            :active="active" :family="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"
+            @change="saveFont" />
+          <SettingTextInput v-else
             :use-fluent="useFluent"
             label="字体"
             :model-value="settings.attachments.style.font === defaults?.danmakuFont ? '' : settings.attachments.style.font"

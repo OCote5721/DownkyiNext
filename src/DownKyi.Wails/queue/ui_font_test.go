@@ -7,7 +7,11 @@ import (
 )
 
 func TestUIFontRestart(t *testing.T) {
-	for _, input := range []string{`{"theme":"dark"}`, `{"theme":"dark","uiFont":"unknown"}`} {
+	for input, choice := range map[string]string{
+		`{"theme":"dark"}`:                    "noto-sans-sc",
+		`{"theme":"dark","uiFont":"unknown"}`: "family:Microsoft YaHei UI",
+		`{"theme":"dark","uiFont":"family:"}`: "family:思源黑体",
+	} {
 		dir := t.TempDir()
 		data := []byte(`{"settings":` + input + `,"jobs":[]}`)
 		if err := os.WriteFile(filepath.Join(dir, "queue.json"), data, 0600); err != nil {
@@ -18,7 +22,7 @@ func TestUIFontRestart(t *testing.T) {
 		if s.UIFont != "system" || s.Theme != "dark" {
 			t.Fatalf("unexpected fallback: font=%q theme=%q", s.UIFont, s.Theme)
 		}
-		s.UIFont = "noto-sans-sc"
+		s.UIFont = choice
 		if err := q.SaveSettings(s); err != nil {
 			t.Fatal(err)
 		}

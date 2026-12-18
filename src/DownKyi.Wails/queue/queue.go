@@ -120,7 +120,11 @@ func DefaultSettings() Settings {
 }
 
 func (s *Settings) normalizeUIFont() {
-	if s.UIFont != "noto-sans-sc" {
+	if s.UIFont == "noto-sans-sc" {
+		return // Build 36 also accepts Noto Sans CJK SC.
+	}
+	name, custom := strings.CutPrefix(s.UIFont, "family:")
+	if !custom || strings.TrimSpace(name) == "" || len(name) > 128 || strings.ContainsAny(name, "\x00\r\n") {
 		s.UIFont = "system"
 	}
 }
