@@ -373,7 +373,7 @@ function browseDirectory() {
         <div class="settings-group">
           <label class="setting-row" title="向 B 站发送请求时使用的客户端标识，留空使用默认值。">User-Agent
             <span class="user-agent-field">
-              <input v-model.trim="userAgentInput" :placeholder="defaults?.userAgent" spellcheck="false" @change="save()" />
+              <input v-model.trim="userAgentInput" :placeholder="defaults?.userAgent" :title="userAgentInput || defaults?.userAgent" spellcheck="false" @change="save()" />
               <span v-if="!userAgentInput.trim() && defaults?.userAgent" class="user-agent-placeholder" aria-hidden="true">{{ defaults.userAgent }}</span>
             </span>
           </label>
@@ -425,6 +425,7 @@ function browseDirectory() {
             <SettingTextInput
               :use-fluent="useFluent"
               label="RPC 密钥"
+              :placeholder="platform === 'windows' ? '未设置' : undefined"
               v-model="external.secret"
               type="password"
               autocomplete="off"

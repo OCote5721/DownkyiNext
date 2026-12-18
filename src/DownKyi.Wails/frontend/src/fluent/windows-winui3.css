@@ -257,6 +257,24 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   min-width: 88px;
   max-width: 62%;
   flex: none;
+  text-align: left;
+}
+/* Only ordinary settings ComboBoxes share the group's trailing column. */
+@supports (grid-template-columns: subgrid) {
+  [data-platform='windows'] .settings-group:has(> .setting-row > .select-trigger) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) fit-content(min(62%, 236px));
+  }
+  [data-platform='windows'] .settings-group > * { grid-column: 1 / -1; min-width: 0; }
+  [data-platform='windows'] .settings-group > .setting-row:has(> .select-trigger) {
+    display: grid;
+    grid-template-columns: subgrid;
+  }
+  [data-platform='windows'] .settings-page .setting-row > .select-trigger {
+    width: auto;
+    max-width: none;
+    justify-self: stretch;
+  }
 }
 [data-platform='windows'] .settings-page .setting-label:has(+ .select-trigger:disabled) {
   color: var(--muted);
@@ -426,6 +444,33 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   min-height: 48px;
   padding: 8px 16px;
 }
+[data-platform='windows'] .settings-group > .setting-row + .setting-row {
+  position: relative;
+  border-top: 0;
+}
+[data-platform='windows'] .settings-group > .setting-row + .setting-row::before {
+  content: '';
+  position: absolute;
+  inset: 0 16px auto;
+  border-top: 1px solid color-mix(in srgb, var(--divider) 72%, transparent);
+  pointer-events: none;
+}
+[data-platform='windows'] .settings-page .reset-section button {
+  color: var(--text);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+[data-platform='windows'] .settings-page .reset-section button:disabled {
+  color: var(--muted);
+  opacity: .64;
+}
+[data-platform='windows'] .settings-page .reset-section button:hover:enabled {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+[data-platform='windows'] .settings-page .reset-section button:active:enabled {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
 [data-platform='windows'] .setting-row.field-status {
   min-height: 40px;
   font-size: 13px;
@@ -441,8 +486,16 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   background: var(--control);
 }
 [data-platform='windows'] .stepper-buttons button {
-  min-height: 13px;
+  min-height: 15px;
   width: 20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] .settings-page :is(button, .font-field, .setting-row input:not([type='checkbox'])) {
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  }
+}
+@media (forced-colors: active) {
+  [data-platform='windows'] .settings-page .reset-section button:disabled { color: GrayText; opacity: 1; }
 }
 
 /* WinUI 3 Queue CommandBar & Task Cards.

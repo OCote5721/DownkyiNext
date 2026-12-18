@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, useId, watch } from 'vue'
+import { computed, onMounted, ref, useId, watch } from 'vue'
 import type { FluentTextInputElement } from '../../fluent/elements'
 
 const props = withDefaults(defineProps<{
@@ -41,6 +41,14 @@ const fluentEl = ref<FluentTextInputElement>()
 const nativeEl = ref<HTMLInputElement>()
 const composing = ref(false)
 const focused = ref(false)
+// The overlay shortens only the display. The editor keeps its real value and caret.
+const pathPreview = computed(() => {
+  if (!props.pathField || props.type !== 'text') return
+  const text = props.modelValue || props.placeholder || ''
+  const prefix = text.match(/^(?:[a-z]:[\\/](?:[^\\/]{1,14}[\\/])?|[\\/]{1,2}[^\\/]+[\\/])/i)?.[0]
+  if (!prefix || prefix.length === text.length) return
+  return { prefix, tail: text.slice(prefix.length) }
+})
 let dirtyInSession = false
 let lastCommitted = props.modelValue
 
@@ -200,9 +208,11 @@ onMounted(() => {
 </script>
 
 <template>
-  <div v-if="useFluent" class="setting-row fluent-row fluent-text-row" :class="{ disabled }" :title="title">
+  <component :is="useFluent ? 'div' : 'label'" class="setting-row text-setting"
+    :class="{ 'fluent-row fluent-text-row': useFluent, 'path-setting': pathPreview, disabled }" :title="title">
     <span :id="labelId" class="setting-label" @click="focusInput">{{ label }}</span>
     <fluent-text-input
+      v-if="useFluent"
       ref="fluentEl"
       :class="{ 'path-field': pathField }"
       :placeholder="placeholder"
@@ -219,10 +229,8 @@ onMounted(() => {
       @focus="onFocus"
       @blur="onBlur"
     />
-  </div>
-  <label v-else class="setting-row" :title="title">
-    {{ label }}
     <input
+      v-else
       ref="nativeEl"
       :class="{ 'path-field': pathField }"
       :placeholder="placeholder"
@@ -238,5 +246,8 @@ onMounted(() => {
       @focus="onFocus"
       @blur="onBlur"
     />
-  </label>
+    <span v-if="pathPreview" class="path-preview" :class="{ muted: !modelValue }" aria-hidden="true">
+      <span>{{ pathPreview.prefix }}</span><span dir="rtl"><bdi dir="ltr">{{ pathPreview.tail }}</bdi></span>
+    </span>
+  </component>
 </template>
