@@ -322,8 +322,8 @@ func (s *DesktopService) OpenQueueMenu(right, top, bottom float64, items []Queue
 	return s.openQueueMenu(right, top, bottom, items)
 }
 
-// ConfirmAction returns 1 only for explicit approval, 0 for dismissal,
-// and -2 when the frontend should present its own dialog.
-func (s *DesktopService) ConfirmAction(title, message, confirm, cancel string) int {
-	return s.confirmAction(title, message, confirm, cancel)
+// ConfirmAction returns 1 for primary approval, 2 for the optional alternative
+// button, 0 for dismissal, and -2 when the frontend should present its own dialog.
+func (s *DesktopService) ConfirmAction(title, message, confirm, cancel, alternative string, informational bool) int {
+	return s.confirmAction(title, message, confirm, cancel, alternative, informational)
 }

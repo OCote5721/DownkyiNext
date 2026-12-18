@@ -17,6 +17,7 @@ import SettingNumber from './SettingNumber.vue'
 import SettingStepper from './SettingStepper.vue'
 import WarningDialog from './WarningDialog.vue'
 import { useFluentSettings } from '../fluent/settingsFluent'
+import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import '../fluent/settings-fluent.css'
 
 const emit = defineEmits<{ modal: [open: boolean] }>()
@@ -24,8 +25,18 @@ const props = defineProps<{ active: boolean, settings: Settings, platform: strin
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 const tab = ref<typeof tabs[number]>('常规')
+const tabSlide = ref<'left' | 'right' | ''>('')
 const settingsPage = ref<HTMLElement>()
+const settingsNav = ref<HTMLElement>()
+const settingsIndicator = ref<HTMLElement>()
 const settingsScroll = ref<HTMLDivElement>()
+useSlidingIndicator(
+  settingsNav,
+  settingsIndicator,
+  () => tabs.indexOf(tab.value),
+  () => props.platform === 'windows' && props.active,
+  12,
+)
 const settings = ref<Settings>(copySettings(props.settings))
 const { useFluent } = useFluentSettings(() => props.platform, () => settings.value.theme, settingsPage)
 const engine = ref(props.settings.engine)
@@ -162,6 +173,9 @@ function copySettings(value: Settings): Settings {
 }
 
 function selectTab(item: typeof tabs[number]) {
+  const from = tabs.indexOf(tab.value)
+  const to = tabs.indexOf(item)
+  tabSlide.value = to > from ? 'left' : to < from ? 'right' : ''
   tab.value = item
   feedback.value = ''
   scrollToTop()
@@ -322,11 +336,12 @@ function browseDirectory() {
 
 <template>
   <section ref="settingsPage" class="settings-page" aria-label="设置">
-    <nav class="settings-tabs" :style="{ '--tab-index': tabs.indexOf(tab), '--tabs': tabs.length }" aria-label="设置分类">
+    <nav ref="settingsNav" class="settings-tabs" :style="{ '--tab-index': tabs.indexOf(tab), '--tabs': tabs.length }" aria-label="设置分类">
       <button v-for="item in tabs" :key="item" :class="{ selected: tab === item }" :aria-current="tab === item ? 'true' : undefined" @click="selectTab(item)">{{ item }}<span
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
+      <span v-if="platform === 'windows'" ref="settingsIndicator" class="nav-indicator" aria-hidden="true" />
     </nav>
-    <div :key="tab" ref="settingsScroll" class="settings-scroll" tabindex="-1" :inert="resetting">
+    <div :key="tab" ref="settingsScroll" class="settings-scroll" :data-slide="tabSlide || undefined" tabindex="-1" :inert="resetting">
       <Transition name="notice">
         <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
       </Transition>

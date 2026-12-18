@@ -3,7 +3,7 @@ package main
 /*
 #include <stdlib.h>
 #include <stdint.h>
-void showDownKyiAlert(void*, const char*, const char*, const char*, const char*, uintptr_t);
+void showDownKyiAlert(void*, const char*, const char*, const char*, const char*, const char*, int, uintptr_t);
 int showDownKyiQueueMenu(void*, double, double, double, const char*);
 */
 import "C"
@@ -28,17 +28,22 @@ func (s *DesktopService) openQueueMenu(right, top, bottom float64, items []Queue
 	})
 }
 
-func (s *DesktopService) confirmAction(title, message, confirm, cancel string) int {
+func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternative string, informational bool) int {
 	result := make(chan int, 1)
 	handle := cgo.NewHandle(result)
 	defer handle.Delete()
 	application.InvokeSync(func() {
-		t, m, yes, no := C.CString(title), C.CString(message), C.CString(confirm), C.CString(cancel)
+		t, m, yes, no, alt := C.CString(title), C.CString(message), C.CString(confirm), C.CString(cancel), C.CString(alternative)
 		defer C.free(unsafe.Pointer(t))
 		defer C.free(unsafe.Pointer(m))
 		defer C.free(unsafe.Pointer(yes))
 		defer C.free(unsafe.Pointer(no))
-		C.showDownKyiAlert(s.window.NativeWindow(), t, m, yes, no, C.uintptr_t(handle))
+		defer C.free(unsafe.Pointer(alt))
+		var info C.int
+		if informational {
+			info = 1
+		}
+		C.showDownKyiAlert(s.window.NativeWindow(), t, m, yes, no, alt, info, C.uintptr_t(handle))
 	})
 	// Wait on the binding goroutine, leaving the AppKit event loop responsive.
 	return <-result

@@ -169,7 +169,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
    queue command bars, steppers, the settings pivot, segmented lists, menus, select popups, dialogs
    and Fluent internals ([slot]). :where() keeps this at (0,2,1) so local rules override it by order. */
 [data-platform='windows'] .workspace button:where(:not(
-  .task-toggle, .select-trigger, .select-option, .font-arrow, .text-link, [slot],
+  .task-toggle, .select-trigger, .select-option, .font-arrow, .text-link, .back-button, [slot],
   :is(.queue-actions, .stepper-buttons, .settings-tabs, .segmented, .action-menu, .select-popup, dialog) button
 )) {
   min-height: 32px;
@@ -367,23 +367,34 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 
 /* WinUI 3 Settings Pivot Navigation (replaces macOS pill).
    Secondary level: smaller type, medium weight and a shorter, thinner indicator than the primary nav. */
-[data-platform='windows'] .settings-tabs {
+[data-platform='windows'] .settings-tabs,
+[data-platform='windows'] .segmented.account-tabs {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  align-self: center;
   gap: 2px;
   padding: 0 2px 3px;
-  margin-bottom: 12px;
+  border: 0;
   border-radius: 0;
   background: transparent;
   backdrop-filter: none;
   box-shadow: none;
 }
+[data-platform='windows'] .settings-tabs {
+  align-self: center;
+  margin-bottom: 12px;
+}
+[data-platform='windows'] .segmented.account-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
 [data-platform='windows'] .settings-tabs::before {
   display: none;
 }
-[data-platform='windows'] .workspace .settings-tabs button {
+[data-platform='windows'] .workspace :is(.settings-tabs, .account-tabs) button {
   position: relative;
+  flex: none;
   min-height: 28px;
   min-width: 52px;
   padding: 3px 10px;
@@ -393,32 +404,58 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   color: var(--muted);
   font-size: 13px;
   font-weight: 400;
+  white-space: nowrap;
 }
-[data-platform='windows'] .workspace .settings-tabs button:hover:not(:disabled) {
+[data-platform='windows'] .workspace :is(.settings-tabs, .account-tabs) button:hover:not(:disabled) {
   color: var(--text);
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
-[data-platform='windows'] .workspace .settings-tabs button:active:not(:disabled) {
+[data-platform='windows'] .workspace :is(.settings-tabs, .account-tabs) button:active:not(:disabled) {
   background: color-mix(in srgb, var(--text) 9%, transparent);
 }
-[data-platform='windows'] .workspace .settings-tabs button.selected,
-[data-platform='windows'] .workspace .settings-tabs button.selected:hover {
+[data-platform='windows'] .workspace :is(.settings-tabs, .account-tabs) button.selected,
+[data-platform='windows'] .workspace :is(.settings-tabs, .account-tabs) button.selected:hover {
   color: var(--text);
   background: transparent;
+  box-shadow: none;
   font-weight: 500;
 }
-[data-platform='windows'] .workspace .settings-tabs button.selected::after {
-  content: '';
+[data-platform='windows'] :is(.settings-tabs, .account-tabs) .nav-indicator {
   position: absolute;
-  bottom: -3px;
-  left: calc(50% - 6px);
+  bottom: 0;
+  left: 0;
   width: 12px;
   height: 2px;
   border-radius: 1px;
   background: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: center;
+}
+[data-platform='windows'] :is(.settings-tabs, .account-tabs):has(button.selected:active) .nav-indicator {
+  transform: scaleX(0.72);
 }
 [data-platform='windows'] .settings-tabs .selected .unsaved-dot {
   background: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] :is(.settings-tabs, .account-tabs) .nav-indicator {
+    transition: opacity 140ms ease, transform 120ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] .settings-scroll[data-slide='left'] {
+    animation: win-tab-slide-left 180ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] .settings-scroll[data-slide='right'] {
+    animation: win-tab-slide-right 180ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+}
+@keyframes win-tab-slide-left {
+  from { opacity: 0.32; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes win-tab-slide-right {
+  from { opacity: 0.32; transform: translateX(-10px); }
+  to { opacity: 1; transform: none; }
 }
 
 /* WinUI 3 SettingsCard Groups & Rows */
@@ -588,13 +625,69 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
     &::after { content: none; }
   }
 }
-[data-platform='windows'] .segmented {
+[data-platform='windows'] .auxiliary-page {
+  gap: 12px;
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
+}
+[data-platform='windows'] .auxiliary-header {
+  gap: 6px;
+}
+[data-platform='windows'] .auxiliary-header h1 {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+[data-platform='windows'] .auxiliary-page h2 {
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
+  font-weight: 600;
+  margin: 12px 0 -4px;
+}
+[data-platform='windows'] .auxiliary-header .back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 10px 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
+}
+[data-platform='windows'] .auxiliary-header .back-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+[data-platform='windows'] .auxiliary-header .back-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  filter: none;
+}
+[data-platform='windows'] .account-profile strong {
+  font-weight: 600;
+}
+[data-platform='windows'] .auxiliary-page input:not([type='checkbox']) {
+  height: 32px;
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
+  border-radius: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--win-ctrl-border);
+  border-bottom-color: color-mix(in srgb, var(--text) 45%, transparent);
+}
+[data-platform='windows'] .auxiliary-page input:not([type='checkbox']):focus {
+  outline: none;
+  border-color: var(--win-ctrl-border);
+  border-bottom: 2px solid var(--accent);
+}
+[data-platform='windows'] .segmented:not(.account-tabs) {
   border-radius: 6px;
   padding: 2px;
   background: var(--panel);
   border-color: var(--win-card-border);
 }
-[data-platform='windows'] .segmented button {
+[data-platform='windows'] .segmented:not(.account-tabs) button {
   border-radius: 4px;
 }
 
@@ -612,7 +705,7 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   }
 }
 @media (forced-colors: active) {
-  [data-platform='windows'] .settings-tabs button.selected::after {
+  [data-platform='windows'] :is(.settings-tabs, .account-tabs) .nav-indicator {
     background: Highlight;
     forced-color-adjust: none;
   }

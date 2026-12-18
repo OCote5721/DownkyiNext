@@ -57,28 +57,31 @@ extern void downKyiAlertResult(uintptr_t handle, int confirmed);
 // NSAlert restores the app icon for nil. Keep the system sheet and its
 // button layout, collapsing only the separate icon row when present.
 @interface DKWarningAlert : NSAlert
+@property(nonatomic) BOOL informational;
 @end
 
 @implementation DKWarningAlert
 - (void)layout {
     [super layout];
-    // Preserve the native control height when removing the tinted bezel.
-    // NSAlert restores title attributes during each layout pass.
-    for (NSButton *button in self.buttons) {
-        if (button.bordered) {
-            CGFloat height = MAX(24, NSHeight(button.bounds));
-            button.bordered = NO;
-            [button.heightAnchor constraintEqualToConstant:height].active = YES;
-            button.wantsLayer = YES;
-            button.layer.cornerRadius = height * 0.5;
+    if (!self.informational) {
+        // Preserve the native control height when removing the tinted bezel.
+        // NSAlert restores title attributes during each layout pass.
+        for (NSButton *button in self.buttons) {
+            if (button.bordered) {
+                CGFloat height = MAX(24, NSHeight(button.bounds));
+                button.bordered = NO;
+                [button.heightAnchor constraintEqualToConstant:height].active = YES;
+                button.wantsLayer = YES;
+                button.layer.cornerRadius = height * 0.5;
+            }
+            NSColor *fill = button == self.buttons.firstObject
+                ? [NSColor colorWithSRGBRed:0.37 green:0.38 blue:0.41 alpha:1]
+                : [NSColor colorWithSRGBRed:0.78 green:0.13 blue:0.17 alpha:1];
+            button.layer.backgroundColor = fill.CGColor;
+            NSMutableAttributedString *label = [[button.attributedTitle mutableCopy] autorelease];
+            [label addAttribute:NSForegroundColorAttributeName value:NSColor.whiteColor range:NSMakeRange(0, label.length)];
+            button.attributedTitle = label;
         }
-        NSColor *fill = button == self.buttons.firstObject
-            ? [NSColor colorWithSRGBRed:0.37 green:0.38 blue:0.41 alpha:1]
-            : [NSColor colorWithSRGBRed:0.78 green:0.13 blue:0.17 alpha:1];
-        button.layer.backgroundColor = fill.CGColor;
-        NSMutableAttributedString *label = [[button.attributedTitle mutableCopy] autorelease];
-        [label addAttribute:NSForegroundColorAttributeName value:NSColor.whiteColor range:NSMakeRange(0, label.length)];
-        button.attributedTitle = label;
     }
 
     NSView *body = self.window.contentView;
@@ -128,7 +131,8 @@ static NSString *queueDisplayName(NSString *name, NSFont *font, CGFloat width) {
 }
 
 void showDownKyiAlert(void *ptr, const char *title, const char *message,
-                           const char *confirm, const char *cancel, uintptr_t handle) {
+                           const char *confirm, const char *cancel,
+                           const char *alternative, int informational, uintptr_t handle) {
     NSWindow *window = (NSWindow *)ptr;
     if (!window.visible || window.attachedSheet) {
         downKyiAlertResult(handle, 0);
@@ -136,15 +140,23 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
     }
     @autoreleasepool {
         DKWarningAlert *alert = [[DKWarningAlert alloc] init];
+        alert.informational = informational != 0;
+        alert.alertStyle = alert.informational ? NSAlertStyleInformational : NSAlertStyleWarning;
         alert.messageText = [NSString stringWithUTF8String:title];
         NSString *text = [NSString stringWithUTF8String:message];
         NSRange split = [text rangeOfString:@"\n\n" options:NSBackwardsSearch];
         alert.informativeText = split.location == NSNotFound ? text : [text substringFromIndex:NSMaxRange(split)];
         alert.icon = [[[NSImage alloc] initWithSize:NSMakeSize(1, 1)] autorelease];
         NSButton *safe = [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel]];
-        NSButton *remove = [alert addButtonWithTitle:[NSString stringWithUTF8String:confirm]];
-        remove.accessibilityHelp = alert.informativeText;
-        remove.keyEquivalent = @"";
+        NSString *altTitle = alternative ? [NSString stringWithUTF8String:alternative] : @"";
+        NSButton *altButton = altTitle.length > 0 ? [alert addButtonWithTitle:altTitle] : nil;
+        NSButton *primary = [alert addButtonWithTitle:[NSString stringWithUTF8String:confirm]];
+        primary.accessibilityHelp = alert.informativeText;
+        primary.keyEquivalent = @"";
+        if (altButton) {
+            altButton.accessibilityHelp = alert.informativeText;
+            altButton.keyEquivalent = @"";
+        }
         safe.keyEquivalent = @"\r";
         alert.window.appearance = window.effectiveAppearance;
         alert.window.initialFirstResponder = safe;
@@ -164,14 +176,21 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
             name = [[name componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "];
             alert.informativeText = [queueDisplayName(name, font, width) stringByAppendingString:[text substringFromIndex:split.location]];
         }
+        NSModalResponse primaryReturn = altButton ? NSAlertThirdButtonReturn : NSAlertSecondButtonReturn;
         // The safe button owns Return. Route Escape to it as well, even
-        // when the second button is labelled “取消下载”.
+        // when the other button is labelled “取消下载”.
         id monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskLeftMouseDown
             handler:^NSEvent *(NSEvent *event) {
             if (event.window != alert.window) return event;
             if (event.type == NSEventTypeLeftMouseDown) {
-                NSPoint point = [remove convertPoint:event.locationInWindow fromView:nil];
-                if (event.clickCount > 1 && NSPointInRect(point, remove.bounds)) return nil;
+                if (event.clickCount > 1) {
+                    NSPoint primaryPoint = [primary convertPoint:event.locationInWindow fromView:nil];
+                    if (NSPointInRect(primaryPoint, primary.bounds)) return nil;
+                    if (altButton) {
+                        NSPoint altPoint = [altButton convertPoint:event.locationInWindow fromView:nil];
+                        if (NSPointInRect(altPoint, altButton.bounds)) return nil;
+                    }
+                }
                 return event;
             }
             if (![event.charactersIgnoringModifiers isEqualToString:@"\033"]) return event;
@@ -180,7 +199,10 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
         }];
         [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
             [NSEvent removeMonitor:monitor];
-            downKyiAlertResult(handle, response == NSAlertSecondButtonReturn);
+            int code = 0;
+            if (response == primaryReturn) code = 1;
+            else if (altButton && response == NSAlertSecondButtonReturn) code = 2;
+            downKyiAlertResult(handle, code);
             [alert release];
         }];
         alert.window.defaultButtonCell = safe.cell;

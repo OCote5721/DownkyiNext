@@ -1,15 +1,27 @@
 <script setup lang="ts">
-import { computed, onUnmounted, ref, watch } from 'vue'
+import { computed, inject, onUnmounted, ref, watch, type Ref } from 'vue'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { Account, Folder, LibraryCursor, LibraryEntry } from '../../bindings/downkyinext.local/app/download/models'
 import { messageOf } from '../format'
+import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import SelectMenu from './SelectMenu.vue'
 
+const platform = inject<Ref<string>>('platform')
 const props = defineProps<{ account?: Account, accountError: string, checkingAccount: boolean }>()
 const emit = defineEmits<{ back: [], open: [source: string], retry: [], login: [] }>()
-const tabs = [['favorites', '收藏夹'], ['anime', '追番'], ['series', '追剧'], ['later', '稍后再看'], ['history', '观看历史'], ['uploads', 'UP 主投稿']]
+const tabs = [['favorites', '收藏夹'], ['anime', '追番'], ['series', '追剧'], ['later', '稍后再看'], ['history', '观看历史'], ['uploads', 'UP 主投稿']] as const
+const accountNav = ref<HTMLElement>()
+const accountIndicator = ref<HTMLElement>()
 const error = ref('')
 const section = ref('favorites')
+const sectionIndex = computed(() => tabs.findIndex(([id]) => id === section.value))
+useSlidingIndicator(
+  accountNav,
+  accountIndicator,
+  () => sectionIndex.value,
+  () => platform?.value === 'windows' && Boolean(props.account?.loggedIn),
+  12,
+)
 const folders = ref<Folder[]>([])
 const folder = ref(0)
 const folderOptions = computed(() => folders.value.map(item => ({ value: item.id, label: item.title })))
@@ -81,7 +93,15 @@ onUnmounted(() => { loadID++ })
 
 <template>
   <section class="auxiliary-page" tabindex="-1" aria-label="B 站账号">
-    <div class="auxiliary-header"><button @click="emit('back')">‹ 返回</button><h1>B 站账号</h1></div>
+    <div class="auxiliary-header">
+      <button type="button" class="back-button" @click="emit('back')">
+        <svg v-if="platform === 'windows'" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 4.5 5.5 10 11 15.5M6 10h9.5" />
+        </svg>
+        <span v-else aria-hidden="true">‹ </span>返回
+      </button>
+      <h1>B 站账号</h1>
+    </div>
     <p v-if="error || accountError" class="error" role="alert">{{ error || accountError }}</p>
     <template v-if="!account?.loggedIn">
       <div class="empty login-panel">
@@ -90,15 +110,21 @@ onUnmounted(() => { loadID++ })
       </div>
     </template>
     <template v-else>
-      <div class="setting-row settings-group"><span class="value">{{ account.name }} · UID {{ account.uid }}</span><button @click="logout">退出 B 站登录</button></div>
-      <nav class="segmented" aria-label="账号列表"><button v-for="[id, label] in tabs" :key="id" :class="{ selected: section === id }" @click="select(id)">{{ label }}</button></nav>
+      <div class="setting-row settings-group account-profile">
+        <span class="value"><strong>{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
+        <button @click="logout">退出 B 站登录</button>
+      </div>
+      <nav ref="accountNav" class="segmented account-tabs" aria-label="账号列表">
+        <button v-for="[id, label] in tabs" :key="id" type="button" :class="{ selected: section === id }" :aria-current="section === id ? 'true' : undefined" @click="select(id)">{{ label }}</button>
+        <span v-if="platform === 'windows'" ref="accountIndicator" class="nav-indicator" aria-hidden="true" />
+      </nav>
       <div v-if="section === 'favorites' && folders.length" class="setting-row"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
-      <form v-if="section === 'uploads'" class="input-row" @submit.prevent="load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" /><button>查看投稿</button></form>
+      <form v-if="section === 'uploads'" class="input-row" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
       <div v-if="entries.length" class="settings-group account-links">
         <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
       </div>
       <p v-else class="muted">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
-      <button v-if="next" :disabled="loading" @click="load(next)">加载更多</button>
+      <button v-if="next" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
     </template>
   </section>
 </template>

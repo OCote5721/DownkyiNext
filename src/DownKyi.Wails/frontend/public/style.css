@@ -273,11 +273,14 @@ button.danger, .error { color: var(--danger); }
 .primary-tabs, .segmented {
   display: inline-flex;
   align-items: center;
+  max-width: 100%;
   padding: 2px;
   border: 1px solid var(--border);
   border-radius: 999px;
   background: var(--control);
 }
+.segmented { overflow-x: auto; scrollbar-width: none; }
+.segmented button { flex: none; white-space: nowrap; }
 .primary-tabs {
   width: 218px;
   height: 36px;

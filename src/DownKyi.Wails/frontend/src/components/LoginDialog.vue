@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onBeforeUnmount, ref } from 'vue'
+import { inject, onMounted, onBeforeUnmount, ref, type Ref } from 'vue'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import { messageOf } from '../format'
 
 const emit = defineEmits<{ close: [] }>()
+const platform = inject<Ref<string>>('platform')
 const dialog = ref<HTMLDialogElement>()
 const image = ref('')
 const message = ref('')
@@ -63,9 +64,9 @@ onBeforeUnmount(() => {
       <span v-else class="loading-icon" aria-hidden="true" />
     </div>
     <p role="status">{{ message }}</p>
-    <div class="login-actions">
-      <button autofocus @click="emit('close')">关闭</button>
+    <div class="login-actions" :class="{ windows: platform === 'windows' }">
       <button v-if="retry" class="primary" @click="start">刷新二维码</button>
+      <button autofocus @click="emit('close')">关闭</button>
     </div>
   </dialog>
 </template>
@@ -100,7 +101,88 @@ p { overflow-wrap: anywhere; -webkit-user-select: text; user-select: text; }
 img { width: 100%; height: 100%; padding: 10px; border-radius: 8px; background: white; image-rendering: pixelated; }
 .login-actions { display: flex; gap: 8px; }
 button { min-width: 72px; }
+[data-platform='windows'] dialog[open] {
+  width: min(352px, calc(100vw - 48px));
+  padding: 20px 24px 0;
+  gap: 12px;
+  border-radius: 8px;
+  border: 1px solid var(--win-ctrl-border);
+  background: var(--task-fill);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.28), 0 2px 8px rgba(0, 0, 0, 0.14);
+}
+[data-platform='windows'] dialog::backdrop { background: rgba(0, 0, 0, 0.34); }
+[data-platform='windows'] h2 {
+  width: 100%;
+  text-align: left;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+[data-platform='windows'] p {
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--muted);
+}
+[data-platform='windows'] .qr-preview {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.login-actions.windows {
+  width: calc(100% + 48px);
+  margin: 8px -24px 0;
+  padding: 14px 24px;
+  justify-content: flex-end;
+  border-top: 1px solid var(--divider);
+  background: var(--surface);
+  border-radius: 0 0 7px 7px;
+}
+.login-actions.windows button {
+  min-width: 88px;
+  min-height: 32px;
+  padding: 4px 14px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 20px;
+  background: var(--control);
+  color: var(--text);
+  border: 1px solid var(--win-ctrl-border);
+  border-top-color: var(--win-ctrl-top);
+  border-bottom-color: var(--win-ctrl-bottom);
+}
+.login-actions.windows button:hover:not(:disabled) { background: var(--hover); }
+.login-actions.windows button:active:not(:disabled) { background: var(--control-pressed); }
+.login-actions.windows button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: transparent;
+  font-weight: 500;
+}
+.login-actions.windows button.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.login-actions.windows button.primary:active:not(:disabled) { background: var(--accent-active); }
+.login-actions.windows button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] dialog[open] {
+    animation: win-dialog-in 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] dialog[open]::backdrop {
+    animation: win-backdrop-in 150ms ease-out;
+  }
+}
+@keyframes win-dialog-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes win-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @media (max-height: 390px) {
   dialog[open] { gap: 10px; padding-block: 16px; }
+  [data-platform='windows'] dialog[open] { padding: 16px 20px 0; }
+  .login-actions.windows { width: calc(100% + 40px); margin: 4px -20px 0; padding: 12px 20px; }
+}
+@media (forced-colors: active) {
+  .login-actions.windows button { border-color: ButtonText; }
+  .login-actions.windows button.primary { background: Highlight; color: HighlightText; }
 }
 </style>

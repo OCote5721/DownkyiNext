@@ -9,16 +9,18 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ cancel: [], confirm: [], alternative: [] }>()
 const dialog = ref<HTMLDialogElement>()
-const web = ref(props.platform !== 'darwin' || !!props.informational)
+const web = ref(props.platform !== 'darwin')
 let disposed = false
 onMounted(async () => {
   if (!web.value) {
     const message = [props.target, props.message].filter(Boolean).join('\n\n')
     const result = await DesktopService.ConfirmAction(
       props.title, message, props.confirmLabel, props.cancelLabel ?? '取消',
+      props.alternative ?? '', !!props.informational,
     ).catch(() => -2)
     if (disposed) return
     if (result === 1) return emit('confirm')
+    if (result === 2) return emit('alternative')
     if (result !== -2) return emit('cancel')
     web.value = true
     await nextTick()
@@ -132,6 +134,22 @@ dialog[open].extended { width: min(436px, calc(100vw - 48px)); }
 .informational .warning-actions button:not(.primary) { background: var(--control); color: var(--text); }
 .informational .warning-actions button:not(.primary):hover:enabled { background: var(--hover); }
 .informational button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='windows'] dialog[open] {
+    animation: win-dialog-in 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
+  }
+  [data-platform='windows'] dialog[open]::backdrop {
+    animation: win-backdrop-in 150ms ease-out;
+  }
+}
+@keyframes win-dialog-in {
+  from { opacity: 0; transform: scale(1.04); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes win-backdrop-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
 @media (forced-colors: active) {
   .warning-actions button { border-color: ButtonText; }
   .warning-actions button.danger,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, nextTick, provide, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/downkyinext.local/app'
 import type { Account } from '../bindings/downkyinext.local/app/download/models'
@@ -9,6 +9,7 @@ import ActionMenu from './components/ActionMenu.vue'
 import { queueIcons } from './components/actionIcons'
 import './windows-toolbar.css'
 import './fluent/windows-winui3.css'
+import { useSlidingIndicator } from './fluent/useSlidingIndicator'
 import DownloadInput from './DownloadInput.vue'
 import DownloadQueue from './components/DownloadQueue.vue'
 import SettingsView from './components/SettingsView.vue'
@@ -28,6 +29,60 @@ const buildInfo = ref<BuildInfo>()
 const active = ref<Tab>('download')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
+const windowFocused = ref(typeof document === 'undefined' ? true : document.hasFocus())
+const primaryNav = ref<HTMLElement>()
+const primaryIndicator = ref<HTMLElement>()
+const workspaceEl = ref<HTMLElement>()
+const activeTabIndex = computed(() => tabs.findIndex(tab => tab.id === active.value))
+useSlidingIndicator(
+  primaryNav,
+  primaryIndicator,
+  () => activeTabIndex.value,
+  () => platform.value === 'windows' && !nativeToolbar.value,
+  20,
+)
+let pageAnim: Animation | null = null
+watch(active, (next, prev) => {
+  if (platform.value !== 'windows' || next === prev) return
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const fromIdx = tabs.findIndex(tab => tab.id === prev)
+  const toIdx = tabs.findIndex(tab => tab.id === next)
+  const intoAux = toIdx < 0
+  const fromAux = fromIdx < 0
+  void nextTick(() => {
+    const sections = workspaceEl.value?.querySelectorAll<HTMLElement>(':scope > section')
+    if (!sections) return
+    const target = Array.from(sections).find(el => getComputedStyle(el).display !== 'none')
+    if (!target) return
+    pageAnim?.cancel()
+    if (intoAux) {
+      pageAnim = target.animate(
+        [
+          { opacity: 0, transform: 'translateY(6px) scale(0.985)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 200, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' },
+      )
+    } else if (fromAux) {
+      pageAnim = target.animate(
+        [
+          { opacity: 0.45, transform: 'scale(1.012)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 170, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' },
+      )
+    } else {
+      const dx = toIdx > fromIdx ? 12 : -12
+      pageAnim = target.animate(
+        [
+          { opacity: 0.38, transform: `translateX(${dx}px)` },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 190, easing: 'cubic-bezier(0.1, 0.9, 0.2, 1)' },
+      )
+    }
+  })
+})
 const fonts = ref<string[]>([])
 const uiFont = computed(() => {
   const value = snapshot.value?.settings.uiFont ?? ''
@@ -227,14 +282,19 @@ onMounted(async () => {
   void refreshFonts()
   void refreshMaterial()
 })
-function lostFocus() { releaseQuit() }
+function lostFocus() {
+  windowFocused.value = false
+  releaseQuit()
+}
 function checkAccountOnFocus() {
+  windowFocused.value = true
   void refreshFonts()
   void refreshMaterial()
   if (!checkingAccount.value) void refreshAccount()
   if (snapshotError.value) void refresh()
 }
 onUnmounted(() => {
+  pageAnim?.cancel()
   accountRequest++
   unsubscribe.forEach(stop => stop())
   window.removeEventListener('keydown', shortcuts)
@@ -248,12 +308,14 @@ onUnmounted(() => {
 
 <template>
   <div class="app-shell" :data-theme="theme" :data-platform="platform" :data-mica="mica || undefined"
+    :data-inactive="!windowFocused || undefined"
     :data-ui-font="snapshot?.settings.uiFont" :style="{ '--win-ui-font': uiFont }" @keydown.esc="menuOpen = false">
     <header class="titlebar">
       <template v-if="!nativeToolbar">
-      <nav class="primary-tabs" aria-label="主导航">
+      <nav ref="primaryNav" class="primary-tabs" aria-label="主导航">
         <button v-for="tab in tabs" :key="tab.id" type="button" tabindex="-1" :class="{ selected: active === tab.id }"
           :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)">{{ tab.label }}</button>
+        <span v-if="platform === 'windows'" ref="primaryIndicator" class="nav-indicator" aria-hidden="true" />
       </nav>
       <div class="toolbar-actions">
         <button type="button" tabindex="-1" class="toolbar-button" :class="{ 'login-button': !account?.loggedIn }" :title="accountLabel" :aria-label="accountLabel" @click="openAccount">
@@ -287,7 +349,7 @@ onUnmounted(() => {
     </header>
     <div v-if="platform === 'darwin' && buildInfo?.channel === 'DEV'" class="development-ribbon" aria-hidden="true"><span>{{ buildInfo.channel }}</span></div>
     <p v-if="snapshot?.error || snapshotError || error" role="alert" class="banner">{{ snapshot?.error || snapshotError || error }}</p>
-    <main v-if="snapshot" class="workspace" @click="menuOpen = false"
+    <main v-if="snapshot" ref="workspaceEl" class="workspace" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
       <DownloadInput v-show="active === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
         :platform="platform" :active="active === 'download'" @modal="warningOpen = $event"
