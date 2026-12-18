@@ -216,6 +216,9 @@ func (q *Queue) ImportNative(directory, platform string) (Imported, error) {
 	imported := Imported{}
 	if !q.hasSaved && hasPrefs {
 		next.Settings = prefs.apply(next.Settings)
+		if err := validate(next.Settings); err != nil {
+			return Imported{}, fmt.Errorf("旧版设置无法导入：%w", err)
+		}
 		imported.Settings = true
 	}
 	ids, paths := make(map[string]bool), make(map[string]bool)
@@ -410,10 +413,15 @@ func legacyDate(values ...json.RawMessage) time.Time {
 }
 
 func preferenceValue(configured string, value json.RawMessage, names []string) string {
-	if slices.Contains(names, configured) {
-		return configured
+	// Persist only canonical values that the queue can read on the next start.
+	for _, candidate := range []string{configured, enumValue(value, names)} {
+		for _, name := range names {
+			if strings.EqualFold(strings.TrimSpace(candidate), name) {
+				return name
+			}
+		}
 	}
-	return enumValue(value, names)
+	return ""
 }
 
 func enumValue(value json.RawMessage, names []string) string {
