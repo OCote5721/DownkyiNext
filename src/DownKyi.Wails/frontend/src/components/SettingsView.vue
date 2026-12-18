@@ -25,7 +25,6 @@ const props = defineProps<{ active: boolean, settings: Settings, platform: strin
 const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 const tab = ref<typeof tabs[number]>('常规')
-const tabSlide = ref<'left' | 'right' | ''>('')
 const settingsPage = ref<HTMLElement>()
 const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
@@ -173,9 +172,6 @@ function copySettings(value: Settings): Settings {
 }
 
 function selectTab(item: typeof tabs[number]) {
-  const from = tabs.indexOf(tab.value)
-  const to = tabs.indexOf(item)
-  tabSlide.value = to > from ? 'left' : to < from ? 'right' : ''
   tab.value = item
   feedback.value = ''
   scrollToTop()
@@ -341,7 +337,7 @@ function browseDirectory() {
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
       <span v-if="platform === 'windows'" ref="settingsIndicator" class="nav-indicator" aria-hidden="true" />
     </nav>
-    <div :key="tab" ref="settingsScroll" class="settings-scroll" :data-slide="tabSlide || undefined" tabindex="-1" :inert="resetting">
+    <div :key="tab" ref="settingsScroll" class="settings-scroll" tabindex="-1" :inert="resetting">
       <Transition name="notice">
         <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
       </Transition>
