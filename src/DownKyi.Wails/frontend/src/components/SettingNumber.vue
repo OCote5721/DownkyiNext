@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import SettingStatus from './SettingStatus.vue'
 
 const props = withDefaults(defineProps<{
@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{
   modelValue: number
   min: number
   max?: number
+  automatic?: string
   active?: boolean
   resetKey?: number
 }>(), {
@@ -33,6 +34,23 @@ function edit(event: Event) {
   warning.value = undefined
 }
 
+const editor = ref<HTMLInputElement>()
+const focused = ref(false)
+const limit = computed(() => props.max ?? Number.MAX_SAFE_INTEGER)
+const current = computed(() => {
+  const value = draft.value === undefined ? props.modelValue : Number(draft.value)
+  return draft.value !== '' && Number.isSafeInteger(value) && value >= props.min && value <= limit.value
+    ? value : props.modelValue
+})
+
+function step(delta: number) {
+  const next = current.value + delta
+  if (next < props.min || next > limit.value) return
+  draft.value = undefined
+  warning.value = undefined
+  update(next)
+}
+
 function commit(event: Event) {
   if (draft.value === undefined) return
   const input = event.target as HTMLInputElement
@@ -44,6 +62,10 @@ function commit(event: Event) {
     input.value = String(props.modelValue)
     return
   }
+  update(value)
+}
+
+function update(value: number) {
   if (value !== props.modelValue) {
     emit('update:modelValue', value)
     emit('change')
@@ -52,9 +74,19 @@ function commit(event: Event) {
 </script>
 
 <template>
-  <label class="setting-row">{{ label }}
-    <input type="number" :min="min" :max="max" step="1" required
-      :value="draft ?? modelValue" @input="edit" @change="commit" @blur="commit" />
-  </label>
+  <div class="setting-row">
+    <span>{{ label }}</span>
+    <div class="stepper" role="group" :aria-label="label">
+      <input ref="editor" type="number" :aria-label="label" :min="min" :max="max" step="1" required
+        :value="draft ?? modelValue" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
+        @focus="focused = true" @input="edit" @change="commit" @blur="focused = false; commit($event)"
+        @keydown.up.prevent="step(1)" @keydown.down.prevent="step(-1)" @keydown.enter.prevent="editor?.blur()" />
+      <span v-if="automatic && !focused && modelValue === 0" class="automatic" aria-hidden="true">{{ automatic }}</span>
+      <div class="stepper-buttons" @mousedown.prevent>
+        <button class="step-down" type="button" :aria-label="`减少${label}`" :disabled="current <= min" @click="step(-1)" />
+        <button class="step-up" type="button" :aria-label="`增加${label}`" :disabled="current >= limit" @click="step(1)" />
+      </div>
+    </div>
+  </div>
   <SettingStatus v-if="warning" :status="{ error: true, message: warning }" />
 </template>

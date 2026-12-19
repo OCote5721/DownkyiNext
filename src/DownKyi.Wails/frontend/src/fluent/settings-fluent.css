@@ -91,35 +91,7 @@
   line-height: 15px;
 }
 
-/* Retain the drive and first directory, then clip the start of the remaining path.
-   Isolate the text so Windows separators and mixed scripts stay in reading order. */
-.path-preview { display: none; }
-[data-platform='windows'] .settings-page .path-setting {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--editor-width);
-}
-[data-platform='windows'] .settings-page .path-setting > .path-field,
-[data-platform='windows'] .settings-page .path-setting > .path-preview {
-  grid-area: 1 / 2;
-  width: 100%;
-  min-width: 0;
-}
-@media (forced-colors: none) {
-  [data-platform='windows'] .path-setting:not(:focus-within) .path-preview {
-    display: flex;
-    justify-content: flex-end;
-    padding: 0 11px;
-    white-space: pre;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 1;
-  }
-  [data-platform='windows'] .path-preview > span { overflow: hidden; text-overflow: ellipsis; }
-  [data-platform='windows'] .path-preview > span:first-child { flex: none; max-width: 38%; }
-  [data-platform='windows'] .path-setting:not(:focus-within) fluent-text-input::part(control) { opacity: 0; }
-  [data-platform='windows'] .settings-scroll .path-setting:not(:focus-within) > input.path-field,
-  [data-platform='windows'] .settings-scroll .path-setting:not(:focus-within) > input.path-field::placeholder { color: transparent; }
-}
+[data-platform='windows'] .path-setting { --path-padding: 11px; }
 
 @media (prefers-reduced-motion: no-preference) {
   [data-platform='windows'] .settings-page :is(fluent-switch, fluent-text-input) {

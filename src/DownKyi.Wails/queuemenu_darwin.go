@@ -4,7 +4,8 @@ package main
 #include <stdlib.h>
 #include <stdint.h>
 void showDownKyiAlert(void*, const char*, const char*, const char*, const char*, const char*, int, uintptr_t);
-int showDownKyiQueueMenu(void*, double, double, double, const char*);
+int showDownKyiQueueMenu(void*, int, double, double, double, const char*);
+void updateDownKyiQueueMenu(int, int, const char*);
 */
 import "C"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 
-func (s *DesktopService) openQueueMenu(right, top, bottom float64, items []QueueMenuItem) int {
+func (s *DesktopService) openQueueMenu(session int, right, top, bottom float64, items []QueueMenuItem) int {
 	data, err := json.Marshal(items)
 	if err != nil || len(items) == 0 {
 		return -2
@@ -24,8 +25,19 @@ func (s *DesktopService) openQueueMenu(right, top, bottom float64, items []Queue
 	payload := C.CString(string(data))
 	defer C.free(unsafe.Pointer(payload))
 	return application.InvokeSyncWithResult(func() int {
-		return int(C.showDownKyiQueueMenu(s.window.NativeWindow(), C.double(right), C.double(top), C.double(bottom), payload))
+		return int(C.showDownKyiQueueMenu(s.window.NativeWindow(), C.int(session), C.double(right), C.double(top), C.double(bottom), payload))
 	})
+}
+
+// UpdateQueueMenu sends only eligibility changes. An empty list dismisses the menu.
+func (*DesktopService) UpdateQueueMenu(session, revision int, disabled []bool) {
+	data, err := json.Marshal(disabled)
+	if err != nil {
+		return
+	}
+	payload := C.CString(string(data))
+	defer C.free(unsafe.Pointer(payload))
+	C.updateDownKyiQueueMenu(C.int(session), C.int(revision), payload)
 }
 
 func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternative string, informational bool) int {

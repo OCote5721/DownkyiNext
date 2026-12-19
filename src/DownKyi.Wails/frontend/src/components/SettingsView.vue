@@ -14,7 +14,6 @@ import SettingSwitch from './settings/SettingSwitch.vue'
 import SettingTextInput from './settings/SettingTextInput.vue'
 import SettingStatus from './SettingStatus.vue'
 import SettingNumber from './SettingNumber.vue'
-import SettingStepper from './SettingStepper.vue'
 import WarningDialog from './WarningDialog.vue'
 import { useFluentSettings } from '../fluent/settingsFluent'
 import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
@@ -445,7 +444,7 @@ function browseDirectory() {
         </div>
         <h2>下载器</h2>
         <div class="settings-group">
-          <SettingStepper v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" />
+          <SettingNumber v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" :active="active && tab === '网络'" :reset-key="resetCount" />
           <SettingDropdown label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
           <SettingTextInput
             :use-fluent="useFluent"
@@ -491,7 +490,7 @@ function browseDirectory() {
               path-field
               trim
             />
-            <SettingStepper v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" />
+            <SettingNumber v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" :active="active && tab === '网络'" :reset-key="resetCount" />
             <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" :active="active && tab === '网络'" :reset-key="resetCount" />
             <SettingDropdown
               label="文件预分配"
@@ -607,8 +606,8 @@ function browseDirectory() {
             :placeholder="defaults?.danmakuFont"
             @change="saveFont"
           />
-          <SettingStepper v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" />
-          <SettingStepper v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" />
+          <SettingNumber v-model="settings.attachments.style.fontSize" label="字号" :min="12" :max="120" @change="save()" :active="active && tab === '弹幕'" :reset-key="resetCount" />
+          <SettingNumber v-model="settings.attachments.style.rows" label="弹幕行数" :min="0" :max="80" automatic="自动" @change="save()" :active="active && tab === '弹幕'" :reset-key="resetCount" />
           <SettingDropdown label="布局" v-model="settings.attachments.style.avoidOverlap" :options="layoutOptions" @change="save()" />
         </div>
         <div class="reset-section">

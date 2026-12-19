@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PathLabel from '../PathLabel.vue'
 import { computed, onMounted, ref, useId, watch } from 'vue'
 import type { FluentTextInputElement } from '../../fluent/elements'
 
@@ -42,13 +43,8 @@ const nativeEl = ref<HTMLInputElement>()
 const composing = ref(false)
 const focused = ref(false)
 // The overlay shortens only the display. The editor keeps its real value and caret.
-const pathPreview = computed(() => {
-  if (!props.pathField || props.type !== 'text') return
-  const text = props.modelValue || props.placeholder || ''
-  const prefix = text.match(/^(?:[a-z]:[\\/](?:[^\\/]{1,14}[\\/])?|[\\/]{1,2}[^\\/]+[\\/])/i)?.[0]
-  if (!prefix || prefix.length === text.length) return
-  return { prefix, tail: text.slice(prefix.length) }
-})
+const pathPreview = computed(() => props.pathField && props.type === 'text'
+  ? props.modelValue || props.placeholder : undefined)
 let dirtyInSession = false
 let lastCommitted = props.modelValue
 
@@ -246,8 +242,6 @@ onMounted(() => {
       @focus="onFocus"
       @blur="onBlur"
     />
-    <span v-if="pathPreview" class="path-preview" :class="{ muted: !modelValue }" aria-hidden="true">
-      <span>{{ pathPreview.prefix }}</span><span dir="rtl"><bdi dir="ltr">{{ pathPreview.tail }}</bdi></span>
-    </span>
+    <PathLabel v-if="pathPreview" :path="pathPreview" class="path-preview" :class="{ muted: !modelValue }" aria-hidden="true" />
   </component>
 </template>

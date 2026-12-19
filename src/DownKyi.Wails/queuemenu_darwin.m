@@ -8,8 +8,34 @@
 - (void)choose:(NSMenuItem *)sender { self.index = sender.tag; }
 @end
 
+// Access only on the AppKit thread. The popup owns the menu while tracking.
+static NSMenu *trackingMenu;
+static int trackingSession, trackingRevision;
+
+void updateDownKyiQueueMenu(int session, int revision, const char *json) {
+    @autoreleasepool {
+        NSData *data = [NSData dataWithBytes:json length:strlen(json)];
+        // Schedule explicitly in tracking mode, including when popUpMenu runs
+        // inside a main-queue callback. The copied block retains the payload.
+        CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
+            if (!trackingMenu || trackingSession != session || revision <= trackingRevision) return;
+            trackingRevision = revision;
+            NSArray *flags = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
+            if (![flags isKindOfClass:NSArray.class] || !flags.count) {
+                [trackingMenu cancelTracking];
+                return;
+            }
+            for (NSMenuItem *item in trackingMenu.itemArray) {
+                if (item.isSeparatorItem) continue;
+                item.enabled = item.tag >= 0 && item.tag < flags.count && ![flags[item.tag] boolValue];
+            }
+        });
+        CFRunLoopWakeUp(CFRunLoopGetMain());
+    }
+}
+
 // Wails uses a full-size content view. DOM bounds are measured down from its top.
-int showDownKyiQueueMenu(void *ptr, double right, double top, double bottom, const char *json) {
+int showDownKyiQueueMenu(void *ptr, int session, double right, double top, double bottom, const char *json) {
     NSWindow *window = (NSWindow *)ptr;
     NSView *view = window.contentView;
     if (!view || !window.visible) return -2;
@@ -47,7 +73,11 @@ int showDownKyiQueueMenu(void *ptr, double right, double top, double bottom, con
             y = top - size.height - 5;
         }
         NSPoint origin = NSMakePoint(x, view.isFlipped ? y : NSHeight(view.bounds) - y);
+        trackingMenu = menu;
+        trackingSession = session;
+        trackingRevision = 0;
         [menu popUpMenuPositioningItem:nil atLocation:origin inView:view];
+        trackingMenu = nil;
         return (int)selection.index;
     }
 }

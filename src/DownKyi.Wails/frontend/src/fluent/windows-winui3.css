@@ -561,8 +561,28 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   background: var(--control);
 }
 [data-platform='windows'] .stepper-buttons button {
-  min-height: 15px;
-  width: 20px;
+  min-height: 30px;
+  width: 30px;
+  border-radius: 3px;
+}
+[data-platform='windows'] .stepper-buttons { grid-auto-flow: column; }
+[data-platform='windows'] .stepper-buttons button:hover:enabled { background: var(--hover); }
+[data-platform='windows'] .stepper-buttons button::before {
+  transform: none;
+  border: 0;
+  width: 12px;
+  height: 1px;
+  background: currentColor;
+}
+[data-platform='windows'] .stepper-buttons .step-up::after {
+  content: '';
+  width: 1px;
+  height: 12px;
+  background: currentColor;
+  grid-area: 1 / 1;
+}
+[data-platform='windows'] .stepper-buttons .step-up::before {
+  grid-area: 1 / 1;
 }
 @media (prefers-reduced-motion: no-preference) {
   [data-platform='windows'] .settings-page :is(button, .font-field, .setting-row input:not([type='checkbox'])) {

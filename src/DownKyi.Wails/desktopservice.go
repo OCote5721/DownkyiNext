@@ -318,8 +318,8 @@ type QueueMenuItem struct {
 }
 
 // OpenQueueMenu returns a zero-based index, -1 for dismissal, or -2 for web fallback.
-func (s *DesktopService) OpenQueueMenu(right, top, bottom float64, items []QueueMenuItem) int {
-	return s.openQueueMenu(right, top, bottom, items)
+func (s *DesktopService) OpenQueueMenu(session int, right, top, bottom float64, items []QueueMenuItem) int {
+	return s.openQueueMenu(session, right, top, bottom, items)
 }
 
 // ConfirmAction returns 1 for primary approval, 2 for the optional alternative

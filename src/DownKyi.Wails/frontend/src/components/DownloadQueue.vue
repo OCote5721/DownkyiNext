@@ -49,7 +49,8 @@ function toggle(id: string) {
 }
 
 type Command = QueueMenuItem & { destructive?: boolean, run: () => void }
-const menu = shallowRef<{ id: string, anchor: HTMLButtonElement, anchorTop: number, web: boolean }>()
+let menuSession = 0
+const menu = shallowRef<{ session: number, id: string, anchor: HTMLButtonElement, anchorTop: number, web: boolean }>()
 const error = ref('')
 const confirmation = shallowRef<Confirmation>()
 watch(confirmation, value => emit('modal', !!value))
@@ -270,11 +271,23 @@ async function toggleMenu(event: MouseEvent, job?: Job) {
   }
   const anchor = event.currentTarget as HTMLButtonElement
   const { right, top, bottom } = anchor.getBoundingClientRect()
-  const current = { id, anchor, anchorTop: top, web: props.platform !== 'darwin' }
+  const current = { session: ++menuSession, id, anchor, anchorTop: top, web: props.platform !== 'darwin' }
   menu.value = current
   if (current.web) return
   const rows = menuCommands.value.map(({ title, icon, disabled, divider }) => ({ title, icon, disabled, divider }))
-  const index = await DesktopService.OpenQueueMenu(right, top, bottom, rows).catch(() => -2)
+  let revision = 0
+  let invalidated = false
+  const stop = watch(menuCommands, (commands, previous) => {
+    // Never reassign a visible row to a different command during tracking.
+    if (menu.value !== current || rows.length !== commands.length ||
+        rows.some((row, i) => row.title !== commands[i].title)) invalidated = true
+    if (!invalidated && commands.every((cmd, i) => cmd.disabled === previous[i]?.disabled)) return
+    const disabled = invalidated ? [] : commands.map(cmd => !!cmd.disabled)
+    void DesktopService.UpdateQueueMenu(current.session, ++revision, disabled).catch(() => {})
+  })
+  const index = await DesktopService.OpenQueueMenu(current.session, right, top, bottom, rows).catch(() => -2)
+  stop()
+  if (invalidated && menu.value === current) menu.value = undefined
   if (menu.value !== current) return
   if (index === -2 || !Number.isInteger(index)) menu.value = { ...current, web: true }
   else if (rows[index]?.title === menuCommands.value[index]?.title) chooseCommand(index)

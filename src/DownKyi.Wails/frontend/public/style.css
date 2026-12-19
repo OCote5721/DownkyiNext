@@ -735,7 +735,33 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 }
 .settings-scroll input:not([type='checkbox']):focus { border-color: var(--border); background: var(--input); }
 .settings-scroll input[type='number'] { max-width: 125px; }
-.settings-scroll .path-field { text-overflow: ellipsis; }
+.settings-scroll .path-field:not(:focus) { text-overflow: ellipsis; }
+.settings-page .path-setting .path-preview { display: none; }
+.settings-page .path-setting {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--editor-width, min(65%, 360px));
+}
+.settings-page .setting-row.path-setting > .path-field,
+.settings-page .path-setting > .path-preview {
+  grid-area: 1 / 2;
+  width: 100%;
+  min-width: 0;
+}
+@media (forced-colors: none) {
+  .settings-page .path-setting:not(:focus-within) .path-preview {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 var(--path-padding, 8px);
+    white-space: pre;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 1;
+  }
+  .path-setting:not(:focus-within) fluent-text-input::part(control) { opacity: 0; }
+  .settings-scroll .path-setting:not(:focus-within) > input.path-field,
+  .settings-scroll .path-setting:not(:focus-within) > input.path-field::placeholder { color: transparent; }
+}
+
 .settings-scroll input::placeholder { color: var(--muted); opacity: 1; }
 .user-agent-field { position: relative; width: min(65%, 470px); }
 .settings-scroll .user-agent-field input { width: 100%; min-height: 36px; }
@@ -783,8 +809,15 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked { background: var(--accent); box-shadow: none; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked::before { transform: translateX(13px); }
-.stepper { display: flex; align-items: center; gap: 8px; }
-.stepper output { font-variant-numeric: tabular-nums; }
+.stepper { display: grid; grid-template-columns: minmax(80px, 112px) auto; align-items: center; gap: 8px; }
+.settings-scroll .stepper input[type='number'] {
+  grid-area: 1 / 1; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; appearance: textfield;
+}
+.stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+.stepper input:has(+ .automatic) { opacity: 0; }
+.stepper .automatic { grid-area: 1 / 1; text-align: right; padding-right: 10px; pointer-events: none; }
+.stepper .stepper-buttons { grid-area: 1 / 2; }
+[data-platform='darwin'] .step-up { order: -1; }
 .stepper-buttons { display: grid; border: 1px solid var(--border); border-radius: 5px; background: var(--control); }
 .stepper-buttons button {
   display: grid;
@@ -796,7 +829,7 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
   border-radius: 0;
   background: transparent;
 }
-.stepper-buttons button + button { border-top: 1px solid var(--border); }
+[data-platform='darwin'] .stepper-buttons .step-down { border-top: 1px solid var(--border); }
 .stepper-buttons button::before { content: ''; width: 4px; height: 4px; border: solid currentColor; border-width: 1px 0 0 1px; }
 .step-up::before { transform: translateY(1px) rotate(45deg); }
 .step-down::before { transform: translateY(-1px) rotate(225deg); }
@@ -856,6 +889,14 @@ button.text-link:hover:not(:disabled) { background: transparent; text-decoration
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:enabled { cursor: pointer; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:enabled:active::before { background: #dedede; }
 
+@keyframes mac-page-in { from { opacity: .68; transform: translateY(4px); } }
+@keyframes mac-aux-in { from { opacity: .65; transform: scale(.988); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-platform='darwin'] .workspace > section { animation: mac-page-in 170ms ease-out; }
+  [data-platform='darwin'] .workspace > .auxiliary-page { animation: mac-aux-in 180ms ease-out; }
+  [data-platform='darwin'] .settings-scroll { animation: page-in 160ms ease-out; }
+  [data-platform='darwin'] .settings-scroll:has(.about-heading) { animation: mac-aux-in 180ms ease-out; }
+}
 @keyframes page-in { from { opacity: .78; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
   .workspace > section, .queue-page .empty { animation: page-in 140ms ease-out; }

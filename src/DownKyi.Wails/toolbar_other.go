@@ -4,6 +4,6 @@ package main
 
 func (s *DesktopService) syncToolbar(int, bool, bool, string) bool { return false }
 
-func (*DesktopService) openQueueMenu(float64, float64, float64, []QueueMenuItem) int { return -2 }
+func (*DesktopService) openQueueMenu(int, float64, float64, float64, []QueueMenuItem) int { return -2 }
 
 func (*DesktopService) confirmAction(string, string, string, string, string, bool) int { return -2 }

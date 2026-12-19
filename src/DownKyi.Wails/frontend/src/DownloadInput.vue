@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PathLabel from './components/PathLabel.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Browser } from '@wailsio/runtime'
 import { DesktopService, PreviewService } from '../bindings/downkyinext.local/app'
@@ -320,7 +321,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
       :confirm-label="!confirmation.duplicates.length ? '先下载源文件' : confirmation.missing ? '全部下载' : '重新下载'"
       @cancel="confirmation = undefined" @alternative="enqueue('new')" @confirm="enqueue('all')" />
     <footer class="download-options">
-      <div class="path-row"><button @click="chooseDirectory">下载目录…</button><span :title="target">{{ target }}</span></div>
+      <div class="path-row"><button @click="chooseDirectory">下载目录…</button><PathLabel :path="target" /></div>
       <div class="preference-row">
         <span class="select-field pref-quality"><span>默认画质</span><SelectMenu v-model="preferred.quality" :options="qualityOptions" aria-label="默认画质" /></span>
         <span class="select-field pref-codec"><span>优先编码</span><SelectMenu v-model="preferred.codec" :options="codecOptions" aria-label="优先编码" /></span>

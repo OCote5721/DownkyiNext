@@ -36,6 +36,7 @@ tasks:
       - cp "{{.BIN_DIR}}/{{.EXECUTABLE}}" "{{.BUNDLE}}/Contents/MacOS/{{.APP_NAME}}"
       - cp build/darwin/DownKyi.icns "{{.BUNDLE}}/Contents/Resources/DownKyi.icns"
       - node build/metadata.mjs darwin "build/darwin/Info{{if eq .DEV "true"}}.dev{{end}}.plist" "{{.BUNDLE}}/Contents/Info.plist"
+      - cp -X ../../docs/INSTALL.md ../../LICENSE "{{.BUNDLE}}/Contents/Resources/"
       - codesign --force --sign - "{{.BUNDLE}}"
       - codesign --verify --strict "{{.BUNDLE}}"
 

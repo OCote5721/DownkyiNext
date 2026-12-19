@@ -4,10 +4,9 @@
 
 ## macOS 接续顺序
 
-1. 在 Mac 核对 `dev` 的 [version.json](../src/DownKyi.Wails/build/version.json) 为 0.1.0 DEV Build 43。进入 `src/DownKyi.Wails`，按[工程说明](../src/DownKyi.Wails/README.md)执行 `wails3 build`、`go test -count=1 ./...` 和 `go vet ./...`。有可用的本地 aria2c 时用 `DOWNKYI_TEST_ARIA2C` 指定其绝对路径，记录跳过项。
+1. 在 macOS Build 44 实机核对长路径、直接输入与步进、自动值显示和减少动态效果。下一次 Windows 构建时复查加减按钮、键盘退焦与缩放。
 2. 使用独立的 `DOWNKYI_WAILS_PROFILE` 和测试目录，先检查原生弹窗、Dock、工具栏、文件定位和退出行为。检查重复分集与缺少 FFmpeg 的组合提示，确认取消、仅下载新分集和全部继续分别作用于正确的分集。核实菜单打开后任务状态变化时不会误触过期命令。
 3. 回归共用下载流程。检查单集与多分集、默认及中文路径、音画同步、真实字幕、弹幕与封面。核对《犬夜叉》第 2 集的离线命名示例、番剧单集编号和旧成品查重。下载中暂停、恢复、退出重启，检验队列进度、中转文件与成品一致。
-4. 完成下表中适用于 Mac 的验证。执行 `wails3 package`，验证应用签名、版本、运行说明和许可。若仍为同批 Build 43，保留 Windows ZIP 及验证记录，增补 macOS 成品与结果。若 Mac 上次交付仍是较早版本，先按仓库规则归档当地旧版。
 
 ## 下载队列控件逻辑
 

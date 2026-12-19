@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PathLabel from './PathLabel.vue'
 import { computed, inject, ref, watch, type Ref } from 'vue'
 import type { SubtitleTrack } from '../../bindings/downkyinext.local/app/models'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
@@ -94,8 +95,8 @@ function process() {
     <h2>本地媒体处理</h2>
     <div class="settings-group">
       <div class="setting-row"><span>操作</span><SelectMenu v-model="action" :options="actionOptions" :disabled="busy" aria-label="操作" /></div>
-      <div class="setting-row"><button type="button" :disabled="busy" @click="choose()">选择媒体文件…</button><span class="muted value" :title="first">{{ first || '尚未选择' }}</span></div>
-      <div v-if="action === 'mux'" class="setting-row"><button type="button" :disabled="busy" @click="choose(true)">选择音频文件…</button><span class="muted value" :title="second">{{ second || '尚未选择' }}</span></div>
+      <div class="setting-row"><button type="button" :disabled="busy" @click="choose()">选择媒体文件…</button><PathLabel class="muted value" :path="first || '尚未选择'" /></div>
+      <div v-if="action === 'mux'" class="setting-row"><button type="button" :disabled="busy" @click="choose(true)">选择音频文件…</button><PathLabel class="muted value" :path="second || '尚未选择'" /></div>
       <div v-if="['srt', 'ass'].includes(action)" class="setting-row"><span>字幕轨</span>
         <SelectMenu v-if="tracks.length" v-model="track" :options="trackOptions" :disabled="busy" aria-label="字幕轨" />
         <input v-else v-model.number="track" type="number" min="0" :disabled="busy" aria-label="字幕轨编号，从 0 开始" /></div>
