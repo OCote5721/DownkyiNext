@@ -31,7 +31,7 @@ const props = defineProps<{
   buildInfo?: BuildInfo
   requestedTab?: { tab: SettingsTab, seq: number }
 }>()
-const githubURL = ''
+const githubURL = 'https://github.com/OCote5721/DownkyiNext'
 const tab = ref<SettingsTab>('常规')
 const tabDir = ref<'from-right' | 'from-left' | ''>('')
 const mountedTabs = ref(new Set<SettingsTab>(['常规']))

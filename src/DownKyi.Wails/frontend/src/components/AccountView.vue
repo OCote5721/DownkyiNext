@@ -279,7 +279,9 @@ onUnmounted(() => { loadID++ })
   flex: none;
   color: var(--muted);
   opacity: .55;
-  transition: opacity 110ms ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-links .entry-chevron { transition: opacity 110ms ease; }
 }
 .account-links button:hover:not(:disabled) .entry-chevron { opacity: .95; }
 .account-links button:hover:not(:disabled) { background: var(--hover); }
