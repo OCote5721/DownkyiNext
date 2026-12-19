@@ -141,20 +141,21 @@ onUnmounted(() => { loadID++ })
         <span v-if="platform === 'windows'" ref="accountIndicator" class="nav-indicator" aria-hidden="true" />
       </nav>
       <div :key="section" class="account-content" :data-slide="sectionDir || undefined">
-        <div v-if="section === 'favorites' && folders.length" class="setting-row"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
-        <form v-if="section === 'uploads'" class="input-row" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
+        <div v-if="section === 'favorites' && folders.length" class="account-toolbar"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
+        <form v-if="section === 'uploads'" class="input-row uploads-form" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
         <div v-if="entries.length" class="settings-group account-links">
-          <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
+          <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button type="button" :title="entry.title || entry.input" @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
         </div>
-        <p v-else class="muted">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
-        <button v-if="next" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
+        <p v-else class="muted account-empty">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
+        <button v-if="next" type="button" class="load-more" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
       </div>
     </template>
   </section>
 </template>
 
 <style scoped>
-.signed-out { grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
+.account-page { grid-template-columns: minmax(0, 1fr); padding: 0 2px 10px; }
+.signed-out { grid-template-rows: auto 1fr; }
 .login-panel {
   display: grid;
   place-content: center;
@@ -176,4 +177,66 @@ onUnmounted(() => { loadID++ })
 .account-page .login-panel h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; }
 .login-panel p { margin: 0; max-width: 27em; line-height: 1.6; text-wrap: balance; overflow-wrap: anywhere; }
 .login-panel button { margin-top: 10px; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-inline: 18px; font-size: 13px; }
+.account-profile { min-width: 0; }
+.account-profile .value { text-align: left; min-width: 0; flex: 1; }
+.account-profile button { flex: none; white-space: nowrap; }
+.account-tabs { justify-self: start; }
+.account-toolbar { display: flex; align-items: center; min-width: 0; }
+.account-toolbar .select-field { min-width: 0; max-width: 100%; }
+.account-toolbar .select-field > span { flex: none; white-space: nowrap; }
+.account-toolbar :deep(select),
+.account-toolbar :deep(.select-trigger) { min-width: 120px; max-width: min(360px, 68vw); }
+.uploads-form { min-width: 0; }
+.uploads-form label, .uploads-form button { flex: none; white-space: nowrap; }
+.account-links { overflow: hidden; }
+.account-links .setting-row { padding: 0; min-height: 0; }
+.account-links button {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-links button:hover:not(:disabled) { background: var(--hover); }
+.account-empty { margin: 4px 2px; }
+.load-more { justify-self: center; min-width: 96px; }
+[data-platform='darwin'] .account-profile,
+[data-platform='darwin'] .account-links { box-shadow: inset 0 0 0 1px var(--divider); }
+[data-platform='darwin'] .account-profile { min-height: 44px; padding: 8px 12px; }
+[data-platform='darwin'] .account-profile button,
+[data-platform='darwin'] .account-toolbar :deep(select),
+[data-platform='darwin'] .uploads-form button,
+[data-platform='darwin'] .load-more {
+  min-height: 27px;
+  background-color: var(--select-fill);
+  border-color: var(--select-border);
+  box-shadow: 0 1px 2px var(--task-shadow);
+}
+[data-platform='darwin'] .account-profile button:enabled:hover,
+[data-platform='darwin'] .account-toolbar :deep(select):enabled:hover,
+[data-platform='darwin'] .uploads-form button:enabled:hover,
+[data-platform='darwin'] .load-more:enabled:hover { background-color: var(--select-hover); }
+[data-platform='windows'] .account-links button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+[data-platform='windows'] .account-links button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+[data-platform='windows'] .account-links button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  filter: none;
+}
 </style>

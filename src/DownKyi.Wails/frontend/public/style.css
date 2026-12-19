@@ -862,14 +862,14 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 button.text-link { color: var(--link); background: transparent; border: 0; padding: 0; }
 button.text-link:hover:not(:disabled) { background: transparent; text-decoration: underline; }
 
-.auxiliary-page { display: grid; align-content: start; gap: 10px; }
+.auxiliary-page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; }
 .auxiliary-header { display: flex; align-items: center; gap: 10px; }
 .auxiliary-header h1 { font-size: 14px; margin: 0; }
 .auxiliary-page pre { margin: 0; padding: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .auxiliary-page .settings-group { min-width: 0; }
 .auxiliary-page .setting-row textarea { min-width: 55%; resize: vertical; }
-.account-content { display: grid; align-content: start; gap: 10px; min-width: 0; }
-.account-links button { width: 100%; text-align: left; }
+.account-content { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 10px; min-width: 0; }
+.account-links button { width: 100%; min-width: 0; text-align: left; }
 .login-panel { min-height: 230px; }
 .quit-hint {
   position: absolute;
