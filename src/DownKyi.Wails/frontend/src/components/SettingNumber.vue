@@ -8,6 +8,7 @@ const props = withDefaults(defineProps<{
   min: number
   max?: number
   automatic?: string
+  disabled?: boolean
   active?: boolean
   resetKey?: number
 }>(), {
@@ -63,7 +64,7 @@ function commit(event: Event) {
   const value = input.valueAsNumber
   draft.value = undefined
   if (!input.validity.valid || !Number.isSafeInteger(value)) {
-    const range = props.max === undefined ? '非负整数' : `${props.min} 到 ${props.max} 之间的整数`
+    const range = props.max === undefined ? (props.min === 0 ? '非负整数' : '正整数') : `${props.min} 到 ${props.max} 之间的整数`
     warning.value = `请输入${range}，已恢复为 ${props.modelValue}。`
     input.value = String(props.modelValue)
     return
@@ -83,14 +84,14 @@ function update(value: number) {
   <div class="setting-row">
     <span>{{ label }}</span>
     <div class="stepper" :style="{ '--number-width': fieldWidth }" role="group" :aria-label="label">
-      <input ref="editor" type="number" :aria-label="label" :min="min" :max="max" step="1" required
+      <input ref="editor" type="number" :disabled="disabled" :aria-label="label" :min="min" :max="max" step="1" required
         :value="draft ?? modelValue" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
         @focus="focused = true" @input="edit" @change="commit" @blur="focused = false; commit($event)"
         @keydown.up.prevent="step(1)" @keydown.down.prevent="step(-1)" @keydown.enter.prevent="editor?.blur()" />
       <span v-if="automatic && !focused && modelValue === 0" class="automatic" aria-hidden="true">{{ automatic }}</span>
       <div class="stepper-buttons" @mousedown.prevent>
-        <button class="step-down" type="button" :aria-label="`减少${label}`" :disabled="current <= min" @click="step(-1)" />
-        <button class="step-up" type="button" :aria-label="`增加${label}`" :disabled="current >= limit" @click="step(1)" />
+        <button class="step-down" type="button" :aria-label="`减少${label}`" :disabled="disabled || current <= min" @click="step(-1)" />
+        <button class="step-up" type="button" :aria-label="`增加${label}`" :disabled="disabled || current >= limit" @click="step(1)" />
       </div>
     </div>
   </div>

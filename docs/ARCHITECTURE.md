@@ -14,6 +14,7 @@
 | `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
 | `toolbar_windows.go` | Windows 启动时按系统能力与透明设置选择 Mica 或纯色。DWM 管理云母标题栏，纯色模式保留主题配色。Vue 通过 DesktopService.MicaEnabled 在启动和窗口重新聚焦时确认是否透出系统背景。 |
 | `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。Vue 按菜单会话和递增序号传递禁用状态，AppKit 在菜单跟踪期间忽略过期更新，Vue 执行前复核命令。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
+| `frontend/src/components/AuxiliaryHeader.vue` | 账号页和工具箱共用的标题与返回入口，返回目标由 App.vue 维护。工具箱与设置共用 SettingNumber、SelectMenu 和 PathLabel。 |
 | `frontend/src/components/SelectMenu.vue` | 统一选择器接口，从 App.vue 注入平台。macOS 使用 WebKit 的 `<select>`，Windows 各页共用同一 Vue 列表并处理边界、滚动与键盘焦点。 |
 | `frontend/src/components/settings/`、`frontend/src/fluent/` | 设置表单封装 Vue 数据绑定与保存事件。Windows 动态加载本地 Fluent UI Web Components，Fluent 主题变量只作用于设置页。macOS 和组件加载失败时沿用原有表单控件。 |
 | `frontend/src/fluent/windows-winui3.css`、`frontend/src/windows-toolbar.css` | 前者定义 Windows 全局配色、按钮、设置卡片和队列样式，后者处理原生标题栏下方的主导航。平台规则限定在 Windows，通用布局由 `frontend/public/style.css` 提供。 |

@@ -4,6 +4,7 @@ import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { Account, Folder, LibraryCursor, LibraryEntry } from '../../bindings/downkyinext.local/app/download/models'
 import { messageOf } from '../format'
 import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
+import AuxiliaryHeader from './AuxiliaryHeader.vue'
 import SelectMenu from './SelectMenu.vue'
 
 const platform = inject<Ref<string>>('platform')
@@ -84,6 +85,7 @@ async function logout() {
 watch(() => props.account?.uid, (uidValue, previous) => {
   if (uidValue === previous) return
   loadID++
+  error.value = ''
   loading.value = false
   folder.value = 0
   next.value = null
@@ -100,24 +102,36 @@ onUnmounted(() => { loadID++ })
 </script>
 
 <template>
-  <section class="auxiliary-page account-page" tabindex="-1" aria-label="B 站账号">
-    <div class="auxiliary-header">
-      <button type="button" class="back-button" @click="emit('back')">
-        <svg v-if="platform === 'windows'" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M11 4.5 5.5 10 11 15.5M6 10h9.5" />
+  <section class="auxiliary-page account-page" :class="{ 'signed-out': !account?.loggedIn }" tabindex="-1" aria-label="B 站账号">
+    <AuxiliaryHeader title="B 站账号" @back="emit('back')" />
+    <div v-if="!account?.loggedIn" class="login-panel">
+      <div class="profile-symbol" aria-hidden="true">
+        <svg viewBox="0 0 48 48" width="48" height="48" fill="currentColor">
+          <circle cx="24" cy="16" r="8.2" />
+          <path d="M8 38c0-7 7-11 16-11s16 4 16 11c0 3-32 3-32 0Z" />
         </svg>
-        <span v-else aria-hidden="true">‹ </span>返回
-      </button>
-      <h1>B 站账号</h1>
-    </div>
-    <p v-if="error || accountError" class="error" role="alert">{{ error || accountError }}</p>
-    <template v-if="!account?.loggedIn">
-      <div class="empty login-panel">
-        <button v-if="accountError && !account" @click="emit('retry')">重新读取账号</button>
-        <button v-else class="primary" :disabled="checkingAccount" @click="emit('login')">扫码登录</button>
       </div>
-    </template>
+      <template v-if="checkingAccount">
+        <h2 role="status">正在读取账号…</h2>
+      </template>
+      <template v-else-if="accountError">
+        <h2>无法读取账号</h2>
+        <p class="error" role="alert">{{ accountError }}</p>
+        <button class="primary" @click="emit('retry')">重新读取账号</button>
+      </template>
+      <template v-else>
+        <h2>登录 B 站账号</h2>
+        <p class="muted">从收藏夹、追番追剧和观看历史中选择视频。</p>
+        <button class="primary" @click="emit('login')">
+          <svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+            stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 7V2h5v5ZM13 7V2h5v5ZM2 18v-5h5v5ZM12 12h2v2h-2ZM18 12v2m0 4h-2m-4 0h.3" />
+          </svg>扫码登录
+        </button>
+      </template>
+    </div>
     <template v-else>
+      <p v-if="error || accountError" class="error" role="alert">{{ error || accountError }}</p>
       <div class="setting-row settings-group account-profile">
         <span class="value"><strong>{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
         <button @click="logout">退出 B 站登录</button>
@@ -138,3 +152,28 @@ onUnmounted(() => { loadID++ })
     </template>
   </section>
 </template>
+
+<style scoped>
+.signed-out { grid-template-rows: auto 1fr; grid-template-columns: minmax(0, 1fr); }
+.login-panel {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 14px 12px 40px;
+  text-align: center;
+  gap: 8px;
+}
+.profile-symbol {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--link);
+  margin-bottom: 7px;
+}
+.account-page .login-panel h2 { margin: 0; font-size: 19px; line-height: 1.35; font-weight: 600; }
+.login-panel p { margin: 0; max-width: 27em; line-height: 1.6; text-wrap: balance; overflow-wrap: anywhere; }
+.login-panel button { margin-top: 10px; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-inline: 18px; font-size: 13px; }
+</style>

@@ -810,7 +810,7 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked { background: var(--accent); box-shadow: none; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked::before { transform: translateX(13px); }
 .stepper { display: grid; grid-template-columns: var(--number-width) auto; align-items: center; gap: 8px; }
-.settings-scroll .stepper input[type='number'] {
+.setting-row .stepper input[type='number'] {
   grid-area: 1 / 1; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; appearance: textfield;
 }
 .stepper input::-webkit-inner-spin-button, .stepper input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -870,7 +870,6 @@ button.text-link:hover:not(:disabled) { background: transparent; text-decoration
 .auxiliary-page .setting-row textarea { min-width: 55%; resize: vertical; }
 .account-content { display: grid; align-content: start; gap: 10px; min-width: 0; }
 .account-links button { width: 100%; text-align: left; }
-.geometry input { width: 54px !important; }
 .login-panel { min-height: 230px; }
 .quit-hint { position: absolute; z-index: 5; inset: 50% auto auto 50%; transform: translate(-50%, -50%); display: grid; justify-items: center; gap: 2px; min-width: 155px; padding: 11px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel); box-shadow: 0 6px 25px #0004; }
 .quit-hint strong { font-size: 13px; }
