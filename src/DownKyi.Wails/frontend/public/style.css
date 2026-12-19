@@ -889,12 +889,20 @@ button.text-link:hover:not(:disabled) { background: transparent; text-decoration
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:enabled { cursor: pointer; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:enabled:active::before { background: #dedede; }
 
-@keyframes mac-page-in { from { opacity: .68; transform: translateY(4px); } }
+/* Overlay the two panes without translating the page or its scroll position. */
+[data-platform='darwin'] .workspace { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+[data-platform='darwin'] .workspace > section { grid-area: 1 / 1; animation: none; }
+[data-platform='darwin'] .settings-page {
+  display: grid;
+  grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+[data-platform='darwin'] .settings-tabs { grid-row: 1; justify-self: center; }
+[data-platform='darwin'] .settings-page > .settings-status { grid-row: 2; }
+[data-platform='darwin'] .settings-scroll { grid-area: 3 / 1; animation: none; }
+[data-platform='darwin'] .queue-page .empty { animation: none; }
 @keyframes mac-aux-in { from { opacity: .65; transform: scale(.988); } }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform='darwin'] .workspace > section { animation: mac-page-in 170ms ease-out; }
   [data-platform='darwin'] .workspace > .auxiliary-page { animation: mac-aux-in 180ms ease-out; }
-  [data-platform='darwin'] .settings-scroll { animation: page-in 160ms ease-out; }
   [data-platform='darwin'] .settings-scroll:has(.about-heading) { animation: mac-aux-in 180ms ease-out; }
 }
 @keyframes page-in { from { opacity: .78; } to { opacity: 1; } }

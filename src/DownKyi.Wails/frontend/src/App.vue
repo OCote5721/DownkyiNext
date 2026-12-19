@@ -9,6 +9,7 @@ import ActionMenu from './components/ActionMenu.vue'
 import { queueIcons } from './components/actionIcons'
 import './windows-toolbar.css'
 import './fluent/windows-winui3.css'
+import { useCrossfade } from './useCrossfade'
 import { useSlidingIndicator } from './fluent/useSlidingIndicator'
 import DownloadInput from './DownloadInput.vue'
 import DownloadQueue from './components/DownloadQueue.vue'
@@ -30,6 +31,10 @@ const active = ref<Tab>('download')
 const navDir = ref<'from-right' | 'from-left' | 'aux' | ''>('')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
+const workspace = ref<HTMLElement>()
+const leavingPage = useCrossfade(active,
+  key => workspace.value?.querySelector<HTMLElement>(`:scope > .${key}-page`),
+  () => platform.value === 'darwin' && navDir.value !== 'aux', 180)
 const windowFocused = ref(typeof document === 'undefined' ? true : document.hasFocus())
 const primaryNav = ref<HTMLElement>()
 const primaryIndicator = ref<HTMLElement>()
@@ -332,13 +337,13 @@ onUnmounted(() => {
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 9.5 9.5M9.5 2.5l-7 7" /></svg>
       </button>
     </div>
-    <main v-if="snapshot" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
+    <main v-if="snapshot" ref="workspace" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
-      <DownloadInput v-show="active === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
+      <DownloadInput v-show="active === 'download' || leavingPage === 'download'" :inert="leavingPage === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
         :platform="platform" :active="active === 'download'" @modal="warningOpen = $event"
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
-      <DownloadQueue v-show="active === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
-      <SettingsView @modal="warningOpen = $event" v-show="active === 'settings'" :active="active === 'settings'"
+      <DownloadQueue v-show="active === 'queue' || leavingPage === 'queue'" :inert="leavingPage === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
+      <SettingsView @modal="warningOpen = $event" v-show="active === 'settings' || leavingPage === 'settings'" :inert="leavingPage === 'settings'" :active="active === 'settings'"
         :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" />
       <ToolboxView v-if="active === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
       <AccountView v-if="active === 'account'" :account="account" :account-error="accountError"

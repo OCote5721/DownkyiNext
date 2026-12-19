@@ -16,6 +16,7 @@ import SettingStatus from './SettingStatus.vue'
 import SettingNumber from './SettingNumber.vue'
 import WarningDialog from './WarningDialog.vue'
 import { useFluentSettings } from '../fluent/settingsFluent'
+import { useCrossfade } from '../useCrossfade'
 import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import '../fluent/settings-fluent.css'
 
@@ -32,6 +33,8 @@ const settingsPage = ref<HTMLElement>()
 const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
 const paneRefs = new Map<SettingsTab, HTMLElement>()
+const leavingTab = useCrossfade(tab, key => paneRefs.get(key),
+  () => props.platform === 'darwin' && props.active && tab.value !== '关于', 150)
 function setPaneRef(name: SettingsTab, el: unknown) {
   if (el instanceof HTMLElement) paneRefs.set(name, el)
   else paneRefs.delete(name)
@@ -375,8 +378,8 @@ function browseDirectory() {
     <Transition name="notice">
       <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
     </Transition>
-    <div v-if="mountedTabs.has('常规')" v-show="tab === '常规'" :ref="el => setPaneRef('常规', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
+    <div v-if="mountedTabs.has('常规')" v-show="tab === '常规' || leavingTab === '常规'" :ref="el => setPaneRef('常规', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '常规'">
         <h2>保存位置与格式</h2>
         <div class="settings-group">
           <SettingTextInput
@@ -417,8 +420,8 @@ function browseDirectory() {
           <button :disabled="!canReset" @click="confirmingReset = '常规'">恢复「常规」默认设置…</button>
         </div>
     </div>
-    <div v-if="mountedTabs.has('网络')" v-show="tab === '网络'" :ref="el => setPaneRef('网络', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
+    <div v-if="mountedTabs.has('网络')" v-show="tab === '网络' || leavingTab === '网络'" :ref="el => setPaneRef('网络', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '网络'">
         <h2>请求</h2>
         <div class="settings-group">
           <label class="setting-row" title="向 B 站发送请求时使用的客户端标识，留空使用默认值。">User-Agent
@@ -520,8 +523,8 @@ function browseDirectory() {
           <button :disabled="!canReset" @click="confirmingReset = '网络'">恢复「网络」默认设置…</button>
         </div>
     </div>
-    <div v-if="mountedTabs.has('视频')" v-show="tab === '视频'" :ref="el => setPaneRef('视频', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
+    <div v-if="mountedTabs.has('视频')" v-show="tab === '视频' || leavingTab === '视频'" :ref="el => setPaneRef('视频', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '视频'">
         <h2>FFmpeg</h2>
         <div class="settings-group">
           <SettingTextInput
@@ -581,8 +584,8 @@ function browseDirectory() {
           <button :disabled="!canReset" @click="confirmingReset = '视频'">恢复「视频」默认设置…</button>
         </div>
     </div>
-    <div v-if="mountedTabs.has('弹幕')" v-show="tab === '弹幕'" :ref="el => setPaneRef('弹幕', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
+    <div v-if="mountedTabs.has('弹幕')" v-show="tab === '弹幕' || leavingTab === '弹幕'" :ref="el => setPaneRef('弹幕', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '弹幕'">
         <h2>显示内容</h2>
         <div class="settings-group">
           <SettingSwitch :use-fluent="useFluent" label="过滤顶部弹幕" :model-value="!settings.attachments.style.top" @change="settings.attachments.style.top = !$event; save()" />
@@ -614,8 +617,8 @@ function browseDirectory() {
           <button :disabled="!canReset" @click="confirmingReset = '弹幕'">恢复「弹幕」默认设置…</button>
         </div>
     </div>
-    <div v-if="mountedTabs.has('关于')" v-show="tab === '关于'" :ref="el => setPaneRef('关于', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting">
+    <div v-if="mountedTabs.has('关于')" v-show="tab === '关于' || leavingTab === '关于'" :ref="el => setPaneRef('关于', el)"
+      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '关于'">
         <div class="about-heading">
           <img src="/DownKyi.png" alt="" width="80" height="80" />
           <h2>DownKyi Next</h2>
