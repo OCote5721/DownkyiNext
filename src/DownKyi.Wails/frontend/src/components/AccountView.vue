@@ -133,8 +133,16 @@ onUnmounted(() => { loadID++ })
     <template v-else>
       <p v-if="error || accountError" class="error" role="alert">{{ error || accountError }}</p>
       <div class="setting-row settings-group account-profile">
-        <span class="value"><strong>{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
-        <button @click="logout">退出 B 站登录</button>
+        <div class="account-identity">
+          <span class="account-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+              <circle cx="12" cy="8.2" r="3.8" />
+              <path d="M5 19c0-3.3 3.1-5.2 7-5.2s7 1.9 7 5.2c0 1.4-14 1.4-14 0Z" />
+            </svg>
+          </span>
+          <span class="value"><strong>{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
+        </div>
+        <button type="button" @click="logout">退出 B 站登录</button>
       </div>
       <nav ref="accountNav" class="segmented account-tabs" aria-label="账号列表">
         <button v-for="[id, label] in tabs" :key="id" type="button" :class="{ selected: section === id }" :aria-current="section === id ? 'true' : undefined" @click="select(id)">{{ label }}</button>
@@ -144,7 +152,14 @@ onUnmounted(() => { loadID++ })
         <div v-if="section === 'favorites' && folders.length" class="account-toolbar"><span class="select-field"><span>收藏夹</span><SelectMenu v-model="folder" :options="folderOptions" aria-label="收藏夹" @change="load()" /></span></div>
         <form v-if="section === 'uploads'" class="input-row uploads-form" @submit.prevent="uid > 0 && !loading && load()"><label for="uid">UP 主 UID</label><input id="uid" v-model.number="uid" type="number" min="1" :disabled="loading" /><button type="submit" :disabled="loading || !(uid > 0)">{{ loading ? '读取中…' : '查看投稿' }}</button></form>
         <div v-if="entries.length" class="settings-group account-links">
-          <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row"><button type="button" :title="entry.title || entry.input" @click="emit('open', entry.input)">{{ entry.title || entry.input }}</button></div>
+          <div v-for="(entry, index) in entries" :key="`${entry.input}-${index}`" class="setting-row">
+            <button type="button" :title="entry.title || entry.input" @click="emit('open', entry.input)">
+              <span class="entry-title">{{ entry.title || entry.input }}</span>
+              <svg class="entry-chevron" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 3.5 10.5 8 6 12.5" />
+              </svg>
+            </button>
+          </div>
         </div>
         <p v-else class="muted account-empty">{{ loading ? '正在读取…' : '没有可显示的视频。' }}</p>
         <button v-if="next" type="button" class="load-more" :disabled="loading" @click="load(next)">{{ loading ? '加载中…' : '加载更多' }}</button>
@@ -189,6 +204,17 @@ onUnmounted(() => { loadID++ })
 .login-panel p { margin: 0; max-width: 27em; line-height: 1.6; text-wrap: balance; overflow-wrap: anywhere; }
 .login-panel button { margin-top: 10px; display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding-inline: 18px; font-size: 13px; }
 .account-profile { min-width: 0; }
+.account-identity { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+.account-avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--link);
+}
 .account-profile .value { text-align: left; min-width: 0; flex: 1; }
 .account-profile button { flex: none; white-space: nowrap; }
 .account-tabs {
@@ -209,7 +235,8 @@ onUnmounted(() => { loadID++ })
 .account-content {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -227,7 +254,10 @@ onUnmounted(() => { loadID++ })
 .account-links { overflow: hidden; }
 .account-links .setting-row { padding: 0; min-height: 0; }
 .account-links button {
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
   width: 100%;
   min-width: 0;
   min-height: 38px;
@@ -237,10 +267,21 @@ onUnmounted(() => { loadID++ })
   background: transparent;
   text-align: left;
   font-size: inherit;
+}
+.account-links .entry-title {
+  min-width: 0;
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.account-links .entry-chevron {
+  flex: none;
+  color: var(--muted);
+  opacity: .55;
+  transition: opacity 110ms ease;
+}
+.account-links button:hover:not(:disabled) .entry-chevron { opacity: .95; }
 .account-links button:hover:not(:disabled) { background: var(--hover); }
 .account-empty { margin: 4px 2px; }
 .load-more { align-self: center; min-width: 96px; }
@@ -260,6 +301,14 @@ onUnmounted(() => { loadID++ })
 [data-platform='darwin'] .account-toolbar :deep(select):enabled:hover,
 [data-platform='darwin'] .uploads-form button:enabled:hover,
 [data-platform='darwin'] .load-more:enabled:hover { background-color: var(--select-hover); }
+[data-platform='windows'] .login-panel button {
+  font-size: var(--win-body-size);
+  line-height: var(--win-body-line);
+}
+[data-platform='windows'] .account-avatar {
+  width: 32px;
+  height: 32px;
+}
 [data-platform='windows'] .segmented.account-tabs { flex: none; min-height: 31px; overflow-y: hidden; }
 [data-platform='windows'] .account-links button {
   min-height: 44px;
