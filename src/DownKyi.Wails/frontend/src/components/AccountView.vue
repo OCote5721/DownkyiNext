@@ -154,9 +154,20 @@ onUnmounted(() => { loadID++ })
 </template>
 
 <style scoped>
-.account-page { grid-template-columns: minmax(0, 1fr); padding: 0 2px 10px; }
-.signed-out { grid-template-rows: auto 1fr; }
+.account-page {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  gap: 10px;
+  padding: 0 2px 4px;
+}
+.account-page > * { flex: none; min-width: 0; }
 .login-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
   display: grid;
   place-content: center;
   justify-items: center;
@@ -180,8 +191,33 @@ onUnmounted(() => { loadID++ })
 .account-profile { min-width: 0; }
 .account-profile .value { text-align: left; min-width: 0; flex: 1; }
 .account-profile button { flex: none; white-space: nowrap; }
-.account-tabs { justify-self: start; }
-.account-toolbar { display: flex; align-items: center; min-width: 0; }
+.account-tabs {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 32px;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.account-tabs::-webkit-scrollbar { display: none; }
+.account-tabs button {
+  flex: none;
+  min-height: 26px;
+  padding: 2px 11px;
+}
+.account-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+  scrollbar-width: thin;
+}
+.account-content > * { flex: none; min-width: 0; }
+.account-toolbar { display: flex; align-items: center; }
 .account-toolbar .select-field { min-width: 0; max-width: 100%; }
 .account-toolbar .select-field > span { flex: none; white-space: nowrap; }
 .account-toolbar :deep(select),
@@ -207,7 +243,7 @@ onUnmounted(() => { loadID++ })
 }
 .account-links button:hover:not(:disabled) { background: var(--hover); }
 .account-empty { margin: 4px 2px; }
-.load-more { justify-self: center; min-width: 96px; }
+.load-more { align-self: center; min-width: 96px; }
 [data-platform='darwin'] .account-profile,
 [data-platform='darwin'] .account-links { box-shadow: inset 0 0 0 1px var(--divider); }
 [data-platform='darwin'] .account-profile { min-height: 44px; padding: 8px 12px; }
@@ -224,6 +260,7 @@ onUnmounted(() => { loadID++ })
 [data-platform='darwin'] .account-toolbar :deep(select):enabled:hover,
 [data-platform='darwin'] .uploads-form button:enabled:hover,
 [data-platform='darwin'] .load-more:enabled:hover { background-color: var(--select-hover); }
+[data-platform='windows'] .segmented.account-tabs { flex: none; min-height: 31px; overflow-y: hidden; }
 [data-platform='windows'] .account-links button {
   min-height: 44px;
   padding: 8px 16px;
