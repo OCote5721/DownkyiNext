@@ -34,7 +34,7 @@ const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
 const paneRefs = new Map<SettingsTab, HTMLElement>()
 const leavingTab = useCrossfade(tab, key => paneRefs.get(key),
-  () => props.platform === 'darwin' && props.active && tab.value !== '关于', 150)
+  () => (props.platform === 'darwin' && props.active ? 'fade' : false), 150)
 function setPaneRef(name: SettingsTab, el: unknown) {
   if (el instanceof HTMLElement) paneRefs.set(name, el)
   else paneRefs.delete(name)
@@ -60,6 +60,7 @@ const proxyEnabled = ref(Boolean(props.settings.network.proxyURL))
 const proxyAddress = ref(props.settings.network.proxyURL)
 const defaults = ref<SettingsDefaults>()
 const feedback = ref('')
+const animateFeedback = ref(true)
 const failed = ref(false)
 type Field = 'directory' | 'transferDir' | 'ffmpeg' | 'rpc' | 'proxy'
 type Status = { message: string, error?: boolean, pending?: boolean }
@@ -194,6 +195,7 @@ watch(() => props.active, active => {
   schedulePrewarm()
   void DesktopService.SettingsDefaults().then(value => { defaults.value = value }).catch(error => {
     failed.value = true
+    animateFeedback.value = true
     feedback.value = messageOf(error)
   })
 }, { flush: 'post', immediate: true })
@@ -209,6 +211,7 @@ function selectTab(item: SettingsTab) {
     tabDir.value = tabs.indexOf(item) > tabs.indexOf(prev) ? 'from-right' : 'from-left'
   }
   tab.value = item
+  animateFeedback.value = false
   feedback.value = ''
   void nextTick(() => scrollToTop(item))
 }
@@ -228,6 +231,7 @@ async function run(action: () => Promise<void>, field?: Field) {
     if (field) statuses.value[field] = { message: messageOf(error), error: true }
     else {
       failed.value = true
+      animateFeedback.value = true
       feedback.value = messageOf(error)
     }
   }
@@ -305,6 +309,7 @@ async function restoreDefaults() {
   if (section === '视频') delete statuses.value.ffmpeg
   if (section === '常规') delete statuses.value.directory
   if (section === tab.value) {
+    animateFeedback.value = true
     feedback.value = '已恢复「' + section + '」默认设置'
     clearTimeout(resetTimer)
     resetTimer = setTimeout(() => { if (!failed.value) feedback.value = '' }, 2400)
@@ -375,7 +380,7 @@ function browseDirectory() {
           v-if="item === '网络' && externalDirty" class="unsaved-dot" title="Aria2 设置未保存" aria-hidden="true" /></button>
       <span v-if="platform === 'windows'" ref="settingsIndicator" class="nav-indicator" aria-hidden="true" />
     </nav>
-    <Transition name="notice">
+    <Transition name="notice" :css="animateFeedback">
       <p v-if="feedback" class="settings-status" :class="failed ? 'error' : 'success'" role="status">{{ feedback }}</p>
     </Transition>
     <div v-if="mountedTabs.has('常规')" v-show="tab === '常规' || leavingTab === '常规'" :ref="el => setPaneRef('常规', el)"

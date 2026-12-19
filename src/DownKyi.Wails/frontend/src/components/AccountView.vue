@@ -100,7 +100,7 @@ onUnmounted(() => { loadID++ })
 </script>
 
 <template>
-  <section class="auxiliary-page" tabindex="-1" aria-label="B 站账号">
+  <section class="auxiliary-page account-page" tabindex="-1" aria-label="B 站账号">
     <div class="auxiliary-header">
       <button type="button" class="back-button" @click="emit('back')">
         <svg v-if="platform === 'windows'" width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

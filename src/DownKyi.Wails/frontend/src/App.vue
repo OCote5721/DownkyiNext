@@ -32,9 +32,19 @@ const navDir = ref<'from-right' | 'from-left' | 'aux' | ''>('')
 const lastPrimary = ref<PrimaryTab>('download')
 const platform = ref('')
 const workspace = ref<HTMLElement>()
+function isAuxTab(tab: Tab) {
+  return tab === 'tools' || tab === 'account'
+}
 const leavingPage = useCrossfade(active,
   key => workspace.value?.querySelector<HTMLElement>(`:scope > .${key}-page`),
-  () => platform.value === 'darwin' && navDir.value !== 'aux', 180)
+  (to, from) => {
+    if (platform.value !== 'darwin') return false
+    const fromAux = isAuxTab(from)
+    const toAux = isAuxTab(to)
+    if (!fromAux && toAux) return 'aux-in'
+    if (fromAux && !toAux) return 'aux-out'
+    return 'fade'
+  }, 180)
 const windowFocused = ref(typeof document === 'undefined' ? true : document.hasFocus())
 const primaryNav = ref<HTMLElement>()
 const primaryIndicator = ref<HTMLElement>()
@@ -345,12 +355,14 @@ onUnmounted(() => {
       <DownloadQueue v-show="active === 'queue' || leavingPage === 'queue'" :inert="leavingPage === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
       <SettingsView @modal="warningOpen = $event" v-show="active === 'settings' || leavingPage === 'settings'" :inert="leavingPage === 'settings'" :active="active === 'settings'"
         :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" />
-      <ToolboxView v-if="active === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
-      <AccountView v-if="active === 'account'" :account="account" :account-error="accountError"
+      <ToolboxView v-if="active === 'tools' || leavingPage === 'tools'" :inert="leavingPage === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
+      <AccountView v-if="active === 'account' || leavingPage === 'account'" :inert="leavingPage === 'account'" :account="account" :account-error="accountError"
         :checking-account="checkingAccount" @login="openAccount" @retry="refreshAccount"
         @back="navigate(lastPrimary)" @open="openSource" />
     </main>
     <LoginDialog v-if="showLogin" @close="showLogin = false" />
-    <div v-if="quitHint" class="quit-hint" role="status"><strong>按住 ⌘Q 以退出</strong><span>有任务正在进行</span></div>
+    <Transition name="quit-hint">
+      <div v-if="quitHint" class="quit-hint" role="status"><strong>按住 ⌘Q 以退出</strong><span>有任务正在进行</span></div>
+    </Transition>
   </div>
 </template>

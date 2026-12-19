@@ -891,19 +891,23 @@ button.text-link:hover:not(:disabled) { background: transparent; text-decoration
 
 /* Overlay the two panes without translating the page or its scroll position. */
 [data-platform='darwin'] .workspace { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
-[data-platform='darwin'] .workspace > section { grid-area: 1 / 1; animation: none; }
+[data-platform='darwin'] .workspace > section { grid-area: 1 / 1; z-index: 1; animation: none; }
+[data-platform='darwin'] .workspace > section[inert] { z-index: 0; }
 [data-platform='darwin'] .settings-page {
   display: grid;
   grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
 }
 [data-platform='darwin'] .settings-tabs { grid-row: 1; justify-self: center; }
 [data-platform='darwin'] .settings-page > .settings-status { grid-row: 2; }
-[data-platform='darwin'] .settings-scroll { grid-area: 3 / 1; animation: none; }
+[data-platform='darwin'] .settings-scroll { grid-area: 3 / 1; z-index: 1; animation: none; }
+[data-platform='darwin'] .settings-scroll[inert] { z-index: 0; }
 [data-platform='darwin'] .queue-page .empty { animation: none; }
-@keyframes mac-aux-in { from { opacity: .65; transform: scale(.988); } }
+@keyframes mac-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  [data-platform='darwin'] .workspace > .auxiliary-page { animation: mac-aux-in 180ms ease-out; }
-  [data-platform='darwin'] .settings-scroll:has(.about-heading) { animation: mac-aux-in 180ms ease-out; }
+  [data-platform='darwin'] .account-content[data-slide] { animation: mac-fade-in 150ms ease-out; }
+  .quit-hint-enter-active { transition: opacity 140ms ease-out, transform 140ms cubic-bezier(.2, .8, .2, 1); }
+  .quit-hint-leave-active { transition: opacity 120ms ease-in, transform 120ms ease-in; }
+  .quit-hint-enter-from, .quit-hint-leave-to { opacity: 0; transform: translate(-50%, -50%) scale(.96); }
 }
 @keyframes page-in { from { opacity: .78; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {

@@ -161,12 +161,22 @@ button { min-width: 72px; }
 .login-actions.windows button.primary:active:not(:disabled) { background: var(--accent-active); }
 .login-actions.windows button:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 @media (prefers-reduced-motion: no-preference) {
+  [data-platform='darwin'] dialog[open] {
+    animation: mac-dialog-in 160ms cubic-bezier(.2, .8, .2, 1);
+  }
+  [data-platform='darwin'] dialog[open]::backdrop {
+    animation: win-backdrop-in 140ms ease-out;
+  }
   [data-platform='windows'] dialog[open] {
     animation: win-dialog-in 167ms cubic-bezier(0.1, 0.9, 0.2, 1);
   }
   [data-platform='windows'] dialog[open]::backdrop {
     animation: win-backdrop-in 150ms ease-out;
   }
+}
+@keyframes mac-dialog-in {
+  from { opacity: 0; transform: scale(.97); }
+  to { opacity: 1; transform: scale(1); }
 }
 @keyframes win-dialog-in {
   from { opacity: 0; transform: scale(1.04); }
