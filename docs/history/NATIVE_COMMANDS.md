@@ -25,4 +25,4 @@ dotnet run --project .\src\DownKyi.Windows\Tests\DownKyi.Windows.Tests.csproj --
 
 Dev 成品由 `publish-dev.ps1` 分配下一个 Windows 构建号，发布到 `release/` 并写入 `release/BUILD_INFO.md`。需要框架依赖 ZIP 时运行 `.\src\DownKyi.Windows\publish.ps1`。ZIP 默认放在 `release/`。
 
-参见 [Windows 平台说明](../../archive/DownKyi.Windows/README.md)和 [`.NET` 命令参数](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run)。
+参见 [Windows 平台说明](https://github.com/OCote5721/DownkyiNext/blob/7d71afad122d07089d45b1c19880450f85005ae7/archive/DownKyi.Windows/README.md)和 [`.NET` 命令参数](https://learn.microsoft.com/en-us/dotnet/core/tools/dotnet-run)。

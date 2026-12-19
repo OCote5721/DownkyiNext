@@ -4,6 +4,7 @@
 
 ## 未发布
 
+- 将 SwiftUI 源码与 Build 48 成品归档，WinUI 3 源码及整个 `archive/` 停止由 Git 追踪，保留已有历史。
 - 移除非 Windows 托盘入口中未使用的导入，恢复 macOS 构建。
 
 ## 0.1.0 Dev · Build 43

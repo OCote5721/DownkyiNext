@@ -8,5 +8,9 @@
 - [原生版同步记录](NATIVE_SYNC_LOG.md)保留 `SYNC01` 至 `SYNC20` 的实现和实机测试记录。
 - [原生版计划](NATIVE_PLANS.md)保留 Windows 实机验收范围和交接索引。[原始计划与交接清单](plans/)
 - [DownKyi 1.6.1 遗留问题](LEGACY_FIXES.md)记录上游行为和原生版修复，供 Wails 回归验证。
-- [SwiftUI 只读参考](../../src/DownKyi.Mac/)保留在原路径，见[旧工程说明](SWIFT.md)。
-- [WinUI 3 源码归档](../../archive/DownKyi.Windows/)含旧测试与脚本。历史命令见[命令归档](NATIVE_COMMANDS.md)，不用于当前开发。
+
+## 原生工程的位置
+
+SwiftUI 源码位于 `archive/DownKyi.Mac/`，Build 48 成品位于 `archive/swift-build48/DownKyiNext.app`。WinUI 3 源码、测试与脚本位于 `archive/DownKyi.Windows/`。这些文件由本地归档和云盘管理，当前 Git 检出不含归档目录。
+
+历史命令保留当时的路径。源码链接指向迁移前的提交 `7d71afa`，也可在本机用 `git show 7d71afa:src/DownKyi.Mac/README.md` 或 `git show 7d71afa:archive/DownKyi.Windows/README.md` 查阅。见 [Swift 工程说明](SWIFT.md)和[命令归档](NATIVE_COMMANDS.md)。

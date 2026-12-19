@@ -3,8 +3,7 @@
 ## 维护范围
 
 - 唯一开发入口是 [src/DownKyi.Wails/](src/DownKyi.Wails/README.md)。macOS 和 Windows 共用 Go 核心与 Vue、TypeScript 前端。窗口、菜单、对话框、文件和凭据等平台差异放在平台入口。
-- [SwiftUI 源码](src/DownKyi.Mac/)和本机 `release/DownKyiNext.app` 仅用于界面与交互对照。保留原样，不安排开发、构建、测试或发布。
-- [WinUI 3](archive/DownKyi.Windows/)已完整归档，不参与开发、构建或验收。Windows 需求统一在 Wails 工程处理。历史资料中的命令、计划、版本和双端同步流程均已停用。
+- SwiftUI 和 WinUI 3 工程及 Swift 成品已归档，不参与开发、构建或验收。Windows 需求统一在 Wails 工程处理。历史资料中的命令、计划、版本和双端同步流程均已停用。
 - 旧版数据兼容由 Wails 维护。保留旧配置目录名和迁移逻辑。格式变更覆盖缺失字段、迁移失败和重启恢复，使用脱敏副本或合成样本。
 
 ## 文档与目录
@@ -13,7 +12,7 @@
 - [CHANGELOG.md](CHANGELOG.md)是唯一日常变更日志。未交付改动放在「未发布」，交付时归入对应 Build。共用改动只写一次，平台差异按需注明。
 - [开发计划](docs/PLANS.md)只列待实现和待验收项。[原生版资料](docs/history/README.md)仅供查阅，不追加 SYNC 编号。
 - [测试样本](tests/fixtures/)使用示例账号和密钥。[界面参考](tests/ui-reference/)中的原始截图可能含个人路径，保留在本机。
-- `tmp/` 存放构建中间文件和测试产物，`release/` 存放当前交付和构建记录。[archive/](archive/README.md) 中除索引和 WinUI 3 工程外的资料只在本机保存。
+- `tmp/` 存放构建中间文件和测试产物，`release/` 存放当前交付和构建记录。`archive/` 和 `release/` 整体由 FreeFileSync 双向同步，Git 均忽略。原生工程所在位置见[历史资料](docs/history/README.md)。
 
 ## 开发与验收
 
@@ -27,7 +26,7 @@ go vet ./...
 ```
 
 - 用 `wails3 dev` 开发，交付时用 `wails3 package` 打包。Go 测试覆盖下载逻辑，界面改动按需验证。涉及 WebView、系统窗口、目录、托盘和安装的行为分别在目标平台验收，注明模拟检查和实测范围。
-- 日常仅构建 macOS。签名验证通过后将 DEV 成品放在 `release/DownKyiNext-Wails.app`，同时保留 Swift 对照版。仅在 Windows 实机测试或准备发布时构建 Windows。同批交付共用 [版本及 Build 号](src/DownKyi.Wails/build/version.json)。
+- 日常仅构建 macOS。签名验证通过后将 DEV 成品放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows。同批交付共用 [版本及 Build 号](src/DownKyi.Wails/build/version.json)。
 - 递增 Build 并向 `release/` 交付新成品前，先将 `release/` 中上一批全部 Wails 成品（含 macOS `.app` 与已构建的 Windows ZIP）及 `release/BUILD_INFO.md` 归档到本机 `archive/wails-build<N>/`（同步调整 `BUILD_INFO.md` 中的相对链接），再替换 `release/` 并在新版 `release/BUILD_INFO.md` 中链接上一 Build 归档。同一 Build 内微调复打则直接覆盖当前 `release/`，不额外新建归档。
 - 发布随附[运行说明](docs/INSTALL.md)和[项目许可](LICENSE)。在本机 `release/BUILD_INFO.md` 记录版本、平台、Git 提交或标签、工作区状态和实际验证结果。纯文档或仓库整理无需递增 Build。
 

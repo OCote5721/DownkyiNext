@@ -1,6 +1,6 @@
 # Swift 版历史说明
 
-> 以下是归档时的运行与测试记录，路径以当时的仓库根目录为准。当前仅保留 SwiftUI 对照，不执行这些构建或发布步骤。
+> 以下是归档时的运行与测试记录，路径以当时的仓库根目录为准。当前已归档 SwiftUI 工程，不执行这些构建或发布步骤。
 
 需要 macOS 13 或更新版本，以及可在本机运行的 FFmpeg。Apple 芯片和 Intel Mac 可分别在本机编译。应用从 Homebrew、MacPorts 的常用目录和 `PATH` 查找 `ffmpeg`。使用 Homebrew 时可运行 `brew install ffmpeg`。
 

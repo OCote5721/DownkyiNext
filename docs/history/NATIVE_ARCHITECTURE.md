@@ -14,7 +14,7 @@
 | 成品保存和恢复 | `MediaPublication.swift`、`DownloadModel.swift` | `Core/LocalFiles.cs`、`PublishedFileIdentity.cs`、`JobRunner.cs` |
 | 用户数据 | `Preferences.swift`、`LoginStore.swift`、`DownloadModel.swift` | `App/LocalProfile.cs`、`Core/PersistenceJson.cs`、`DownloadQueue.cs` |
 
-表中 Swift 文件位于 [src/DownKyi.Mac/Sources/DownKyiMac/](../../src/DownKyi.Mac/Sources/DownKyiMac/)，Windows 路径相对于 [src/DownKyi.Windows/](../../archive/DownKyi.Windows/)。
+表中 Swift 文件位于 [src/DownKyi.Mac/Sources/DownKyiMac/](https://github.com/OCote5721/DownkyiNext/tree/7d71afad122d07089d45b1c19880450f85005ae7/src/DownKyi.Mac/Sources/DownKyiMac/)，Windows 路径相对于 [src/DownKyi.Windows/](https://github.com/OCote5721/DownkyiNext/tree/7d71afad122d07089d45b1c19880450f85005ae7/archive/DownKyi.Windows/)。
 
 ## 下载和恢复流程
 
@@ -49,5 +49,5 @@ Mac 先持久化新任务再调度，写入失败的批次可以在队列中重�
 
 - macOS 使用 SwiftPM 可执行目标和当前工具链的默认构建后端。Swift 6.4 使用 Swift Build。`build.sh` 负责装配和签名应用包。Windows 使用 `App`、`Core` 和 `Tests` 三个项目，发布配置负责 Native AOT。
 - Mac 成品链接时分别写入最低系统版本和构建 SDK 版本。最低版本取自 `Info.plist`，SDK 版本由当前工具链查询。可用 `xcrun vtool -show-build` 检查成品可执行文件。新系统按链接 SDK 选择原生控件外观。
-- Swift XCTest 和 C# 测试入口各自通过模拟的 B 站、HTTP 和 Aria2 响应做验证。媒体案例用本机 FFmpeg 生成短样本。Windows UI 复测与计时数据见 [UI-REVIEW.md](../../archive/DownKyi.Windows/UI-REVIEW.md)。
+- Swift XCTest 和 C# 测试入口各自通过模拟的 B 站、HTTP 和 Aria2 响应做验证。媒体案例用本机 FFmpeg 生成短样本。Windows UI 复测与计时数据见 [UI-REVIEW.md](https://github.com/OCote5721/DownkyiNext/blob/7d71afad122d07089d45b1c19880450f85005ae7/archive/DownKyi.Windows/UI-REVIEW.md)。
 - 命令见 [AGENTS.md](../../AGENTS.md)。共享数据的约定在 [tests/fixtures/](../../tests/fixtures/)。

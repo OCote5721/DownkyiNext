@@ -268,7 +268,7 @@
 - **Mac 构建 29。** 账号列表的「下载」也进入手动重下确认流程，自动下载继续去重。下载页通过离线界面测试确认可另存副本，Swift 测试覆盖账号入口和自动去重。Win 下载页已有确认，账号列表当前沿用自动下载去重入口。
 - **托盘。** Win 回归原生 Win32 菜单仍是待办，试验候选与正式成品分开跟踪。Mac 使用 Dock 和原生菜单。
 
-[Win UI 审查](../../archive/DownKyi.Windows/UI-REVIEW.md) · [Mac 对齐计划](plans/2026-12-02-macos-parity.md) · [Win 托盘计划](plans/2026-12-02-windows-tray.md) · [原交接清单](plans/MACOS-SYNC-2026-12-02.txt)
+[Win UI 审查](https://github.com/OCote5721/DownkyiNext/blob/7d71afad122d07089d45b1c19880450f85005ae7/archive/DownKyi.Windows/UI-REVIEW.md) · [Mac 对齐计划](plans/2026-12-02-macos-parity.md) · [Win 托盘计划](plans/2026-12-02-windows-tray.md) · [原交接清单](plans/MACOS-SYNC-2026-12-02.txt)
 
 - **Win 对齐复核。** 修复账号列表下载沿用自动去重的问题，WinUI 冒烟测试从账号入口确认重下并另存副本。设置验证覆盖占位符、Esc、分片步进器和 RPC 成功与失败提示。Win32 原生菜单在应用窗口上通过弹出及 Esc 关闭测试，Explorer 托盘和隐藏图标面板仍待验收。
 
