@@ -540,21 +540,11 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
   border-top: 1px solid color-mix(in srgb, var(--divider) 72%, transparent);
   pointer-events: none;
 }
-[data-platform='windows'] .settings-page .reset-section button {
-  color: var(--text);
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-}
+/* Keep the standard command button frame and interaction states for section resets. */
 [data-platform='windows'] .settings-page .reset-section button:disabled {
   color: var(--muted);
+  border-color: var(--win-ctrl-border);
   opacity: .64;
-}
-[data-platform='windows'] .settings-page .reset-section button:hover:enabled {
-  background: color-mix(in srgb, var(--text) 6%, transparent);
-}
-[data-platform='windows'] .settings-page .reset-section button:active:enabled {
-  background: color-mix(in srgb, var(--text) 9%, transparent);
 }
 [data-platform='windows'] .setting-row.field-status {
   min-height: 40px;
