@@ -153,9 +153,8 @@ func main() {
 			app.Event.Emit("queue:check-files")
 		})
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { showWindow() })
-	} else {
-		desktop.installTray(showWindow)
 	}
+	desktop.installTray(showWindow)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

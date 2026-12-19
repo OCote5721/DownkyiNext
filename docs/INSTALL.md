@@ -4,6 +4,8 @@
 
 需要 macOS 13 或更高版本。打开应用包即可运行。开发版文件名为 `DownKyiNext-Wails.app`，使用本机临时签名。Beta 和正式版使用 `DownKyi Next.app`。
 
+关闭主窗口后下载继续。点击 Dock 图标或菜单栏的下载图标恢复窗口。右击菜单栏图标（或按住 Control 点击）可打开下载队列、设置或退出应用。将指针停在图标上可查看运行任务数和可用的合计速度。
+
 ## Windows
 
 面向 Windows 11 x64，需要 Microsoft Edge WebView2 Runtime。先完整解压 ZIP，再启动其中的可执行文件。开发版文件名为 `DownKyiNext-Wails.exe`，Beta 和正式版使用 `DownKyi Next.exe`。

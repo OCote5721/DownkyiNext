@@ -1,13 +1,11 @@
 package main
 
 import (
-	"fmt"
 	"os"
 	"sync/atomic"
 	"time"
 	"unsafe"
 
-	"downkyinext.local/app/queue"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/w32"
@@ -27,52 +25,9 @@ func (r trayRect) contains(x, y int) bool {
 	return r.valid() && x >= r.left && x < r.right && y >= r.top && y < r.bottom
 }
 
-type trayState struct {
-	Theme       string `json:"theme"`
-	Font        string `json:"font"`
-	Count       int    `json:"count"`
-	Translucent bool   `json:"translucent"`
-}
-
-func traySummary(snapshot queue.Snapshot) (trayState, string) {
-	state := trayState{Theme: snapshot.Settings.Theme, Font: snapshot.Settings.UIFont}
-	var speed int64
-	for _, job := range snapshot.Jobs {
-		if job.Status == queue.Running {
-			state.Count++
-			speed += max(job.Speed, 0)
-		}
-	}
-	tip := "DownKyi Next"
-	if state.Count > 0 {
-		tip += fmt.Sprintf(" · 正在下载 %d 个任务", state.Count)
-		if speed > 0 {
-			rate := float64(speed)
-			for _, unit := range []string{"B", "KB", "MB", "GB"} {
-				if rate < 1024 || unit == "GB" {
-					tip += fmt.Sprintf(" · %.1f %s/s", rate, unit)
-					break
-				}
-				rate /= 1024
-			}
-		}
-	}
-	return state, tip
-}
-
 func (s *DesktopService) installTray(show func()) {
 	app := s.app
-	action := func(command string) {
-		switch command {
-		case "queue", "settings":
-			show()
-			app.Event.Emit("navigation:open", command)
-		case "show":
-			show()
-		case "quit":
-			app.Quit()
-		}
-	}
+	action := s.trayAction(show)
 	menu := app.NewMenu()
 	for _, item := range []struct{ label, id string }{{"显示主窗口", "show"}, {"下载队列", "queue"}, {"设置", "settings"}, {"退出 DownKyi Next", "quit"}} {
 		if item.id == "quit" {
