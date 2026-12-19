@@ -80,6 +80,9 @@ const warningOpen = ref(false)
 const modalOpen = computed(() => showLogin.value || warningOpen.value)
 const accountLabel = computed(() => account.value?.loggedIn ? 'B 站账号' : '登录 B 站账号')
 const snapshot = ref<Snapshot>()
+const toolQueueActive = ref(false)
+const settingsRequest = ref<{ tab: '常规' | '网络' | '视频' | '弹幕' | '关于', seq: number }>()
+let settingsRequestSeq = 0
 const error = ref('')
 const linkFromAccount = ref('')
 const menuOpen = ref(false)
@@ -197,6 +200,18 @@ function openSource(source: string) {
   navigate('download')
 }
 
+function openSettingsSection(tab: '常规' | '网络' | '视频' | '弹幕' | '关于') {
+  settingsRequest.value = { tab, seq: ++settingsRequestSeq }
+  navigate('settings')
+}
+
+async function refreshToolQueueState() {
+  try {
+    const state = await DesktopService.ToolQueueSnapshot()
+    toolQueueActive.value = Boolean(state?.active)
+  } catch { /* Keep the last known toolbox queue state. */ }
+}
+
 async function openMore(event: MouseEvent) {
   if (platform.value !== 'darwin') {
     menuOpen.value = !menuOpen.value
@@ -240,13 +255,13 @@ function shortcuts(event: KeyboardEvent) {
   if (key !== 'q') return
   event.preventDefault()
   if (event.repeat) return
-  if (!snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status))) {
+  if (!toolQueueActive.value && !snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status))) {
     void DesktopService.WindowAction('quit')
     return
   }
   clearTimeout(hideQuitHint)
   quitHint.value = true
-  holdQuit = setTimeout(() => { quitHint.value = false; void DesktopService.WindowAction('quit') }, 1200)
+  holdQuit = setTimeout(() => { quitHint.value = false; void DesktopService.WindowAction('force-quit') }, 1200)
 }
 
 function releaseQuit(event?: KeyboardEvent) {
@@ -263,6 +278,7 @@ onMounted(async () => {
   unsubscribe = [
     Events.On('downloads:changed', () => { void refresh() }),
     Events.On('account:changed', () => { void refreshAccount() }),
+    Events.On('toolbox:changed', () => { void refreshToolQueueState() }),
     Events.On('navigation:open', ({ data }) => {
       if (modalOpen.value) return
       if (data === 'login') openAccount()
@@ -270,6 +286,7 @@ onMounted(async () => {
     }),
   ]
   void refreshAccount()
+  void refreshToolQueueState()
   void DesktopService.BuildInfo().then(value => { buildInfo.value = value }).catch(err => { error.value = messageOf(err) })
   await refresh()
   platform.value = await DesktopService.Platform()
@@ -354,8 +371,9 @@ onUnmounted(() => {
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
       <DownloadQueue v-show="active === 'queue' || leavingPage === 'queue'" :inert="leavingPage === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :platform="platform" @modal="warningOpen = $event" />
       <SettingsView @modal="warningOpen = $event" v-show="active === 'settings' || leavingPage === 'settings'" :inert="leavingPage === 'settings'" :active="active === 'settings'"
-        :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" />
-      <ToolboxView v-if="active === 'tools' || leavingPage === 'tools'" :inert="leavingPage === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath" @back="navigate(lastPrimary)" />
+        :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" :requested-tab="settingsRequest" />
+      <ToolboxView v-if="active === 'tools' || leavingPage === 'tools'" :inert="leavingPage === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath"
+        @back="navigate(lastPrimary)" @open-settings="openSettingsSection('视频')" />
       <AccountView v-if="active === 'account' || leavingPage === 'account'" :inert="leavingPage === 'account'" :account="account" :account-error="accountError"
         :checking-account="checkingAccount" @login="openAccount" @retry="refreshAccount"
         @back="navigate(lastPrimary)" @open="openSource" />

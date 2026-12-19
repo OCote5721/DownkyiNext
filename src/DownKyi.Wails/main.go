@@ -65,11 +65,18 @@ func main() {
 	desktop := &DesktopService{downloads: downloads, jobs: jobs, profile: profile}
 	var window *application.WebviewWindow
 	var quitAnyway atomic.Bool
+	desktop.forceQuit = func() {
+		quitAnyway.Store(true)
+		if desktop.tools != nil {
+			desktop.tools.Shutdown()
+		}
+	}
 	showWindow := func() {
 		if window != nil {
 			window.Show()
 			window.Focus()
 			desktop.app.Event.Emit("queue:check-files")
+			desktop.app.Event.Emit("toolbox:changed")
 		}
 	}
 	var icon []byte
@@ -89,7 +96,23 @@ func main() {
 		},
 		ShouldQuit: func() bool {
 			if quitAnyway.Load() {
+				if desktop.tools != nil {
+					desktop.tools.Shutdown()
+				}
 				return true
+			}
+			if desktop.tools != nil && desktop.tools.HasActive() {
+				go func() {
+					dialog := desktop.app.Dialog.Warning().SetTitle("工具箱有媒体任务正在处理").SetMessage("退出应用会取消当前处理并清空等待队列。")
+					dialog.AddButton("留在应用").SetAsDefault().SetAsCancel().OnClick(showWindow)
+					dialog.AddButton("取消并退出").OnClick(func() {
+						quitAnyway.Store(true)
+						desktop.tools.Shutdown()
+						go desktop.app.Quit()
+					})
+					dialog.Show()
+				}()
+				return false
 			}
 			if err := jobs.Close(); err != nil {
 				jobs.Reopen()
@@ -102,14 +125,18 @@ func main() {
 				}()
 				return false
 			}
+			if desktop.tools != nil {
+				desktop.tools.Shutdown()
+			}
 			return true
 		},
 	})
 	theme := jobs.Snapshot().Settings.Theme
 	options := application.WebviewWindowOptions{
 		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
-		URL: "/",
-		Mac: application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
+		URL:            "/",
+		EnableFileDrop: true,
+		Mac:            application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
 		Windows: application.WindowsWindow{
 			Theme:       windowsTheme(theme),
 			DisableMenu: true,
@@ -120,11 +147,36 @@ func main() {
 	desktop.mica = configureBackdrop(&options)
 	window = app.Window.NewWithOptions(options)
 	desktop.app, desktop.window = app, window
+	desktop.tools = newToolQueue(func() { app.Event.Emit("toolbox:changed") })
 	downloads.SetOnAccountExpired(func() { app.Event.Emit("account:changed") })
 	jobs.SetOnChange(func() { app.Event.Emit("downloads:changed") })
-	jobs.SetOnDrained(app.Quit)
+	jobs.SetOnDrained(func() {
+		if desktop.tools == nil || !desktop.tools.HasActive() {
+			app.Quit()
+		}
+	})
 	window.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) {
 		app.Event.Emit("queue:check-files")
+		app.Event.Emit("toolbox:changed")
+	})
+	window.OnWindowEvent(events.Common.WindowFilesDropped, func(event *application.WindowEvent) {
+		details := event.Context().DropTargetDetails()
+		if details == nil {
+			return
+		}
+		slot := details.Attributes["data-tool-drop"]
+		if slot == "" {
+			return
+		}
+		var dropped []string
+		for _, path := range event.Context().DroppedFiles() {
+			if regularFile(path) {
+				dropped = append(dropped, filepath.Clean(path))
+			}
+		}
+		if len(dropped) > 0 {
+			app.Event.Emit("toolbox:files-dropped", map[string]any{"slot": slot, "files": dropped})
+		}
 	})
 	window.RegisterHook(events.Common.WindowClosing, func(event *application.WindowEvent) {
 		event.Cancel()

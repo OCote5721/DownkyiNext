@@ -24,6 +24,8 @@ type DesktopService struct {
 	trayPopup *application.WebviewWindow
 	downloads *download.Service
 	jobs      *queue.Queue
+	tools     *toolQueue
+	forceQuit func()
 	profile   string
 	mica      bool
 }
@@ -239,6 +241,11 @@ func (s *DesktopService) WindowAction(action string) {
 	case "close":
 		s.window.Hide()
 	case "quit":
+		s.app.Quit()
+	case "force-quit":
+		if s.forceQuit != nil {
+			s.forceQuit()
+		}
 		s.app.Quit()
 	}
 }

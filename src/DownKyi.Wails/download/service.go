@@ -268,7 +268,10 @@ func FFmpeg(preferred string) (string, error) {
 			}
 		}
 	}
-	return "", fmt.Errorf("找不到 FFmpeg（%s），请在设置中指定路径", preferred)
+	if preferred == "" || preferred == "ffmpeg" {
+		return "", errors.New("未检测到 FFmpeg，请在设置中指定路径")
+	}
+	return "", fmt.Errorf("找不到 FFmpeg（%s），请检查设置中的路径", preferred)
 }
 
 // CheckedPart rejects a changed episode list before fetching media URLs.

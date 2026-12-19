@@ -286,16 +286,16 @@ html:has(.app-shell[data-platform='windows'][data-theme='dark']) {
 }
 /* Only ordinary settings ComboBoxes share the group's trailing column. */
 @supports (grid-template-columns: subgrid) {
-  [data-platform='windows'] .settings-group:has(> .setting-row > .select-trigger) {
+  [data-platform='windows'] .settings-group:not(.tools-media-group):has(> .setting-row > .select-trigger) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) fit-content(min(62%, 236px));
   }
-  [data-platform='windows'] .settings-group > * { grid-column: 1 / -1; min-width: 0; }
-  [data-platform='windows'] .settings-group > .setting-row:has(> .select-trigger) {
+  [data-platform='windows'] .settings-group:not(.tools-media-group) > * { grid-column: 1 / -1; min-width: 0; }
+  [data-platform='windows'] .settings-group:not(.tools-media-group) > .setting-row:has(> .select-trigger) {
     display: grid;
     grid-template-columns: subgrid;
   }
-  [data-platform='windows'] :is(.settings-page, .tools-page) .setting-row > .select-trigger {
+  [data-platform='windows'] .settings-page .setting-row > .select-trigger {
     width: auto;
     max-width: none;
     justify-self: stretch;

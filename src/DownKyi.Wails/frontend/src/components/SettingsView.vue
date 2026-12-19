@@ -21,10 +21,17 @@ import { useSlidingIndicator } from '../fluent/useSlidingIndicator'
 import '../fluent/settings-fluent.css'
 
 const emit = defineEmits<{ modal: [open: boolean] }>()
-const props = defineProps<{ active: boolean, settings: Settings, platform: string, fonts: string[], buildInfo?: BuildInfo }>()
-const githubURL = ''
 const tabs = ['常规', '网络', '视频', '弹幕', '关于'] as const
 type SettingsTab = typeof tabs[number]
+const props = defineProps<{
+  active: boolean
+  settings: Settings
+  platform: string
+  fonts: string[]
+  buildInfo?: BuildInfo
+  requestedTab?: { tab: SettingsTab, seq: number }
+}>()
+const githubURL = ''
 const tab = ref<SettingsTab>('常规')
 const tabDir = ref<'from-right' | 'from-left' | ''>('')
 const mountedTabs = ref(new Set<SettingsTab>(['常规']))
@@ -96,7 +103,7 @@ const contentOptions = [
 ] as const
 const subtitleOptions = computed(() => [
   { value: settings.value.attachments.subtitle === 'none' ? 'none' : '', label: '无' },
-  { value: 'ass', label: 'ASS' }, { value: 'srt', label: 'SRT' },
+  { value: 'srt', label: 'SRT' }, { value: 'ass', label: 'ASS' },
 ])
 const danmakuOptions = computed(() => [
   { value: settings.value.attachments.danmaku === 'none' ? 'none' : '', label: '无' },
@@ -185,6 +192,10 @@ watch(() => props.settings, (value, previous) => {
     proxyEnabled.value = true
     proxyAddress.value = value.network.proxyURL
   }
+})
+watch(() => props.requestedTab?.seq, () => {
+  const target = props.requestedTab?.tab
+  if (target && tabs.includes(target)) selectTab(target)
 })
 watch(() => props.active, active => {
   if (!active) {
