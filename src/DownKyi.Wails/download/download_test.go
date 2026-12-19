@@ -174,6 +174,11 @@ func TestDownloadDASH(t *testing.T) {
 				return nil, fmt.Errorf("missing video query or signature")
 			}
 			return fixtureResponse(http.StatusOK, []byte(`{"code":0,"data":{"bvid":"BV17x411w7KC","title":"示例视频","tname":"动画","pubdate":1700000000,"owner":{"mid":42,"name":"示例 UP 主","face":"//example.com/avatar.png"},"stat":{"view":150,"danmaku":0},"pages":[{"cid":101,"page":1},{"cid":102,"page":2,"part":"继续"}]}}`)), nil
+		case "/x/player/wbi/v2":
+			if req.URL.Query().Get("cid") != "102" {
+				return nil, fmt.Errorf("subtitle request for wrong episode")
+			}
+			return fixtureResponse(http.StatusOK, []byte(`{"code":0,"data":{"subtitle":{"subtitles":[{"lan":"zh-CN","subtitle_url":"https://media.invalid/caption"}]}}}`)), nil
 		case "/x/player/wbi/playurl":
 			if req.URL.Query().Get("cid") != "102" || req.URL.Query().Get("w_rid") == "" {
 				return nil, fmt.Errorf("missing selected part or signature")
@@ -195,6 +200,8 @@ func TestDownloadDASH(t *testing.T) {
 			return fixtureResponse(http.StatusOK, video), nil
 		case "/audio":
 			return fixtureResponse(http.StatusOK, audio), nil
+		case "/caption":
+			return fixtureResponse(http.StatusOK, []byte(`{"body":[{"from":0.02,"to":0.22,"content":"第二集字幕"}]}`)), nil
 		}
 		return nil, fmt.Errorf("unexpected media path %q", req.URL.Path)
 	})
@@ -236,6 +243,34 @@ func TestDownloadDASH(t *testing.T) {
 		if err != nil || filepath.Ext(res.Path) != item.ext || strings.Join(strings.Fields(string(tracks)), ",") != item.tracks {
 			t.Fatalf("output %s tracks %q: %v", res.Path, tracks, err)
 		}
+	}
+	for _, container := range []string{"mkv", "mp4"} {
+		t.Run("subtitle-"+container, func(t *testing.T) {
+			req := request
+			req.Directory, req.Container = t.TempDir(), container
+			req.Attachments = AttachmentOptions{Subtitle: "srt", EmbedSubtitle: true}
+			res, err := service.Download(ctx, req, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			source := res.Path
+			if container == "mp4" {
+				if len(res.Attachments) != 1 || !strings.HasSuffix(res.Attachments[0], ".zh-CN.srt") {
+					t.Fatalf("expected one external subtitle, got %v", res.Attachments)
+				}
+				tracks, err := exec.CommandContext(ctx, "ffprobe", "-v", "error", "-select_streams", "s", "-show_entries", "stream=index", "-of", "csv=p=0", res.Path).CombinedOutput()
+				if err != nil || len(bytes.TrimSpace(tracks)) != 0 {
+					t.Fatalf("expected MP4 without embedded subtitles: %v, %s", err, tracks)
+				}
+				source = res.Attachments[0]
+			} else if len(res.Attachments) != 0 {
+				t.Fatalf("embedded subtitle also published separately: %v", res.Attachments)
+			}
+			text, err := exec.CommandContext(ctx, "ffmpeg", "-nostdin", "-v", "error", "-i", source, "-map", "0:s:0", "-f", "srt", "-").CombinedOutput()
+			if err != nil || !bytes.Contains(text, []byte("第二集字幕")) {
+				t.Fatalf("read %s subtitle: %v, %s", container, err, text)
+			}
+		})
 	}
 	work := t.TempDir()
 	request.FFmpegPath = filepath.Join(work, "missing-ffmpeg")
