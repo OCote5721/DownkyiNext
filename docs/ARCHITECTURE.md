@@ -52,4 +52,4 @@ Go 测试覆盖输入和 WBI、DASH 备用地址、续传校验、同名保护�
 
 日常构建只交付 `release/DownKyiNext-Wails.app`，不再创建版本子目录。Windows 仅在实机测试或准备发布时构建。同一批 Wails 交付的 macOS 与 Windows 成品共用产品版本和 Build 号。发布前在 [build/version.json](../src/DownKyi.Wails/build/version.json) 分配下一个 Build 号，跨产品版本继续递增。本地开发和未交付的重试沿用当前配置。打包任务从同一份信息生成 macOS 包版本和 Windows 文件版本，「关于」也读取这份信息。
 
-在 `release/BUILD_INFO.md` 记录平台、版本、Build 号、Git 提交、工作区状态和实际验证结果。旧交付成品可移入 `archive/`。Git 以 [重要节点标签](../AGENTS.md#git-工作流程)标记可回溯的源码基线。
+在 `release/BUILD_INFO.md` 记录平台、版本、Build 号、Git 提交、工作区状态和实际验证结果。递增 Build 交付前，先将上一批全部 Wails 成品和构建记录移入 `archive/wails-build<N>/`，修正记录中的相对链接，再替换 `release/` 中的成品，并在新构建记录中链接上一批归档。同一 Build 微调复打时直接覆盖，Swift 对照版始终保留。Git 以 [重要节点标签](../AGENTS.md#git-工作流程)标记可回溯的源码基线。

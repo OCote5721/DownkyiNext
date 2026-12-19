@@ -4,7 +4,7 @@
 
 原生版开发基线及 Windows 同步状态见 [功能进度](NATIVE_SYNC_LOG.md#功能进度)。同步时可用 [界面验收](../UI_STYLE.md#界面验收)核对导航、表单和构建渠道。公开 Beta 的版本约定见 [版本与构建号](NATIVE_ARCHITECTURE.md#版本与构建号)。
 
-当前用户反馈按 [待办](../../待办.md) 的编号跟踪。macOS 已完成第 1～15 项，各项标注对应构建。Windows 对齐状态见相应同步记录。
+原生版的 15 项用户反馈在 macOS 上均已完成。前 12 项见 [SYNC12](NATIVE_SYNC_LOG.md#sync12) 至 [SYNC16](NATIVE_SYNC_LOG.md#sync16)，最后 3 项队列操作见 [SYNC19](NATIVE_SYNC_LOG.md#sync19)。各节同时记录 Windows 验证情况。
 
 ## Wails 迁移
 
@@ -39,12 +39,12 @@
 | [SYNC10](NATIVE_SYNC_LOG.md#sync10) · 失败任务单项移除 | Windows 单项移除通过 WinUI 冒烟测试 | [失败任务操作](../SPEC.md#任务和成品) |
 | [SYNC11](NATIVE_SYNC_LOG.md#sync11) · 外部 Aria2 交替暂停 | Windows 已通过队列总量测试及独立引擎暂停恢复 | [复现与验证](NATIVE_SYNC_LOG.md#sync11) |
 | [SYNC12](NATIVE_SYNC_LOG.md#sync12) · 外部 Aria2 提前计算下载总量 | Windows 队列测试覆盖提前估算和实际长度修正 | [验证记录](NATIVE_SYNC_LOG.md#sync12) |
-| [SYNC13](NATIVE_SYNC_LOG.md#sync13) · 队列操作、重复提醒、主题与辅助页导航 | macOS Build 42，Windows 按功能跟踪 | [用户反馈](../../待办.md) · [界面验收](../UI_STYLE.md#界面验收) |
+| [SYNC13](NATIVE_SYNC_LOG.md#sync13) · 队列操作、重复提醒、主题与辅助页导航 | macOS Build 42，Windows 按功能跟踪 | [界面验收](../UI_STYLE.md#界面验收) |
 | [SYNC14](NATIVE_SYNC_LOG.md#sync14) · 辅助页标题栏胶囊尺寸 | macOS Build 43 | [主窗口导航](../UI_STYLE.md#主窗口导航) |
 | [SYNC15](NATIVE_SYNC_LOG.md#sync15) · 退出保护、复用 WBI 签名素材和后台扫描 | macOS Build 44，Windows 按功能跟踪 | 同一会话内复用 `/nav`，各分集独立签名。验证队列保存失败、三分集共用请求、登录和退出登录、缓存过期及签名失效。 |
 | [SYNC16](NATIVE_SYNC_LOG.md#sync16) · 退出提示样式和保存任务总量 | Windows 队列测试验证恢复总量和续传修正 | 暂停重开时恢复已知总量，按续传的新测量修正。 |
 | [SYNC17](NATIVE_SYNC_LOG.md#sync17) · 外部 Aria2 取消确认和 FFmpeg 停止超时 | Windows 通过独立引擎取消与阻塞混流退出测试 | RPC 失联时保留任务供重试，混流子进程卡住时仍能保存队列并退出。 |
 | [SYNC18](NATIVE_SYNC_LOG.md#sync18) · 同卷硬链接与跨卷直接混流 | macOS Build 47，Windows 源码已同步 | 两端保留同名保护、旧成品恢复与成功后的中转清理。 |
-| [SYNC19](NATIVE_SYNC_LOG.md#sync19) · 队列写入、成品恢复及队列操作 | Windows 队列操作及附件恢复测试通过，卷重新挂载待验收 | [待办第 13～15 项](../../待办.md#后续反馈) |
+| [SYNC19](NATIVE_SYNC_LOG.md#sync19) · 队列写入、成品恢复及队列操作 | Windows 队列操作及附件恢复测试通过，卷重新挂载待验收 | 批量取消确认、换目录重试、分阶段进度 |
 | Windows 托盘菜单 | Win32 原生弹出和 Esc 关闭通过，Explorer 实机待验收 | [托盘菜单计划](plans/2026-12-02-windows-tray.md) |
 | 共用协议和下载场景测试数据 | 首批已接入两端，Swift 和 C# 的核心测试均已通过 | [成品恢复和同名冲突样本](../../tests/fixtures/media-publication.json) · [Windows 验证](NATIVE_SYNC_LOG.md#sync11) |

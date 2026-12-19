@@ -11,7 +11,7 @@
 
 - [架构](docs/ARCHITECTURE.md)记录入口和数据流，[规格](docs/SPEC.md)记录产品行为，[界面规范](docs/UI_STYLE.md)记录交互和验收条件。行为或结构改变时同步相应文档。
 - [CHANGELOG.md](CHANGELOG.md)是唯一日常变更日志。未交付改动放在「未发布」，交付时归入对应 Build。共用改动只写一次，平台差异按需注明。
-- [开发计划](docs/PLANS.md)只列待实现和待验收项。[待办](待办.md)保留反馈及历史记录。[原生版资料](docs/history/README.md)仅供查阅，不追加 SYNC 编号。
+- [开发计划](docs/PLANS.md)只列待实现和待验收项。[原生版资料](docs/history/README.md)仅供查阅，不追加 SYNC 编号。
 - [测试样本](tests/fixtures/)使用示例账号和密钥。[界面参考](tests/ui-reference/)中的原始截图可能含个人路径，保留在本机。
 - `tmp/` 存放构建中间文件和测试产物，`release/` 存放当前交付和构建记录。[archive/](archive/README.md) 中除索引和 WinUI 3 工程外的资料只在本机保存。
 
