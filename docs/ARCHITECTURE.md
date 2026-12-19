@@ -8,7 +8,7 @@
 | --- | --- |
 | `main.go` | 组合服务、创建应用窗口和系统入口，处理关闭窗口和显式退出。 |
 | `tray.go` | 汇总运行任务数与速度。两端共用显示、导航和退出命令，前端保留弹窗保护，退出走队列保存流程。 |
-| `tray_darwin.go`、`tray_darwin.m` | AppKit 管理菜单栏图标与原生菜单。合并队列事件，主线程更新工具提示与任务数。 |
+| `tray_darwin.go`、`tray_darwin.m` | AppKit 管理菜单栏图标与原生菜单。右击或 Control 点击按下时将菜单挂到 NSStatusItem，由系统定位，关闭后解除关联以恢复左击。合并队列事件，主线程更新工具提示与任务数。 |
 | `tray_windows.go` | 保留 Win32 通知图标和备用菜单。独立 WebView2 窗口通过 `/?tray` 仅加载 TrayMenu，接收主题、字体和运行任务数。Go 校验动作来源并复用主窗口导航和退出流程。 |
 | `frontend/src/App.vue` | 顶部导航，订阅队列变更并将快照传给页面。 |
 | `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
