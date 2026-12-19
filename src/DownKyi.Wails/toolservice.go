@@ -126,7 +126,7 @@ func (s *DesktopService) ChooseToolTarget(ctx context.Context, action, source, o
 	}
 	return s.app.Dialog.SaveFile().AttachToWindow(s.window).
 		SetDirectory(filepath.Dir(source)).
-		SetFilename(name + "-" + suffix + extension).
+		SetFilename(name+"-"+suffix+extension).
 		AddFilter(label, "*"+extension).
 		AddFilter("所有文件", "*.*").
 		PromptForSingleSelection()
@@ -389,8 +389,8 @@ func (s *DesktopService) ClearToolQueue() ToolQueueSnapshot {
 	return s.toolQueue().ClearQueued()
 }
 
-func (s *DesktopService) ClearToolNotice() ToolQueueSnapshot {
-	return s.toolQueue().ClearNotice()
+func (s *DesktopService) DismissToolError(message string) ToolQueueSnapshot {
+	return s.toolQueue().dismissError(message)
 }
 
 func (s *DesktopService) OpenToolResult(path string, reveal bool) error {
@@ -419,20 +419,23 @@ type queuedToolJob struct {
 type toolRunner func(ctx context.Context, job queuedToolJob, onProgress func(float64)) error
 
 type toolQueue struct {
-	mu          sync.Mutex
-	onChange    func()
-	runner      toolRunner
-	nextID      int
-	running     bool
-	index       int
-	total       int
-	current     *ToolTaskView
-	cancelCurr  context.CancelFunc
-	pending     []queuedToolJob
-	lastDone    *ToolCompletion
-	lastError   string
-	completed   map[string]struct{}
-	shuttingDwn bool
+	mu           sync.Mutex
+	onChange     func()
+	runner       toolRunner
+	nextID       int
+	running      bool
+	index        int
+	total        int
+	current      *ToolTaskView
+	cancelCurr   context.CancelFunc
+	pending      []queuedToolJob
+	lastDone     *ToolCompletion
+	lastError    string
+	completed    map[string]struct{}
+	shuttingDwn  bool
+	workers      sync.WaitGroup
+	afterSuccess func()
+	interrupted  bool
 }
 
 func newToolQueue(onChange func()) *toolQueue {
@@ -524,12 +527,13 @@ func (q *toolQueue) Enqueue(request ToolRequest) (ToolQueueSnapshot, error) {
 	if !q.running && len(q.pending) == 0 {
 		q.index = 0
 		q.total = 0
+		q.interrupted = false
 	}
 	q.total++
 	q.pending = append(q.pending, job)
-	q.lastError = ""
 	startWorker := !q.running
 	if startWorker {
+		q.workers.Add(1)
 		q.running = true
 	}
 	snap := q.snapshotLocked()
@@ -544,6 +548,9 @@ func (q *toolQueue) Enqueue(request ToolRequest) (ToolQueueSnapshot, error) {
 func (q *toolQueue) CancelCurrent() ToolQueueSnapshot {
 	q.mu.Lock()
 	cancel := q.cancelCurr
+	if cancel != nil {
+		q.interrupted = true
+	}
 	snap := q.snapshotLocked()
 	q.mu.Unlock()
 	if cancel != nil {
@@ -556,6 +563,7 @@ func (q *toolQueue) ClearQueued() ToolQueueSnapshot {
 	q.mu.Lock()
 	dropped := len(q.pending)
 	if dropped > 0 {
+		q.interrupted = true
 		q.pending = nil
 		q.total -= dropped
 		if q.total < q.index {
@@ -570,11 +578,12 @@ func (q *toolQueue) ClearQueued() ToolQueueSnapshot {
 	return snap
 }
 
-func (q *toolQueue) ClearNotice() ToolQueueSnapshot {
+func (q *toolQueue) dismissError(message string) ToolQueueSnapshot {
 	q.mu.Lock()
-	changed := q.lastError != "" || q.lastDone != nil
-	q.lastError = ""
-	q.lastDone = nil
+	changed := message != "" && q.lastError == message
+	if changed {
+		q.lastError = ""
+	}
 	snap := q.snapshotLocked()
 	q.mu.Unlock()
 	if changed {
@@ -583,18 +592,8 @@ func (q *toolQueue) ClearNotice() ToolQueueSnapshot {
 	return snap
 }
 
-func (q *toolQueue) Shutdown() {
-	q.mu.Lock()
-	q.shuttingDwn = true
-	q.pending = nil
-	cancel := q.cancelCurr
-	q.mu.Unlock()
-	if cancel != nil {
-		cancel()
-	}
-}
-
 func (q *toolQueue) worker() {
+	defer q.workers.Done()
 	for {
 		q.mu.Lock()
 		if q.shuttingDwn || len(q.pending) == 0 {
@@ -603,7 +602,13 @@ func (q *toolQueue) worker() {
 			q.cancelCurr = nil
 			q.index = 0
 			q.total = 0
+			after := q.afterSuccess
+			q.afterSuccess = nil
+			ok := !q.shuttingDwn && !q.interrupted
 			q.mu.Unlock()
+			if ok && after != nil {
+				go after()
+			}
 			q.emit()
 			return
 		}
@@ -640,6 +645,7 @@ func (q *toolQueue) worker() {
 			q.mu.Unlock()
 			q.emit()
 		})
+		wasCancelled := ctx.Err() != nil
 		cancel()
 
 		q.mu.Lock()
@@ -652,9 +658,15 @@ func (q *toolQueue) worker() {
 				Target:    target,
 				Available: resultExists(target),
 			}
-			q.lastError = ""
-		} else if ctx.Err() == nil {
-			q.lastError = err.Error()
+		} else {
+			q.interrupted = true
+			if !wasCancelled && !errors.Is(err, context.Canceled) {
+				message := fmt.Sprintf("%s「%s」失败：%v", job.label, filepath.Base(job.request.First), err)
+				if q.lastError != "" {
+					message = q.lastError + "\n" + message
+				}
+				q.lastError = message
+			}
 		}
 		q.mu.Unlock()
 		q.emit()
@@ -699,7 +711,25 @@ func runFFmpegToolJob(ctx context.Context, job queuedToolJob, onProgress func(fl
 		if detail == "" {
 			detail = err.Error()
 		}
+		if strings.Contains(detail, "matches no streams") {
+			switch job.request.Action {
+			case "audio":
+				return errors.New("文件中没有可提取的音轨")
+			case "video":
+				return errors.New("文件中没有可提取的视频轨")
+			case "subtitle":
+				return errors.New("未找到所选字幕轨，请检查字幕轨编号")
+			case "mux":
+				return errors.New("未找到混流所需的视频、音频或字幕轨，请检查输入文件")
+			}
+		}
+		if strings.Contains(detail, "Invalid data found when processing input") || strings.Contains(detail, "moov atom not found") {
+			return errors.New("无法读取媒体文件，文件可能损坏或格式不受支持")
+		}
 		return fmt.Errorf("FFmpeg 处理失败：%s", detail)
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	if duration > 0 {
 		onProgress(1)

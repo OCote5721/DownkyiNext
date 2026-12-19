@@ -107,6 +107,7 @@ type Queue struct {
 	onChange    func()
 	onDrained   func()
 	drainFailed bool
+	drained     bool // A successful batch may be waiting for the toolbox to finish.
 }
 
 func DefaultSettings() Settings {
@@ -266,6 +267,9 @@ func (q *Queue) SaveSettings(settings Settings) error {
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if q.closing {
+		return errors.New("队列正在关闭")
+	}
 	next := q.state
 	next.Settings = settings
 	if err := q.commit(next); err != nil {
@@ -471,6 +475,12 @@ func (q *Queue) run(ctx context.Context, job Job) {
 		}
 		if commitErr := q.commit(next); commitErr != nil {
 			q.drainFailed = true
+			// Keep the resumable state for the final close write or a user retry.
+			if q.closing && entry.Status == Paused {
+				q.state.Jobs[i] = *entry
+				q.changed()
+				return
+			}
 			failed := &q.state.Jobs[i]
 			failed.Status, failed.Stage, failed.Speed, failed.Error = Failed, "", 0, commitErr.Error()
 			if worker.after == Canceled && job.Request.External.Endpoint != "" && err != nil {
@@ -488,6 +498,7 @@ func (q *Queue) run(ctx context.Context, job Job) {
 			!slices.ContainsFunc(q.state.Jobs, func(job Job) bool {
 				return slices.Contains([]string{Waiting, Running, Paused, stopping, cancelPending}, job.Status)
 			}) {
+			q.drained = true
 			go q.onDrained()
 		}
 		return
@@ -556,8 +567,25 @@ func (q *Queue) progress(id string, progress download.Progress) {
 	}
 }
 
+// CloseIfDrained rechecks the original completion under the same lock that
+// prevents new work. A delayed automatic exit must never pause a new batch.
+func (q *Queue) CloseIfDrained() (bool, error) {
+	q.mu.Lock()
+	if !q.drained || q.closing || q.drainFailed || !q.state.Settings.QuitWhenDone {
+		q.mu.Unlock()
+		return false, nil
+	}
+	return true, q.closeLocked()
+}
+
 func (q *Queue) Close() error {
 	q.mu.Lock()
+	return q.closeLocked()
+}
+
+// Takes ownership of q.mu and releases it before waiting for workers.
+func (q *Queue) closeLocked() error {
+	q.drained = false
 	q.closing = true
 	for i := range q.state.Jobs {
 		job := &q.state.Jobs[i]
@@ -634,6 +662,11 @@ func (q *Queue) commit(next Snapshot) error {
 		return errors.New(q.state.Error)
 	}
 	next.Revision, next.Error = q.state.Revision, ""
+	if q.drained && (!next.Settings.QuitWhenDone || slices.ContainsFunc(next.Jobs, func(job Job) bool {
+		return job.Status == Waiting || job.Status == Running || job.Status == Paused || job.Status == stopping || job.Status == cancelPending
+	})) {
+		q.drained = false
+	}
 	q.state = next
 	q.hasSaved = true
 	q.lastSave = time.Now()

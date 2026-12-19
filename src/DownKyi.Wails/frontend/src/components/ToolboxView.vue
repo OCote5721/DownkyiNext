@@ -292,7 +292,7 @@ async function enqueueMedia() {
       : (action.value === 'mux' || action.value === 'video' ? container.value : '')
     const target = await DesktopService.ChooseToolTarget(action.value, first.value, option, props.ffmpegPath)
     if (!target) return
-    queueState.value = await DesktopService.EnqueueToolMedia({
+    await DesktopService.EnqueueToolMedia({
       action: action.value,
       first: first.value,
       second: action.value === 'mux' ? second.value : '',
@@ -304,6 +304,7 @@ async function enqueueMedia() {
       format: action.value === 'subtitle' ? subtitleFormat.value : '',
       container: action.value === 'mux' || action.value === 'video' ? container.value : '',
     })
+    await refreshQueue()
   } catch (err) {
     submitError.value = messageOf(err)
   } finally {
@@ -311,18 +312,30 @@ async function enqueueMedia() {
   }
 }
 
+let snapshotRequest = 0
 async function refreshQueue() {
+  const request = ++snapshotRequest
   try {
-    queueState.value = await DesktopService.ToolQueueSnapshot()
+    const snapshot = await DesktopService.ToolQueueSnapshot()
+    if (request === snapshotRequest) queueState.value = snapshot
   } catch { /* Keep last known snapshot. */ }
 }
 
 async function cancelCurrent() {
-  try { queueState.value = await DesktopService.CancelToolCurrent() } catch (err) { submitError.value = messageOf(err) }
+  try { await DesktopService.CancelToolCurrent(); await refreshQueue() } catch (err) { submitError.value = messageOf(err) }
 }
 
 async function clearQueued() {
-  try { queueState.value = await DesktopService.ClearToolQueue() } catch (err) { submitError.value = messageOf(err) }
+  try { await DesktopService.ClearToolQueue(); await refreshQueue() } catch (err) { submitError.value = messageOf(err) }
+}
+
+async function dismissError() {
+  const message = queueState.value.lastError
+  if (!message) return
+  try {
+    await DesktopService.DismissToolError(message)
+    await refreshQueue()
+  } catch (err) { submitError.value = messageOf(err) }
 }
 
 async function openCompleted(reveal: boolean) {
@@ -519,7 +532,11 @@ onUnmounted(() => {
       </div>
 
       <div v-if="submitError || queueState.lastError || queueState.lastCompleted" ref="mediaResult" class="media-result-area">
-        <SettingStatus v-if="submitError || queueState.lastError" :status="{ error: true, message: submitError || queueState.lastError || '' }" />
+        <SettingStatus v-if="submitError" :status="{ error: true, message: submitError }" />
+        <div v-if="queueState.lastError" class="tool-errors">
+          <SettingStatus :status="{ error: true, message: queueState.lastError }" />
+          <button type="button" @click="dismissError">关闭提示</button>
+        </div>
         <div v-if="queueState.lastCompleted" class="completed-bar" role="status">
           <div class="completed-info">
             <SettingStatus :status="{ message: `${queueState.lastCompleted.label}完成：${basename(queueState.lastCompleted.target)}` }" :title="queueState.lastCompleted.target" />
@@ -672,6 +689,9 @@ onUnmounted(() => {
 @media (prefers-reduced-motion: no-preference) {
   .tool-queue-card .progress:not(.indeterminate) span { transition: width 160ms linear; }
 }
+.tool-errors { display: flex; align-items: start; gap: 8px; }
+.tool-errors :deep(.field-status) { min-width: 0; flex: 1; max-height: 140px; overflow: auto; align-items: start; white-space: pre-wrap; }
+.tool-errors button { flex: none; margin-top: 4px; }
 .media-result-area { margin-top: 8px; display: grid; gap: 6px; }
 .completed-bar {
   display: flex;

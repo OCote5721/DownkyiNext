@@ -19,15 +19,15 @@ import (
 // DesktopService is the bridge between Vue and the desktop services. Wails
 // generates TypeScript bindings from the exported methods below.
 type DesktopService struct {
-	app       *application.App
-	window    *application.WebviewWindow
-	trayPopup *application.WebviewWindow
-	downloads *download.Service
-	jobs      *queue.Queue
-	tools     *toolQueue
-	forceQuit func()
-	profile   string
-	mica      bool
+	app         *application.App
+	window      *application.WebviewWindow
+	trayPopup   *application.WebviewWindow
+	downloads   *download.Service
+	jobs        *queue.Queue
+	tools       *toolQueue
+	confirmQuit func()
+	profile     string
+	mica        bool
 }
 
 // InstalledFonts returns family names only, never local font paths.
@@ -242,11 +242,10 @@ func (s *DesktopService) WindowAction(action string) {
 		s.window.Hide()
 	case "quit":
 		s.app.Quit()
-	case "force-quit":
-		if s.forceQuit != nil {
-			s.forceQuit()
+	case "confirm-quit":
+		if s.confirmQuit != nil {
+			s.confirmQuit()
 		}
-		s.app.Quit()
 	}
 }
 

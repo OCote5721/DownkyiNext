@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sync/atomic"
 
 	"downkyinext.local/app/download"
 	"downkyinext.local/app/queue"
@@ -64,13 +63,8 @@ func main() {
 	downloads.ConfigureNetwork(jobs.Snapshot().Settings.Network)
 	desktop := &DesktopService{downloads: downloads, jobs: jobs, profile: profile}
 	var window *application.WebviewWindow
-	var quitAnyway atomic.Bool
-	desktop.forceQuit = func() {
-		quitAnyway.Store(true)
-		if desktop.tools != nil {
-			desktop.tools.Shutdown()
-		}
-	}
+	exit := &exitCoordinator{jobs: jobs}
+	desktop.confirmQuit = func() { exit.request(confirmedExit) }
 	showWindow := func() {
 		if window != nil {
 			window.Show()
@@ -94,42 +88,7 @@ func main() {
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: fmt.Sprintf("org.downkyi.next.wails.profile%x", profileID[:8]), OnSecondInstanceLaunch: func(application.SecondInstanceData) { showWindow() },
 		},
-		ShouldQuit: func() bool {
-			if quitAnyway.Load() {
-				if desktop.tools != nil {
-					desktop.tools.Shutdown()
-				}
-				return true
-			}
-			if desktop.tools != nil && desktop.tools.HasActive() {
-				go func() {
-					dialog := desktop.app.Dialog.Warning().SetTitle("工具箱有媒体任务正在处理").SetMessage("退出应用会取消当前处理并清空等待队列。")
-					dialog.AddButton("留在应用").SetAsDefault().SetAsCancel().OnClick(showWindow)
-					dialog.AddButton("取消并退出").OnClick(func() {
-						quitAnyway.Store(true)
-						desktop.tools.Shutdown()
-						go desktop.app.Quit()
-					})
-					dialog.Show()
-				}()
-				return false
-			}
-			if err := jobs.Close(); err != nil {
-				jobs.Reopen()
-				go func() {
-					dialog := desktop.app.Dialog.Warning().SetTitle("无法保存下载队列").SetMessage(err.Error())
-					dialog.AddButton("重试").SetAsDefault().OnClick(func() { go desktop.app.Quit() })
-					dialog.AddButton("留在应用").SetAsCancel().OnClick(showWindow)
-					dialog.AddButton("仍然退出").OnClick(func() { quitAnyway.Store(true); go desktop.app.Quit() })
-					dialog.Show()
-				}()
-				return false
-			}
-			if desktop.tools != nil {
-				desktop.tools.Shutdown()
-			}
-			return true
-		},
+		ShouldQuit: exit.shouldQuit,
 	})
 	theme := jobs.Snapshot().Settings.Theme
 	options := application.WebviewWindowOptions{
@@ -150,11 +109,11 @@ func main() {
 	desktop.tools = newToolQueue(func() { app.Event.Emit("toolbox:changed") })
 	downloads.SetOnAccountExpired(func() { app.Event.Emit("account:changed") })
 	jobs.SetOnChange(func() { app.Event.Emit("downloads:changed") })
-	jobs.SetOnDrained(func() {
-		if desktop.tools == nil || !desktop.tools.HasActive() {
-			app.Quit()
-		}
-	})
+	exit.tools = desktop.tools
+	exit.quit = app.Quit
+	exit.show = showWindow
+	exit.installDialogs(app)
+	jobs.SetOnDrained(func() { exit.request(automaticExit) })
 	window.OnWindowEvent(events.Common.WindowFocus, func(*application.WindowEvent) {
 		app.Event.Emit("queue:check-files")
 		app.Event.Emit("toolbox:changed")

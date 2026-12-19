@@ -97,8 +97,10 @@ function chooseToolbarItem(index: number) {
   toolbarItems[index]?.run()
 }
 const quitHint = ref(false)
+const holdDuration = 1200
+const quitDetail = ref('')
+const downloadActive = computed(() => snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status)))
 let holdQuit: ReturnType<typeof setTimeout> | undefined
-let hideQuitHint: ReturnType<typeof setTimeout> | undefined
 const theme = computed(() => snapshot.value?.settings.theme ?? 'system')
 let unsubscribe: Array<() => void> = []
 let accountRequest = 0
@@ -205,10 +207,12 @@ function openSettingsSection(tab: '常规' | '网络' | '视频' | '弹幕' | '�
   navigate('settings')
 }
 
+let toolRequest = 0
 async function refreshToolQueueState() {
+  const request = ++toolRequest
   try {
     const state = await DesktopService.ToolQueueSnapshot()
-    toolQueueActive.value = Boolean(state?.active)
+    if (request === toolRequest) toolQueueActive.value = Boolean(state?.active)
   } catch { /* Keep the last known toolbox queue state. */ }
 }
 
@@ -254,20 +258,27 @@ function shortcuts(event: KeyboardEvent) {
   if (key === 'w') { event.preventDefault(); void DesktopService.WindowAction('close') }
   if (key !== 'q') return
   event.preventDefault()
-  if (event.repeat) return
-  if (!toolQueueActive.value && !snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status))) {
+  if (event.repeat || holdQuit !== undefined) return
+  if (!toolQueueActive.value && !downloadActive.value) {
     void DesktopService.WindowAction('quit')
     return
   }
-  clearTimeout(hideQuitHint)
+  quitDetail.value = toolQueueActive.value
+    ? (downloadActive.value ? '下载将暂停并保存，媒体任务将取消' : '当前及等待中的媒体任务将取消')
+    : '下载将暂停并保存进度'
   quitHint.value = true
-  holdQuit = setTimeout(() => { quitHint.value = false; void DesktopService.WindowAction('force-quit') }, 1200)
+  holdQuit = setTimeout(() => {
+    holdQuit = undefined
+    quitHint.value = false
+    void DesktopService.WindowAction('confirm-quit')
+  }, holdDuration)
 }
 
 function releaseQuit(event?: KeyboardEvent) {
   if (event && !['q', 'meta'].includes(event.key.toLowerCase())) return
   clearTimeout(holdQuit)
-  if (quitHint.value) hideQuitHint = setTimeout(() => { quitHint.value = false }, 450)
+  holdQuit = undefined
+  quitHint.value = false
 }
 
 onMounted(async () => {
@@ -312,7 +323,6 @@ onUnmounted(() => {
   window.removeEventListener('blur', lostFocus)
   window.removeEventListener('focus', checkAccountOnFocus)
   clearTimeout(holdQuit)
-  clearTimeout(hideQuitHint)
 })
 </script>
 
@@ -380,7 +390,12 @@ onUnmounted(() => {
     </main>
     <LoginDialog v-if="showLogin" @close="showLogin = false" />
     <Transition name="quit-hint">
-      <div v-if="quitHint" class="quit-hint" role="status"><strong>按住 ⌘Q 以退出</strong><span>有任务正在进行</span></div>
+      <div v-if="quitHint" class="quit-hint" role="status" :style="{ '--hold-time': holdDuration + 'ms' }">
+        <div class="quit-command">按住 <kbd>⌘</kbd><kbd>Q</kbd> 退出</div>
+        <span>{{ quitDetail }}</span>
+        <div class="quit-progress" aria-hidden="true"></div>
+        <small>松开即可取消</small>
+      </div>
     </Transition>
   </div>
 </template>

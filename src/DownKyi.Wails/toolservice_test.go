@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -278,5 +279,44 @@ func TestToolQueueSerialCancelAndClear(t *testing.T) {
 	defer mu.Unlock()
 	if !slices.Equal(completedTargets, []string{"second.mkv", "third.mkv"}) {
 		t.Fatalf("unexpected completed order: %v", completedTargets)
+	}
+}
+
+func TestToolQueueFFmpeg(t *testing.T) {
+	ff, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Skip("ffmpeg unavailable")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "silent.mp4")
+	if out, err := exec.Command(ff, "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=blue:s=64x64:d=0.25", "-an", "-c:v", "mpeg4", src).CombinedOutput(); err != nil {
+		t.Fatalf("generate sample: %v %s", err, out)
+	}
+	for _, tc := range []struct{ action, source, target, want string }{
+		{"video", src, "video.mkv", ""},
+		{"audio", src, "audio.m4a", "没有可提取的音轨"},
+		{"subtitle", src, "subtitle.srt", "未找到所选字幕轨"},
+		{"video", createTempFile(t, dir, "broken.mp4"), "broken.mkv", "无法读取媒体文件"},
+	} {
+		t.Run(tc.target, func(t *testing.T) {
+			q := newToolQueue(nil)
+			target := filepath.Join(dir, tc.target)
+			if _, err := q.Enqueue(ToolRequest{Action: tc.action, First: tc.source, Target: target, FFmpegPath: ff}); err != nil {
+				t.Fatal(err)
+			}
+			q.workers.Wait()
+			s := q.Snapshot()
+			fi, err := os.Stat(target)
+			if tc.want == "" {
+				if err != nil || fi.Size() == 0 || s.LastCompleted == nil || s.LastError != "" {
+					t.Fatalf("output %v, snapshot %+v", err, s)
+				}
+			} else if !os.IsNotExist(err) || s.LastCompleted != nil || !strings.Contains(s.LastError, tc.want) {
+				t.Fatalf("output %v, snapshot %+v", err, s)
+			}
+			if paths, _ := filepath.Glob(filepath.Join(dir, ".downkyi-tool-*")); len(paths) > 0 {
+				t.Fatalf("temporary output %v", paths)
+			}
+		})
 	}
 }
