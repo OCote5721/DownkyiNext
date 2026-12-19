@@ -324,14 +324,29 @@ func outputFormat(content, container string) (string, string) {
 // PreviewName uses the same sanitization, truncation and extension as publication.
 // Attachment suffixes depend on the tracks available for a real episode.
 func PreviewName(pattern, content, container string) string {
-	part := Part{Page: 2, Title: "海边日出", CID: 987654}
-	video := Video{Title: "旅行日记", BVID: "BV1xx411c7mD", AID: 123456,
+	// Keep the ss28324 example offline, including the site's episode label.
+	part := Part{Page: 2, Title: "2 · 抢夺四魂之玉的妖怪", CID: 126446040,
+		Episode: 289987, BVID: "BV18Q4y1v7Ra", AID: 719339486}
+	video := Video{Title: "犬夜叉", Kind: "season", Reference: "ss28324",
 		Parts: []Part{{Page: 1}, part}}
 	_, ext := outputFormat(content, container)
 	return outputNameFor(video, part, strings.TrimSpace(pattern)) + ext
 }
 
 func outputNameFor(video Video, part Part, pattern string) string {
+	if part.Episode > 0 && video.Kind != "course" {
+		if part.BVID != "" {
+			video.BVID = part.BVID
+		}
+		if part.AID > 0 {
+			video.AID = part.AID
+		}
+		part.Title = strings.TrimPrefix(part.Title, strconv.Itoa(part.Page)+" · ")
+	}
+	return formatOutputName(video, part, pattern)
+}
+
+func formatOutputName(video Video, part Part, pattern string) string {
 	id := video.Source()
 	if part.Episode > 0 {
 		id = fmt.Sprintf("ep%d", part.Episode)
@@ -381,7 +396,11 @@ func ExistingParts(video Video, dir, pattern string, pages []int) ([]int, error)
 		if err != nil {
 			continue
 		}
-		current, fallback := outputNameFor(video, part, pattern), outputNameFor(video, part, "")
+		names := []string{outputNameFor(video, part, pattern), outputNameFor(video, part, "")}
+		if part.Episode > 0 && video.Kind != "course" {
+			// Build 42 and earlier used the unmodified title and season-level IDs.
+			names = append(names, formatOutputName(video, part, pattern), formatOutputName(video, part, ""))
+		}
 		for _, entry := range entries {
 			if entry.IsDir() {
 				continue
@@ -391,7 +410,7 @@ func ExistingParts(video Video, dir, pattern string, pages []int) ([]int, error)
 				continue
 			}
 			stem := strings.TrimSuffix(entry.Name(), filepath.Ext(entry.Name()))
-			if publishedNameMatches(stem, current) || publishedNameMatches(stem, fallback) {
+			if slices.ContainsFunc(names, func(name string) bool { return publishedNameMatches(stem, name) }) {
 				duplicates = append(duplicates, page)
 				break
 			}
