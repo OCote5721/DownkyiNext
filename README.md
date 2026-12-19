@@ -26,9 +26,13 @@ Wails 两端共用业务逻辑和页面布局。macOS 参考 SwiftUI，Windows �
 
 ## 可选的 OneDrive 备份
 
-使用 Python 3.9+ 和 FreeFileSync 14.14。每台设备在仓库根目录执行一次 `python3 scripts/sync_cloud.py --configure "<云盘中的 DownkyiNext 目录>"`，Windows 可将 `python3` 换成 `py -3`。这会重建本机的 `DownkyiNext.ffs_gui`、`DownkyiNext.ffs_batch` 和离线备份，不会启动同步。两端使用同一份云盘项目，保留原目录结构。首次运行前请让 OneDrive 完成下载。
+源码通过 Git 交换。每台设备使用独立的本地仓库和 FreeFileSync 配置。左侧选仓库根目录，右侧选 OneDrive 中的同名项目目录。一个任务使用两个文件夹对，分别设置局部包含过滤器。
 
-- 先用 `python3 scripts/sync_cloud.py --preview` 打开 FreeFileSync，点击「比较」。首次同步可能缺少共同数据库，重点核对两边的 Build 号、成品覆盖和删除方向。有冲突时先保留两个版本。确认后可在同一窗口同步，后续也可用 `python3 scripts/sync_cloud.py --run` 运行一次批处理。
-- 启动脚本会检查当前分支、工作区和远端。仅当本机在干净的 `dev` 且提交与 `origin` 上的 `dev` 一致时，才把 Git 源文件和经验证的 `.git-backup.bundle` 单向镜像到云盘。Bundle 包含本地分支和标签可达的历史。直接打开静态 FFS 文件会跳过检查，并沿用生成时的文件清单和 Bundle。
-- `release/` 与 `archive/` 下的 Wails 构建及原有本地历史资料双向同步，删除也会传播。覆盖和删除的旧文件按时间戳保留在本机仓库旁的 `.DownkyiNext-ffs-versions/`，保存期设为 30 天。归档的 WinUI 3 源码仍由 Git 管理。原始截图、凭据、缓存、临时目录和符号链接不参与资料同步。
-- 关闭正在使用的成品，等一台设备和 OneDrive 同步完成再切换设备。恢复 macOS 应用后需重新验证签名和执行权限。
+| 范围 | 方向 |
+| --- | --- |
+| 仅根目录的 `DownkyiNext.bundle` | 按时间和大小比较。仅左侧独有或左侧较新时向右复制，右侧独有或较新时跳过。 |
+| `release/`、`archive/wails-build*/`、`archive/wails-build*.7z`、`archive/previous-macos/`、`archive/release-before-wails-build1/`、`archive/upstream-1.6.1/`、`archive/windows-native/` | 双向同步，删除也会传播。 |
+
+两组都排除 Git 内部目录、凭据、缓存、符号链接和 FFS 配置。旧版云盘源码退出同步范围，待验证备份后再单独整理。切换设备前先等 OneDrive 同步完成。重新打开本机 `DownkyiNext.ffs_gui` 并点击「比较」，核对两端 Build 号、覆盖及删除方向，确认后同步。双击 `DownkyiNext.ffs_batch` 会直接同步。首次切换时不要运行其他设备上的旧任务。
+
+FFS 只复制备份文件，无法判断提交先后。更新前先确认本机 `dev` 包含远端最新提交。可用 `git bundle create DownkyiNext.bundle.tmp --branches --tags` 生成临时文件，用 `git bundle verify DownkyiNext.bundle.tmp` 验证，成功后替换仓库根目录的 `DownkyiNext.bundle`。备份包含本地分支、标签及可达提交，不含未提交的修改和成品。恢复到新目录可用 `git clone -b dev DownkyiNext.bundle DownkyiNext-restored`。恢复后若要重新连接 GitHub，需另行设置远端地址。

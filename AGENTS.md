@@ -38,6 +38,10 @@ go vet ./...
 - 用中文描述提交目的，前缀采用 `feat:`、`fix:`、`refactor:`、`style:`、`test:`、`docs:` 或 `chore:`。不提交账号凭据、个人目录、依赖缓存、生成绑定或交付成品。
 - 重要节点用附注标签标记，例如 `v0.1.0-dev.27`、`v0.1.0-beta.1`、`v0.1.0`。普通 Build 用提交和变更日志追踪。当前仅本地管理，未经用户明确授权不添加远端、不推送或发布。
 
+## 本机备份
+
+本机根目录有 DownkyiNext 的 FFS 备份配置时，在完成一批本地提交后按 [OneDrive 备份说明](README.md#可选的-onedrive-备份)刷新并验证 `DownkyiNext.bundle`。先核对当前分支为 `dev`，并用 `git ls-remote origin refs/heads/dev` 和 `git merge-base --is-ancestor` 确认远端最新提交已包含在本机分支中。无法确认时保留已有备份。不要自动运行 FFS、推送 Git 或清理云盘。
+
 ## 临时协作
 
 当 `tmp/collaboration/WORKFLOW.md` 存在时，开发或审查前先阅读该文件，按其中的分工交接当前任务。移走该文件后恢复常规流程。
