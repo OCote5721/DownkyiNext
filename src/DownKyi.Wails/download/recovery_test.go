@@ -1,13 +1,58 @@
 package download
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
+	"time"
 )
+
+func TestProxyDisconnectAndRestart(t *testing.T) {
+	data := bytes.Repeat([]byte("sample media payload"), 32768)
+	const cut = 131072
+	var calls atomic.Int32
+	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !r.URL.IsAbs() || r.URL.Host != "media.invalid" || r.UserAgent() != "DownKyi-Test" {
+			t.Error("unexpected proxy request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("ETag", `"same-track"`)
+		if calls.Add(1) == 1 {
+			// A short response with a declared length closes the TCP connection.
+			w.Header().Set("Content-Length", fmt.Sprint(len(data)))
+			w.Write(data[:cut])
+			return
+		}
+		if r.Header.Get("Range") != fmt.Sprintf("bytes=%d-", cut) || r.Header.Get("If-Range") != `"same-track"` {
+			t.Error("restart did not validate the saved prefix")
+		}
+		http.ServeContent(w, r, "sample", time.Time{}, bytes.NewReader(data))
+	}))
+	defer proxy.Close()
+	dst := filepath.Join(t.TempDir(), "video.m4s")
+	download := func() error {
+		s := New()
+		s.ConfigureNetwork(Network{ProxyURL: proxy.URL, UserAgent: "DownKyi-Test"})
+		return s.fetchStream(t.Context(), dst, stream{"video.m4s", []string{"http://media.invalid/video"}, "v"}, func(int64, int64) {})
+	}
+	if err := download(); err == nil {
+		t.Fatal("truncated response accepted")
+	}
+	if err := download(); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || !bytes.Equal(got, data) || calls.Load() != 2 {
+		t.Fatalf("resumed file mismatch: %d bytes, %d requests, %v", len(got), calls.Load(), err)
+	}
+}
 
 func TestHTTPResumeUsesValidatedRange(t *testing.T) {
 	work := t.TempDir()
