@@ -809,7 +809,7 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked { background: var(--accent); box-shadow: none; }
 .settings-scroll .setting-row:not(.check-row) input[type='checkbox']:checked::before { transform: translateX(13px); }
-.stepper { display: grid; grid-template-columns: minmax(80px, 112px) auto; align-items: center; gap: 8px; }
+.stepper { display: grid; grid-template-columns: var(--number-width) auto; align-items: center; gap: 8px; }
 .settings-scroll .stepper input[type='number'] {
   grid-area: 1 / 1; width: 100%; min-width: 0; font-variant-numeric: tabular-nums; appearance: textfield;
 }

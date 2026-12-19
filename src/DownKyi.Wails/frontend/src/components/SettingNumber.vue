@@ -34,6 +34,12 @@ function edit(event: Event) {
   warning.value = undefined
 }
 
+// Keep the field stable when an automatic label switches to its numeric value.
+const fieldWidth = computed(() => {
+  const digits = props.max === undefined ? 8 : String(props.max).length
+  return `max(54px, calc(${digits}ch + 26px), calc(${props.automatic?.length ?? 0}em + 20px))`
+})
+
 const editor = ref<HTMLInputElement>()
 const focused = ref(false)
 const limit = computed(() => props.max ?? Number.MAX_SAFE_INTEGER)
@@ -76,7 +82,7 @@ function update(value: number) {
 <template>
   <div class="setting-row">
     <span>{{ label }}</span>
-    <div class="stepper" role="group" :aria-label="label">
+    <div class="stepper" :style="{ '--number-width': fieldWidth }" role="group" :aria-label="label">
       <input ref="editor" type="number" :aria-label="label" :min="min" :max="max" step="1" required
         :value="draft ?? modelValue" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
         @focus="focused = true" @input="edit" @change="commit" @blur="focused = false; commit($event)"
