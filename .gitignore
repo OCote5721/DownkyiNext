@@ -30,3 +30,7 @@ session.dat
 *.p12
 *.key
 *.pem
+
+# 本地生成的 Git 离线备份
+/.git-backup.bundle
+/.git-backup.bundle.tmp
