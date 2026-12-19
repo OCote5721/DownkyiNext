@@ -287,7 +287,9 @@ async function enqueueMedia() {
   picking.value = true
   submitError.value = ''
   try {
-    const option = action.value === 'subtitle' ? subtitleFormat.value : (action.value === 'mux' ? container.value : '')
+    const option = action.value === 'subtitle'
+      ? subtitleFormat.value
+      : (action.value === 'mux' || action.value === 'video' ? container.value : '')
     const target = await DesktopService.ChooseToolTarget(action.value, first.value, option, props.ffmpegPath)
     if (!target) return
     queueState.value = await DesktopService.EnqueueToolMedia({
@@ -300,7 +302,7 @@ async function enqueueMedia() {
       track: action.value === 'subtitle' ? track.value : 0,
       trackCodec: action.value === 'subtitle' ? (selectedTrack.value?.codec ?? '') : '',
       format: action.value === 'subtitle' ? subtitleFormat.value : '',
-      container: action.value === 'mux' ? container.value : '',
+      container: action.value === 'mux' || action.value === 'video' ? container.value : '',
     })
   } catch (err) {
     submitError.value = messageOf(err)
@@ -436,6 +438,12 @@ onUnmounted(() => {
           </div>
         </div>
 
+        <div v-if="action === 'video' || action === 'mux'" class="setting-row media-row">
+          <span>输出格式</span>
+          <SelectMenu v-model="container" :options="containerOptions" :disabled="mediaLocked || picking"
+            :aria-label="action === 'mux' ? '混流输出格式' : '视频输出格式'" />
+        </div>
+
         <template v-if="action === 'subtitle'">
           <div v-if="!first || probing || tracks.length" class="setting-row media-row">
             <span>字幕轨</span>
@@ -458,10 +466,6 @@ onUnmounted(() => {
         </template>
 
         <template v-if="action === 'mux'">
-          <div class="setting-row media-row">
-            <span>输出格式</span>
-            <SelectMenu v-model="container" :options="containerOptions" :disabled="mediaLocked || picking" aria-label="混流输出格式" />
-          </div>
           <div class="setting-row file-row"
             :data-file-drop-target="mediaLocked ? undefined : ''"
             data-tool-drop="second">
@@ -475,13 +479,11 @@ onUnmounted(() => {
           <div class="setting-row subtitle-mux-row"
             :data-file-drop-target="mediaLocked ? undefined : ''"
             data-tool-drop="subtitles">
-            <div class="subtitle-mux-header">
-              <span>字幕文件</span>
-              <span class="muted subtitle-mux-hint">{{ subtitles.length ? `已选 ${subtitles.length} 条（可继续拖入）` : '可选，支持多条（可拖入文件）' }}</span>
-              <div class="file-actions">
-                <button v-if="subtitles.length" type="button" class="clear-button" :disabled="mediaLocked || picking" aria-label="清空全部字幕文件" @click="subtitles = []">清空</button>
-                <button type="button" :disabled="mediaLocked || picking" aria-label="添加字幕文件" @click="chooseSubtitles">添加…</button>
-              </div>
+            <span>字幕文件</span>
+            <span class="muted subtitle-mux-hint">{{ subtitles.length ? `已选 ${subtitles.length} 条（可继续拖入）` : '可选，支持多条（可拖入文件）' }}</span>
+            <div class="file-actions">
+              <button v-if="subtitles.length" type="button" class="clear-button" :disabled="mediaLocked || picking" aria-label="清空全部字幕文件" @click="subtitles = []">清空</button>
+              <button type="button" :disabled="mediaLocked || picking" aria-label="添加字幕文件" @click="chooseSubtitles">添加…</button>
             </div>
             <ul v-if="subtitles.length" class="subtitle-list">
               <li v-for="(item, index) in subtitles" :key="item">
@@ -557,7 +559,7 @@ onUnmounted(() => {
   grid-template-columns: 8em minmax(0, 1fr) 6em;
   gap: 6px 12px;
 }
-.tool-block .file-row {
+.tool-block .file-row, .tool-block .subtitle-mux-row {
   display: grid;
   grid-template-columns: 8em minmax(0, 1fr) auto;
   gap: 6px 12px;
@@ -592,18 +594,11 @@ onUnmounted(() => {
 .media-row > :is(select, span) { min-width: 0; max-width: 72%; text-overflow: ellipsis; }
 .format-control { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .format-hint { font-size: 12px; white-space: nowrap; }
-.subtitle-mux-row { display: grid; gap: 8px; }
-.subtitle-mux-header {
-  display: grid;
-  grid-template-columns: 8em minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px 12px;
-  width: 100%;
-}
 .subtitle-mux-hint { font-size: 12px; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .subtitle-list {
+  grid-column: 1 / -1;
   list-style: none;
-  margin: 0;
+  margin: 2px 0 0;
   padding: 0 0 0 calc(8em + 12px);
   display: grid;
   gap: 6px;
@@ -695,16 +690,16 @@ onUnmounted(() => {
 
 [data-platform='darwin'] .tool-block .settings-group { box-shadow: inset 0 0 0 1px var(--divider); }
 [data-platform='darwin'] .tool-block .settings-group > .setting-row { min-height: 44px; padding: 8px 12px; }
-[data-platform='darwin'] .tool-block :is(.query-form, .file-row, .subtitle-mux-header, .media-footer, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button,
+[data-platform='darwin'] .tool-block :is(.query-form, .file-row, .subtitle-mux-row, .media-footer, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button,
 [data-platform='darwin'] .query-form input, [data-platform='darwin'] .media-row select { min-height: 27px; }
 [data-platform='darwin'] .media-row select { min-width: 144px; }
-[data-platform='darwin'] :is(.query-form, .file-row, .subtitle-mux-header, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button,
+[data-platform='darwin'] :is(.query-form, .file-row, .subtitle-mux-row, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button,
 [data-platform='darwin'] .media-row select {
   background-color: var(--select-fill);
   border-color: var(--select-border);
   box-shadow: 0 1px 2px var(--task-shadow);
 }
-[data-platform='darwin'] :is(.query-form, .file-row, .subtitle-mux-header, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button:enabled:hover,
+[data-platform='darwin'] :is(.query-form, .file-row, .subtitle-mux-row, .tool-queue-actions, .completed-actions, .ffmpeg-notice) button:enabled:hover,
 [data-platform='darwin'] .media-row select:enabled:hover { background-color: var(--select-hover); }
 [data-platform='darwin'] .tool-block :deep(input:focus-visible) {
   outline-color: color-mix(in srgb, var(--accent) 65%, transparent);

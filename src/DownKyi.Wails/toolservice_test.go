@@ -87,6 +87,23 @@ func TestPrepareToolExecution(t *testing.T) {
 		}
 	})
 
+	t.Run("video supports mkv and mp4 stream copy", func(t *testing.T) {
+		_, args, err := prepareToolExecution(ToolRequest{
+			Action: "video", First: video, Target: filepath.Join(dir, "out.mp4"), FFmpegPath: ffmpeg, Container: "mp4",
+		})
+		if err != nil {
+			t.Fatalf("video mp4 failed: %v", err)
+		}
+		if !slices.Contains(args, "-c:v") || !slices.Contains(args, "copy") {
+			t.Fatalf("expected lossless video copy in args: %v", args)
+		}
+		if _, _, err := prepareToolExecution(ToolRequest{
+			Action: "video", First: video, Target: filepath.Join(dir, "out.mkv"), FFmpegPath: ffmpeg, Container: "mp4",
+		}); err == nil {
+			t.Fatal("expected extension mismatch error for video container")
+		}
+	})
+
 	t.Run("delogo is rejected", func(t *testing.T) {
 		if _, _, err := prepareToolExecution(ToolRequest{
 			Action: "delogo", First: video, Target: filepath.Join(dir, "out.mkv"), FFmpegPath: ffmpeg,

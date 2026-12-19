@@ -139,6 +139,9 @@ func toolTargetSuggestion(ctx context.Context, action, source, option, ffmpegPat
 		ext := audioExtensionForCodec(codec)
 		return ext, "音频文件", nil
 	case "video":
+		if strings.EqualFold(option, "mp4") {
+			return ".mp4", "MP4 视频", nil
+		}
 		return ".mkv", "Matroska 视频", nil
 	case "subtitle":
 		if strings.EqualFold(option, "ass") {
@@ -202,7 +205,10 @@ func toolActionLabel(request ToolRequest) string {
 	case "audio":
 		return "提取音频"
 	case "video":
-		return "提取视频"
+		if strings.EqualFold(request.Container, "mp4") {
+			return "提取视频（MP4）"
+		}
+		return "提取视频（MKV）"
 	case "subtitle":
 		if strings.EqualFold(request.Format, "ass") {
 			return "提取字幕（ASS）"
@@ -229,8 +235,15 @@ func prepareToolExecution(request ToolRequest) (program string, args []string, e
 			return "", nil, errors.New("输出音频扩展名不受支持")
 		}
 	case "video":
-		if targetExt != ".mkv" {
-			return "", nil, errors.New("输出扩展名与操作不匹配")
+		container := strings.ToLower(strings.TrimSpace(request.Container))
+		if container == "" {
+			container = "mkv"
+		}
+		if container != "mkv" && container != "mp4" {
+			return "", nil, errors.New("未知的视频输出格式")
+		}
+		if targetExt != "."+container {
+			return "", nil, errors.New("输出扩展名与封装格式不匹配")
 		}
 	case "subtitle":
 		format := strings.ToLower(strings.TrimSpace(request.Format))
