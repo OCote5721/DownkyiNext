@@ -49,7 +49,7 @@ function toggle(id: string) {
 }
 
 type Command = QueueMenuItem & { destructive?: boolean, run: () => void }
-const menu = shallowRef<{ id: string, anchor: HTMLButtonElement, anchorTop: number, commands: Command[], web: boolean }>()
+const menu = shallowRef<{ id: string, anchor: HTMLButtonElement, anchorTop: number, web: boolean }>()
 const error = ref('')
 const confirmation = shallowRef<Confirmation>()
 watch(confirmation, value => emit('modal', !!value))
@@ -234,13 +234,24 @@ function commandsFor(job?: Job): Command[] {
   ]
 }
 
+// Progress snapshots and file checks can change eligibility while a menu is open.
+const menuCommands = computed(() => {
+  const id = menu.value?.id
+  if (!id) return []
+  if (id === 'all') return commandsFor()
+  const job = completed.value.find(item => item.id === id)
+  return job ? commandsFor(job) : []
+})
+watch(menuCommands, commands => {
+  if (!commands.length) menu.value = undefined
+})
+
 function chooseCommand(index: number) {
   const current = menu.value
+  const command = menuCommands.value[index]
   menu.value = undefined
   if (!current || (current.id === 'all' ? batchBlocked.value : busy(current.id))) return
-  const command = current.commands[index]
   if (!command || command.disabled) return
-  if (current.id !== 'all' && !completed.value.some(job => job.id === current.id)) return
   current.anchor.focus({ preventScroll: true })
   command.run()
 }
@@ -258,16 +269,16 @@ async function toggleMenu(event: MouseEvent, job?: Job) {
     return
   }
   const anchor = event.currentTarget as HTMLButtonElement
-  const commands = commandsFor(job)
   const { right, top, bottom } = anchor.getBoundingClientRect()
-  const current = { id, anchor, anchorTop: top, commands, web: props.platform !== 'darwin' }
+  const current = { id, anchor, anchorTop: top, web: props.platform !== 'darwin' }
   menu.value = current
   if (current.web) return
-  const rows = commands.map(({ title, icon, disabled, divider }) => ({ title, icon, disabled, divider }))
+  const rows = menuCommands.value.map(({ title, icon, disabled, divider }) => ({ title, icon, disabled, divider }))
   const index = await DesktopService.OpenQueueMenu(right, top, bottom, rows).catch(() => -2)
   if (menu.value !== current) return
   if (index === -2 || !Number.isInteger(index)) menu.value = { ...current, web: true }
-  else chooseCommand(index)
+  else if (rows[index]?.title === menuCommands.value[index]?.title) chooseCommand(index)
+  else menu.value = undefined
 }
 
 function usableTotal(job: Job) {
@@ -366,7 +377,7 @@ function megabytes(bytes: number) {
         <QueueAction label="队列操作" icon="more" :disabled="batchBlocked" aria-haspopup="true" :aria-expanded="menu?.id === 'all'" @click.stop="toggleMenu($event)" />
       </div>
     </div>
-    <ActionMenu class="queue-menu" v-if="menu?.web" :key="menu.id" :anchor="menu.anchor" :items="menu.commands"
+    <ActionMenu class="queue-menu" v-if="menu?.web" :key="menu.id" :anchor="menu.anchor" :items="menuCommands"
       @choose="chooseCommand" @close="menu = undefined" />
     <p v-if="error" role="alert" class="error">{{ error }}</p>
     <WarningDialog v-if="confirmation" :platform="platform" :title="confirmation.title" :message="confirmation.message"

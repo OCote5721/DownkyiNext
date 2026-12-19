@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { trashPath } from './actionIcons'
 import { claimFlyout, releaseFlyout } from './flyout'
 type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
@@ -19,6 +19,16 @@ const icons: Record<string, string> = {
 }
 
 function close() { emit('close') }
+// Keep keyboard navigation inside the menu when a live update disables the
+// focused command. Don't transfer Enter to a different (possibly destructive) item.
+watch(() => props.items, (items, previous) => {
+  const el = panel.value
+  if (!el || !el.contains(document.activeElement)) return
+  const index = Array.from(el.querySelectorAll('button')).findIndex(button => button === document.activeElement)
+  if (index >= 0 && (!items[index] || items[index].disabled || items[index].title !== previous[index]?.title)) {
+    el.focus({ preventScroll: true })
+  }
+})
 function outside(event: PointerEvent) {
   const node = event.target as Node
   if (!panel.value?.contains(node) && !props.anchor.contains(node)) close()
@@ -34,7 +44,7 @@ function keyboard(event: KeyboardEvent) {
   const buttons = Array.from(panel.value!.querySelectorAll<HTMLButtonElement>('button:enabled'))
   if (!buttons.length) return
   const current = buttons.indexOf(document.activeElement as HTMLButtonElement)
-  const next = event.key === 'Home' ? 0 : event.key === 'End' ? buttons.length - 1
+  const next = event.key === 'Home' ? 0 : event.key === 'End' || current < 0 && event.key === 'ArrowUp' ? buttons.length - 1
     : (current + (event.key === 'ArrowUp' ? -1 : 1) + buttons.length) % buttons.length
   buttons[next].focus()
 }

@@ -172,6 +172,80 @@ func TestQueueParallelActions(t *testing.T) {
 	}
 }
 
+func TestPausedWaitingJobKeepsItsPlaceUntilResume(t *testing.T) {
+	profile := t.TempDir()
+	first, waiting := strings.Repeat("A", 26), strings.Repeat("B", 26)
+	started := make(chan string, 3)
+	q := Open(profile, testRunner(func(ctx context.Context, _ download.Request, work string, _ func(download.Progress)) (download.Result, error) {
+		started <- filepath.Base(work)
+		if filepath.Base(work) == first {
+			<-ctx.Done()
+			return download.Result{}, ctx.Err()
+		}
+		return download.Result{}, nil
+	}))
+	defer q.Close()
+	q.state.Settings.Parallel = 1
+	q.state.Jobs = []Job{{ID: waiting, Status: Waiting}, {ID: first, Status: Waiting}}
+	if err := q.Act(waiting, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	if awaitStart(t, started) != first {
+		t.Fatal("paused waiting job started")
+	}
+	if err := q.Act(first, "pause"); err != nil {
+		t.Fatal(err)
+	}
+	q.finished.Wait()
+	if len(started) != 0 || q.Snapshot().Jobs[0].Status != Paused {
+		t.Fatal("freeing a slot started a paused job")
+	}
+	if err := q.Act(waiting, "resume"); err != nil {
+		t.Fatal(err)
+	}
+	q.finished.Wait()
+	if awaitStart(t, started) != waiting || len(started) != 0 {
+		t.Fatal("resume did not start the selected job exactly once")
+	}
+	jobs := Open(profile, nil).Snapshot().Jobs
+	if len(jobs) != 2 || jobs[0].Status != Completed || jobs[1].Status != Paused {
+		t.Fatalf("wrong persisted states: %+v", jobs)
+	}
+}
+
+func TestChangeDirectoryRetriesOnlyFailedJob(t *testing.T) {
+	profile, oldDir, newDir := t.TempDir(), t.TempDir(), t.TempDir()
+	id, other := strings.Repeat("A", 26), strings.Repeat("B", 26)
+	work := filepath.Join(profile, "custom", id)
+	q := Open(profile, testRunner(func(_ context.Context, req download.Request, path string, _ func(download.Progress)) (download.Result, error) {
+		if path != work || req.Directory != newDir || req.ExpectedCID != 42 {
+			t.Errorf("unexpected retry: %q %+v", path, req)
+		}
+		output := filepath.Join(req.Directory, "成品.mp4")
+		return download.Result{Path: output}, os.WriteFile(output, []byte("new"), 0600)
+	}))
+	defer q.Close()
+	q.state.Jobs = []Job{
+		{ID: id, Title: "同名", CID: 42, Work: work, Status: Failed, Error: "save failed", Request: download.Request{Directory: oldDir}},
+		{ID: other, Title: "同名", Status: Paused, Request: download.Request{Directory: oldDir}},
+	}
+	if err := q.ChangeDirectory(other, newDir); err == nil {
+		t.Fatal("paused job accepted a retry")
+	}
+	if err := q.ChangeDirectory(id, newDir); err != nil {
+		t.Fatal(err)
+	}
+	q.finished.Wait()
+	jobs := Open(profile, nil).Snapshot().Jobs
+	if len(jobs) != 2 || jobs[0].ID != id || jobs[0].Status != Completed || jobs[0].Error != "" ||
+		jobs[0].Request.Directory != newDir || jobs[1].Status != Paused || jobs[1].Request.Directory != oldDir {
+		t.Fatalf("unexpected jobs after retry: %+v", jobs)
+	}
+	if data, err := os.ReadFile(jobs[0].Result.Path); err != nil || string(data) != "new" {
+		t.Fatalf("missing output: %v", err)
+	}
+}
+
 func TestQueueProgressCheckpoint(t *testing.T) {
 	dir := t.TempDir()
 	id := strings.Repeat("A", 26)
