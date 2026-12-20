@@ -637,7 +637,7 @@ function browseDirectory() {
       class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '关于'">
         <div class="about-heading">
           <img src="/DownKyi.png" alt="" width="80" height="80" />
-          <h2>DownKyi Next</h2>
+          <h2>DownKyiNext</h2>
           <div v-if="buildInfo" class="version-row">
             <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>

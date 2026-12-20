@@ -7,7 +7,7 @@ if (!/^\d+\.\d+\.\d+$/.test(version) || !Number.isInteger(build) || build < 1 ||
   throw new Error('Invalid build/version.json')
 }
 
-const executable = channel === 'DEV' ? 'DownKyiNext-Wails' : 'DownKyi Next'
+const executable = channel === 'DEV' ? 'DownKyiNext-Wails' : 'DownKyiNext'
 if (platform === 'name') {
   console.log(executable)
 } else if (platform === 'darwin') {

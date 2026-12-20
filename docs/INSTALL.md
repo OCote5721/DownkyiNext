@@ -1,14 +1,14 @@
-# DownKyi Next 运行说明
+# DownKyiNext 运行说明
 
 ## macOS
 
-需要 macOS 13 或更高版本。打开应用包即可运行。开发版文件名为 `DownKyiNext-Wails.app`，使用本机临时签名。Beta 和正式版使用 `DownKyi Next.app`。
+需要 macOS 13 或更高版本。打开应用包即可运行。开发版文件名为 `DownKyiNext-Wails.app`，使用本机临时签名。Beta 和正式版使用 `DownKyiNext.app`。
 
 关闭主窗口后下载继续。有任务时按住 `⌘Q` 约 1.2 秒退出，提前松开即可取消。退出会暂停并保存下载，取消工具箱正在处理和等待中的媒体任务。点击 Dock 图标或菜单栏的单色 DownKyi 图标恢复窗口。右击菜单栏图标（或按住 Control 点击）可打开下载队列、设置或退出应用。将指针停在图标上可查看运行任务数和可用的合计速度。
 
 ## Windows
 
-Windows 11 需要 Microsoft Edge WebView2 Runtime。先完整解压 ZIP，再运行 `DownKyi Next.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
+Windows 11 需要 Microsoft Edge WebView2 Runtime。先完整解压 ZIP，再运行 `DownKyiNext.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
 
 - **x64 完整版**（`windows-amd64-full.zip`）适用于 Intel 或 AMD 电脑。随附 FFmpeg、FFprobe 和所需 DLL，移动或升级时请保留程序旁的整个 `tools` 文件夹。
 - **x64 标准版**（`windows-amd64.zip`）和 **ARM64 版**（`windows-arm64.zip`，实验性支持）需自行准备 FFmpeg 和 FFprobe。

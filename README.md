@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src/DownKyi.Wails/frontend/public/DownKyi.png" width="96" height="96" alt="DownKyi Next 应用图标">
+  <img src="src/DownKyi.Wails/frontend/public/DownKyi.png" width="96" height="96" alt="DownKyiNext 应用图标">
 </p>
 
-<h1 align="center">DownKyi Next</h1>
+<h1 align="center">DownKyiNext</h1>
 
 <p align="center">跨平台哔哩哔哩下载工具，支持 macOS 与 Windows</p>
 
@@ -14,7 +14,7 @@
   <a href="https://github.com/OCote5721/DownkyiNext/issues">反馈问题</a>
 </p>
 
-DownKyi Next 用于解析和下载 B 站视频、番剧及课程，支持按分集挑选画质、编码与音质，并可顺带保存音频、封面、字幕和弹幕。下载支持暂停和跨重启续传；混流或保存出错时，已下好的文件会保留下来，修好问题就能直接重试。
+DownKyiNext 用于解析和下载 B 站视频、番剧及课程，支持按分集挑选画质、编码与音质，并可顺带保存音频、封面、字幕和弹幕。下载支持暂停和跨重启续传；混流或保存出错时，已下好的文件会保留下来，修好问题就能直接重试。
 
 项目基于 leiurayer 的 [DownKyi 1.6.1](https://github.com/leiurayer/downkyi) 重构，采用 Wails 3、Go、Vue 3 与 TypeScript 构建。
 
@@ -29,8 +29,8 @@ DownKyi Next 用于解析和下载 B 站视频、番剧及课程，支持按分�
 | Windows 11（Intel / AMD） | `windows-amd64.zip` | 标准版，适合本机已经装好 FFmpeg 的情况 |
 | Windows 11（ARM） | `windows-arm64.zip` | 实验性支持，适用于 Win on ARM 电脑 |
 
-- **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。
-- **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyi Next.exe`。若启动时提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
+- **macOS**：解压后把 `DownKyiNext.app` 拖进「应用程序」打开。
+- **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyiNext.exe`。若启动时提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
 - **Windows x64 完整版注意事项**：程序同级目录下有个 `tools` 文件夹，里面放着自带的媒体工具，移动或覆盖更新时要一起保留。如果以前在设置里指过别的 FFmpeg，或者系统环境变量里已有旧版本，可以到「设置 → 视频」手动选随包的 `tools\ffmpeg.exe`，再点一下「测试 FFmpeg」。
 
 ### 配置 FFmpeg（非完整版）

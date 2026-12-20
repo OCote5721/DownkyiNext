@@ -90,7 +90,7 @@ const moreButton = ref<HTMLButtonElement>()
 const toolbarItems = [
   { title: 'B 站账号', icon: 'account', run: () => navigate('account') },
   { title: '工具箱', icon: 'toolbox', run: () => navigate('tools') },
-  { title: '退出 DownKyi Next', icon: 'quit', divider: true, run: () => DesktopService.WindowAction('quit') },
+  { title: '退出 DownKyiNext', icon: 'quit', divider: true, run: () => DesktopService.WindowAction('quit') },
 ]
 function chooseToolbarItem(index: number) {
   menuOpen.value = false

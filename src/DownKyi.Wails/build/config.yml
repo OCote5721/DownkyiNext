@@ -1,7 +1,7 @@
 version: '3'
 
 info:
-  productName: DownKyi Next
+  productName: DownKyiNext
   productIdentifier: org.downkyi.next.wails
   description: B 站下载工具
   version: 0.1.0

@@ -1,4 +1,4 @@
-# DownKyi Next 项目指南
+# DownKyiNext 项目指南
 
 ## 维护范围
 

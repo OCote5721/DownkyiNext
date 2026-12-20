@@ -1,4 +1,4 @@
-# DownKyi Next · Wails 3
+# DownKyiNext · Wails 3
 
 在这里开发 macOS 和 Windows 共用的桌面应用。日常使用 `dev` 分支，提交和标签见 [Git 工作流程](../../AGENTS.md#git-工作流程)。`frontend/` 是 Vue 与 TypeScript 界面，`download/` 是 Go 后端，`cmd/downkyi/` 提供独立的解析与下载验证入口。
 
@@ -35,7 +35,7 @@ wails3 dev
 
 两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，将签名验证通过、随附运行说明和许可的应用直接放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows 版。
 
-打包时由 `build/metadata.mjs name` 根据 `channel` 确定文件名。DEV 使用 `DownKyiNext-Wails`，BETA 和 RELEASE 使用 `DownKyi Next`。macOS 包名、可执行文件、Windows EXE 与打包脚本生成的 ZIP 共用该名称。分发 ZIP 使用完整版本标识和平台架构，例如 `DownKyi-Next-0.1.0-beta-build50-windows-amd64.zip`。保留应用标识和原数据目录，避免升级后切换到空白配置。
+打包时由 `build/metadata.mjs name` 根据 `channel` 确定文件名。DEV 使用 `DownKyiNext-Wails`，BETA 和 RELEASE 使用 `DownKyiNext`。macOS 包名、可执行文件、Windows EXE 与打包脚本生成的 ZIP 共用该名称。分发 ZIP 使用完整版本标识和平台架构，例如 `DownKyiNext-0.1.0-beta-build50-windows-amd64.zip`。保留应用标识和原数据目录，避免升级后切换到空白配置。
 
 ### Windows x64 完整版
 
@@ -43,7 +43,7 @@ wails3 dev
 
 1. 从 [FFmpeg-Builds](https://github.com/OCote5721/FFmpeg-Builds) 选择已通过 Windows 验收的 `ffmpeg-windows-x64-shared` 构建。Build 50 使用 FFmpeg 8.1.4。
 2. 以 x64 标准包为基础，在 EXE 同级放置完整的 `tools/` 目录，包含 FFmpeg、FFprobe 和配套 DLL。将构建产物中的 `COPYING.LGPLv2.1`、`LICENSE.md`、`SOURCE.txt` 和 `build.sh` 放入 `tools/FFmpeg-info/`，保留应用自身的 `LICENSE`。
-3. 将新包命名为 `DownKyi-Next-<版本标识>-windows-amd64-full.zip`。按 `SOURCE.txt` 核对上游源码包的 SHA-256，随发布单独提供对应的 `ffmpeg-<版本>.tar.xz`。在本机 `release/BUILD_INFO.md` 记录校验值、构建和验收链接，区分媒体工具自动化验证与应用实机验收。
+3. 将新包命名为 `DownKyiNext-<版本标识>-windows-amd64-full.zip`。按 `SOURCE.txt` 核对上游源码包的 SHA-256，随发布单独提供对应的 `ffmpeg-<版本>.tar.xz`。在本机 `release/BUILD_INFO.md` 记录校验值、构建和验收链接，区分媒体工具自动化验证与应用实机验收。
 
 ## 验证 Go 后端
 

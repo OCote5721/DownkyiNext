@@ -31,7 +31,7 @@ static NSImage *downKyiStatusIcon(void) {
         return YES;
     }];
     image.template = YES;
-    image.accessibilityDescription = @"DownKyi Next";
+    image.accessibilityDescription = @"DownKyiNext";
     return image;
 }
 
@@ -54,12 +54,12 @@ static NSImage *downKyiStatusIcon(void) {
 
 - (instancetype)init {
     if ((self = [super init])) {
-        self.menu = [[[NSMenu alloc] initWithTitle:@"DownKyi Next"] autorelease];
+        self.menu = [[[NSMenu alloc] initWithTitle:@"DownKyiNext"] autorelease];
         [self addCommand:@"show" title:@"显示主窗口" symbol:@"macwindow"];
         self.queueItem = [self addCommand:@"queue" title:@"下载队列" symbol:@"list.bullet"];
         [self addCommand:@"settings" title:@"设置" symbol:@"gearshape"];
         [self.menu addItem:NSMenuItem.separatorItem];
-        [self addCommand:@"quit" title:@"退出 DownKyi Next" symbol:@"power"];
+        [self addCommand:@"quit" title:@"退出 DownKyiNext" symbol:@"power"];
     }
     return self;
 }
@@ -68,8 +68,8 @@ static NSImage *downKyiStatusIcon(void) {
     self.item = [NSStatusBar.systemStatusBar statusItemWithLength:NSSquareStatusItemLength];
     NSStatusBarButton *button = self.item.button;
     button.image = downKyiStatusIcon();
-    button.toolTip = @"DownKyi Next";
-    [button setAccessibilityLabel:@"DownKyi Next"];
+    button.toolTip = @"DownKyiNext";
+    [button setAccessibilityLabel:@"DownKyiNext"];
     button.target = self;
     button.action = @selector(click:);
     [button sendActionOn:NSEventMaskLeftMouseDown | NSEventMaskRightMouseDown];
