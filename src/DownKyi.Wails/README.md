@@ -37,6 +37,14 @@ wails3 dev
 
 打包时由 `build/metadata.mjs name` 根据 `channel` 确定文件名。DEV 使用 `DownKyiNext-Wails`，BETA 和 RELEASE 使用 `DownKyi Next`。macOS 包名、可执行文件、Windows EXE 与打包脚本生成的 ZIP 共用该名称。分发 ZIP 使用完整版本标识和平台架构，例如 `DownKyi-Next-0.1.0-beta-build50-windows-amd64.zip`。保留应用标识和原数据目录，避免升级后切换到空白配置。
 
+### Windows x64 完整版
+
+`wails3 package` 生成标准包。完整版与标准版共用同一个应用程序和 Build 号，另行组合分发。
+
+1. 从 [FFmpeg-Builds](https://github.com/OCote5721/FFmpeg-Builds) 选择已通过 Windows 验收的 `ffmpeg-windows-x64-shared` 构建。Build 50 使用 FFmpeg 8.1.4。
+2. 以 x64 标准包为基础，在 EXE 同级放置完整的 `tools/` 目录，包含 FFmpeg、FFprobe 和配套 DLL。将构建产物中的 `COPYING.LGPLv2.1`、`LICENSE.md`、`SOURCE.txt` 和 `build.sh` 放入 `tools/FFmpeg-info/`，保留应用自身的 `LICENSE`。
+3. 将新包命名为 `DownKyi-Next-<版本标识>-windows-amd64-full.zip`。按 `SOURCE.txt` 核对上游源码包的 SHA-256，随发布单独提供对应的 `ffmpeg-<版本>.tar.xz`。在本机 `release/BUILD_INFO.md` 记录校验值、构建和验收链接，区分媒体工具自动化验证与应用实机验收。
+
 ## 验证 Go 后端
 
 首次检出后先在本目录运行 `wails3 build` 生成前端资源。日常验证使用 `go test ./...` 和 `go vet ./...`。以下命令用于竞态检查和按需联网测试。命令行通过标准输出返回 JSON，通过标准错误输出下载阶段和传输字节数。

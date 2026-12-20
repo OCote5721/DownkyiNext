@@ -25,14 +25,19 @@ DownKyi Next 支持解析 B 站视频、番剧和课程，按分集选择画质�
 | 你的设备 | 选择文件名以此结尾的包 | 说明 |
 | --- | --- | --- |
 | macOS 13 及以上，Apple 芯片 | `macos-arm64.zip` | 适用于 M 系列 Mac，当前未提供 Intel 版 |
-| Windows 11，Intel 或 AMD 处理器 | `windows-amd64.zip` | x64 版，适用于大多数 Windows 电脑 |
+| Windows 11，Intel 或 AMD 处理器 | `windows-amd64-full.zip` | **推荐 · x64 完整版**，随附 FFmpeg 和 FFprobe |
+| Windows 11，Intel 或 AMD 处理器 | `windows-amd64.zip` | x64 标准版，适合已有 FFmpeg 的用户 |
 | Windows 11，ARM 处理器 | `windows-arm64.zip` | 实验性支持，尚未在 ARM64 设备上实测 |
 
 **macOS**　解压后将 `DownKyi Next.app` 拖入「应用程序」，双击打开。当前 Beta 未经 Apple 公证。如果系统提示无法验证开发者，请先确认文件来自本项目的 Releases，再按 [Apple 的首次打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac) 操作。
 
 **Windows**　将 ZIP 完整解压到一个固定目录，双击 `DownKyi Next.exe`。如果启动时提示缺少 WebView2，请安装 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/) 后重新打开。
 
-### 配置 FFmpeg
+**Windows x64 完整版**　保留 `DownKyi Next.exe` 旁的整个 `tools` 文件夹，通常可以直接[开始下载](#第一次下载)。更新或移动应用时请一起复制该目录。如果之前配置过其他版本，或系统已有 FFmpeg，可在「设置 → 视频」中手动选择随包的 `tools\ffmpeg.exe`，再点「测试 FFmpeg」。
+
+### 为其他版本配置 FFmpeg
+
+macOS、Windows x64 标准版和 Windows ARM64 版均需自行准备媒体工具。
 
 B 站的许多视频将画面和声音分开传输。DownKyi Next 用 FFmpeg 把它们合成一个可播放的文件。**建议在第一次下载前先点一次「测试 FFmpeg」。**
 
@@ -149,3 +154,5 @@ wails3 dev
 ## 许可证
 
 本项目采用 [GNU General Public License v3.0](LICENSE)。
+
+Windows x64 完整版随附由 [FFmpeg-Builds](https://github.com/OCote5721/FFmpeg-Builds) 编译的精简版 FFmpeg 和 FFprobe，用于本地混流、轨道提取和字幕转换。许可、源码地址和编译参数见包内 `tools/FFmpeg-info/`。发布附件中的 `ffmpeg-*.tar.xz` 是对应源码，运行应用无需下载。
