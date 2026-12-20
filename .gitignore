@@ -19,7 +19,7 @@ Thumbs.db
 !.env.example
 
 # 本机资料与含个人路径的原始验收截图
-/tests/ui-reference/macos-build-48/
+/tests/
 queue.json
 session.dat
 *.pfx
