@@ -1,8 +1,10 @@
 version: '3'
 
 vars:
-  APP_NAME:
-    sh: node build/metadata.mjs name
+  WINDOWS_APP_NAME:
+    sh: node build/metadata.mjs name windows
+  MAC_APP_NAME:
+    sh: node build/metadata.mjs name darwin
   BIN_DIR: ../../tmp/wails-build/bin
   VITE_PORT: '{{.WAILS_VITE_PORT | default 9245}}'
   GOOS: '{{.GOOS | default OS}}'

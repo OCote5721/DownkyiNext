@@ -78,7 +78,7 @@ func main() {
 		icon = appIcon
 	}
 	app := application.New(application.Options{
-		Name: "DownKyiNext", Description: "B 站下载工具", Icon: icon,
+		Name: "DownKyi Next", Description: "B 站下载工具", Icon: icon,
 		Services: []application.Service{
 			application.NewService(&PreviewService{downloads: downloads}),
 			application.NewService(desktop),
@@ -92,7 +92,7 @@ func main() {
 	})
 	theme := jobs.Snapshot().Settings.Theme
 	options := application.WebviewWindowOptions{
-		Title: "DownKyiNext", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
+		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
 		URL:            "/",
 		EnableFileDrop: true,
 		Mac:            application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
@@ -146,13 +146,13 @@ func main() {
 		more.Add("B 站账号").OnClick(func(*application.Context) { app.Event.Emit("navigation:open", "account") })
 		more.Add("工具箱").OnClick(func(*application.Context) { app.Event.Emit("navigation:open", "tools") })
 		more.AddSeparator()
-		more.Add("退出 DownKyiNext").OnClick(func(*application.Context) { app.Quit() })
+		more.Add("退出 DownKyi Next").OnClick(func(*application.Context) { app.Quit() })
 		app.ContextMenu.Add("toolbar-more", more)
 
 		menu := app.NewMenu()
-		applicationMenu := menu.AddSubmenu("DownKyiNext")
-		applicationMenu.Add("隐藏 DownKyiNext").SetAccelerator("CmdOrCtrl+h").SetRole(application.Hide)
-		applicationMenu.Add("退出 DownKyiNext").OnClick(func(*application.Context) { app.Quit() })
+		applicationMenu := menu.AddSubmenu("DownKyi Next")
+		applicationMenu.Add("隐藏 DownKyi Next").SetAccelerator("CmdOrCtrl+h").SetRole(application.Hide)
+		applicationMenu.Add("退出 DownKyi Next").OnClick(func(*application.Context) { app.Quit() })
 		fileMenu := menu.AddSubmenu("文件")
 		fileMenu.Add("显示主窗口").OnClick(func(*application.Context) { showWindow() })
 		fileMenu.Add("关闭窗口").OnClick(func(*application.Context) { window.Hide() })

@@ -8,7 +8,7 @@ const items = [
   { id: 'show', label: '显示主窗口', icon: 'M4 3.5h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2ZM2 7.5h16' },
   { id: 'queue', label: '下载队列', icon: 'M10 2v11m-4-4 4 4 4-4M3 13v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2' },
   { id: 'settings', label: '设置', icon: 'M8 2h4l.6 2 1.6.9 2-.4 2 3.5-1.5 1.5v1.3l1.5 1.5-2 3.4-2.1-.5-1.5.9L12 18H8l-.6-1.9-1.6-.9-2 .5-2-3.4 1.5-1.5V9.5L1.8 8l2-3.5 2 .4L7.4 4ZM13 10a3 3 0 1 1-6 0 3 3 0 1 1 6 0Z' },
-  { id: 'quit', label: '退出 DownKyiNext', icon: 'M10 2v8M5.6 4.7a7 7 0 1 0 8.8 0' },
+  { id: 'quit', label: '退出 DownKyi Next', icon: 'M10 2v8M5.6 4.7a7 7 0 1 0 8.8 0' },
 ]
 const family = computed(() => {
   const name = state.value.font
@@ -54,7 +54,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div ref="menu" class="tray" role="menu" aria-label="DownKyiNext" tabindex="-1"
+  <div ref="menu" class="tray" role="menu" aria-label="DownKyi Next" tabindex="-1"
     :aria-activedescendant="items[current]?.id" :data-theme="state.theme"
     :data-translucent="state.translucent ? '1' : undefined" :style="{ fontFamily: family }"
     @contextmenu.prevent @pointermove="current = -1">

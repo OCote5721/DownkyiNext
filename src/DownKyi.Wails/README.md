@@ -1,4 +1,4 @@
-# DownKyiNext · Wails 3
+# DownKyi Next · Wails 3
 
 在这里开发 macOS 和 Windows 共用的桌面应用。日常使用 `dev` 分支，提交和标签见 [Git 工作流程](../../AGENTS.md#git-工作流程)。`frontend/` 是 Vue 与 TypeScript 界面，`download/` 是 Go 后端，`cmd/downkyi/` 提供独立的解析与下载验证入口。
 
@@ -35,7 +35,7 @@ wails3 dev
 
 两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，将签名验证通过、随附运行说明和许可的应用直接放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows 版。
 
-打包时由 `build/metadata.mjs name` 根据 `channel` 确定文件名。DEV 使用 `DownKyiNext-Wails`，BETA 和 RELEASE 使用 `DownKyiNext`。macOS 包名、可执行文件、Windows EXE 与打包脚本生成的 ZIP 共用该名称。分发 ZIP 使用完整版本标识和平台架构，例如 `DownKyiNext-0.1.0-beta-build50-windows-amd64.zip`。保留应用标识和原数据目录，避免升级后切换到空白配置。
+打包时由 `build/metadata.mjs` 根据渠道和目标平台确定名称。DEV 沿用 `DownKyiNext-Wails`。Beta 和正式版在两端显示为 `DownKyi Next`，macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`。分发 ZIP 统一使用 `DownKyiNext-` 前缀。保留应用标识和原数据目录，避免升级后切换到空白配置。
 
 ### Windows x64 完整版
 

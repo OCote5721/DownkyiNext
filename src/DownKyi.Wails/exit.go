@@ -28,7 +28,7 @@ type exitCoordinator struct {
 
 func (c *exitCoordinator) installDialogs(app *application.App) {
 	c.askCancel = func(confirm, stay func()) {
-		dialog := app.Dialog.Warning().SetTitle("退出 DownKyiNext？").
+		dialog := app.Dialog.Warning().SetTitle("退出 DownKyi Next？").
 			SetMessage("当前媒体处理将取消，等待中的媒体任务将清空。下载任务会暂停并保存进度。")
 		dialog.AddButton("留在应用").SetAsDefault().SetAsCancel().OnClick(stay)
 		dialog.AddButton("取消任务并退出").OnClick(confirm)

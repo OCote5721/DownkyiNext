@@ -29,7 +29,7 @@ func (s *DesktopService) installTray(show func()) {
 	app := s.app
 	action := s.trayAction(show)
 	menu := app.NewMenu()
-	for _, item := range []struct{ label, id string }{{"显示主窗口", "show"}, {"下载队列", "queue"}, {"设置", "settings"}, {"退出 DownKyiNext", "quit"}} {
+	for _, item := range []struct{ label, id string }{{"显示主窗口", "show"}, {"下载队列", "queue"}, {"设置", "settings"}, {"退出 DownKyi Next", "quit"}} {
 		if item.id == "quit" {
 			menu.AddSeparator()
 		}
@@ -75,7 +75,7 @@ func (s *DesktopService) installTray(show func()) {
 		return
 	}
 	options := application.WebviewWindowOptions{
-		Name: trayName, Title: "DownKyiNext 托盘菜单", URL: "/?tray",
+		Name: trayName, Title: "DownKyi Next 托盘菜单", URL: "/?tray",
 		Width: 216, Height: 148, Hidden: true, Frameless: true, DisableResize: true, AlwaysOnTop: true,
 		// DWM can paint caption buttons behind the translucent WebView even when frameless.
 		MinimiseButtonState: application.ButtonHidden, MaximiseButtonState: application.ButtonHidden,

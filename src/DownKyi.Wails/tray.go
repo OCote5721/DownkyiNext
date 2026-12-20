@@ -22,7 +22,7 @@ func traySummary(snapshot queue.Snapshot) (trayState, string) {
 			speed += max(job.Speed, 0)
 		}
 	}
-	tip := "DownKyiNext"
+	tip := "DownKyi Next"
 	if state.Count > 0 {
 		tip += fmt.Sprintf(" · 正在下载 %d 个任务", state.Count)
 		if speed > 0 {

@@ -18,7 +18,7 @@ tasks:
       MACOSX_DEPLOYMENT_TARGET: '13.0'
     cmds:
       - wails3 tool prepare-macos-output --dir "{{.BIN_DIR}}"
-      - go build {{if ne .DEV "true"}}-tags production -trimpath{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}" .
+      - go build {{if ne .DEV "true"}}-tags production -trimpath{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.MAC_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}" .
 
   package:
     deps:
@@ -29,11 +29,11 @@ tasks:
 
   bundle:
     vars:
-      BUNDLE: '{{.BIN_DIR}}/{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.app'
-      EXECUTABLE: '{{.APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}'
+      BUNDLE: '{{.BIN_DIR}}/{{.MAC_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.app'
+      EXECUTABLE: '{{.MAC_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}'
     cmds:
       - mkdir -p "{{.BUNDLE}}/Contents/MacOS" "{{.BUNDLE}}/Contents/Resources"
-      - cp "{{.BIN_DIR}}/{{.EXECUTABLE}}" "{{.BUNDLE}}/Contents/MacOS/{{.APP_NAME}}"
+      - cp "{{.BIN_DIR}}/{{.EXECUTABLE}}" "{{.BUNDLE}}/Contents/MacOS/{{.MAC_APP_NAME}}"
       - cp build/darwin/DownKyi.icns "{{.BUNDLE}}/Contents/Resources/DownKyi.icns"
       - node build/metadata.mjs darwin "build/darwin/Info{{if eq .DEV "true"}}.dev{{end}}.plist" "{{.BUNDLE}}/Contents/Info.plist"
       - cp -X ../../docs/INSTALL.md ../../LICENSE "{{.BUNDLE}}/Contents/Resources/"
@@ -44,4 +44,4 @@ tasks:
     cmds:
       - task: bundle
         vars: { DEV: 'true' }
-      - '"{{.BIN_DIR}}/{{.APP_NAME}}-dev.app/Contents/MacOS/{{.APP_NAME}}"'
+      - '"{{.BIN_DIR}}/{{.MAC_APP_NAME}}-dev.app/Contents/MacOS/{{.MAC_APP_NAME}}"'

@@ -9,7 +9,7 @@
 ## 0.1.0-beta-build50
 
 - 新增 Windows x64 完整版（`windows-amd64-full.zip`），随附精简的 FFmpeg 8.1.4 和 FFprobe。完整版已通过用户实机测试。保留不含媒体工具的 x64 标准版。
-- 从 DEV 切换到 Beta，双端应用、可执行文件和分发包前缀统一为 `DownKyiNext`，沿用原配置与下载队列。
+- 从 DEV 切换到 Beta，双端显示名统一为 `DownKyi Next`。macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`，ZIP 文件名保留 `DownKyiNext-` 前缀。继续使用原配置与下载队列。
 - 沿用 Build 49 下载核心，复核真实短片断点续传、Aria2 断连恢复与取消重试、多分集去重及清空记录后的成品保留。
 - 修正 Windows 下模拟 FFmpeg 文件缺少 .exe 后缀导致的工具箱与退出流程测试失败。
 
