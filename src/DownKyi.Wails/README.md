@@ -30,7 +30,7 @@ wails3 dev
 | 命令 | 产物 |
 | --- | --- |
 | `wails3 build` | 当前平台的桌面可执行文件。 |
-| `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含运行说明和许可的 ZIP，待实机验收。 |
+| `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含运行说明和许可的 ZIP。按[验收计划](../../docs/PLANS.md)分架构记录打包检查和实机结果。 |
 | `wails3 build GOOS=windows GOARCH=amd64` | 在 macOS 交叉编译 Windows x64 桌面可执行文件。 |
 
 两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常只构建 macOS，将签名验证通过、随附运行说明和许可的应用直接放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows 版。
