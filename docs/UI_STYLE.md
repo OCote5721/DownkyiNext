@@ -2,7 +2,7 @@
 
 双端共用页面布局与业务流程。macOS 优先保留 AppKit 和 WebKit 原生交互。Windows 以 Build 32 为纯色对照，使用 Vue、CSS 和 Fluent 2 Web Components 实现 WinUI 3 风格。本页记录导航、表单和系统交互验收规则。旧版验收记录见[原生版历史](history/README.md)。Wails 界面接入进度见[开发计划](PLANS.md)。
 
-macOS 使用 Wails 成品在 WebKit 中验收下载页、队列、设置和原生工具栏。Windows 验收对照 Wails Build 32 的浅深色界面，并在 WebView2 中检查缩放与键盘操作。 [本地截图说明](../tests/ui-reference/)
+macOS 使用 Wails 成品在 WebKit 中验收下载页、队列、设置和原生工具栏。Windows 验收对照 Wails Build 32 的浅深色界面，并在 WebView2 中检查缩放与键盘操作。 原始参考截图仅保存在本机 `tests/ui-reference/`。
 
 ## Wails 界面
 

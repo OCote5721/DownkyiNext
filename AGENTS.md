@@ -11,7 +11,7 @@
 - [架构](docs/ARCHITECTURE.md)记录入口和数据流，[规格](docs/SPEC.md)记录产品行为，[界面规范](docs/UI_STYLE.md)记录交互和验收条件。行为或结构改变时同步相应文档。
 - [CHANGELOG.md](CHANGELOG.md)是唯一日常变更日志。未交付改动放在「未发布」，交付时归入对应 Build。共用改动只写一次，平台差异按需注明。
 - [开发计划](docs/PLANS.md)只列待实现和待验收项。[原生版资料](docs/history/README.md)仅供查阅，不追加 SYNC 编号。
-- [测试样本](tests/fixtures/)使用示例账号和密钥。[界面参考](tests/ui-reference/)中的原始截图可能含个人路径，保留在本机。
+- 根目录 `tests/` 仅存放本机资料和原始截图，不纳入 Git。自动化测试使用随源码提交的脱敏样本，不依赖本机目录。
 - `tmp/` 存放构建中间文件和测试产物，`release/` 存放当前交付和构建记录。`archive/` 和 `release/` 整体由 FreeFileSync 双向同步，Git 均忽略。原生工程所在位置见[历史资料](docs/history/README.md)。
 
 ## 开发与验收

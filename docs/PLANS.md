@@ -68,4 +68,4 @@
 
 若重新考虑「淡化水印」，单独评估抽帧预览、区域框选、编码器和画质预设。
 
-[构建和源码阅读顺序](../src/DownKyi.Wails/README.md) · [共享媒体交付样本](../tests/fixtures/media-publication.json)
+[构建和源码阅读顺序](../src/DownKyi.Wails/README.md)

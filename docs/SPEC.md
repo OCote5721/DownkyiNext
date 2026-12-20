@@ -94,7 +94,7 @@ DownKyiNext 是基于 DownKyi 1.6.1 重构的 B 站下载工具。本页定义�
 | 音视频和所选附件均已保存 | 提交恢复结果 | 记录成品路径，活动队列项完成收尾后，统一队列显示已完成的历史记录。 |
 | 恢复结果无法写入队列或历史 | 保存任务状态 | 显示保存错误，保留已交付文件和仍需用于恢复的检查点，供后续恢复或重试。 |
 
-使用[共享测试样本](../tests/fixtures/media-publication.json)验收三种中断点和两种同名冲突。实现见 [Go 下载测试](../src/DownKyi.Wails/download/download_test.go)。
+中断恢复见[恢复测试](../src/DownKyi.Wails/download/recovery_test.go)。[下载测试](../src/DownKyi.Wails/download/download_test.go)覆盖同名文件大小相同、内容相同两种冲突。
 
 ## 封装、目录与兼容
 

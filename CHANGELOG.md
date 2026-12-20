@@ -4,6 +4,8 @@
 
 ## 未发布
 
+- 根目录 `tests/` 改为仅在本机保留。下载测试直接使用内置的同名冲突样例。
+
 ## 0.1.0-beta-build50
 
 - 新增 Windows x64 完整版（`windows-amd64-full.zip`），随附精简的 FFmpeg 8.1.4 和 FFprobe。完整版已通过用户实机测试。保留不含媒体工具的 x64 标准版。

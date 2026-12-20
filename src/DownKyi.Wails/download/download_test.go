@@ -76,44 +76,32 @@ func TestInputAndWBI(t *testing.T) {
 }
 
 func TestSharedPublicationCollisions(t *testing.T) {
-	fixture, err := os.ReadFile("../../../tests/fixtures/media-publication.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var data struct {
-		MediaContents string
-		Scenarios     []struct {
-			Name              string
-			OccupyingContents *string
-			ExpectedSuffix    string
-		}
-	}
-	if err := json.Unmarshal(fixture, &data); err != nil {
-		t.Fatal(err)
-	}
-	for _, scenario := range data.Scenarios {
-		if scenario.OccupyingContents == nil {
-			continue
-		}
-		t.Run(scenario.Name, func(t *testing.T) {
+	const media = "media"
+	for _, scenario := range []struct {
+		name, existing string
+	}{
+		{"same-size-collision", "other"},
+		{"identical-content-collision", media},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
 			dir := t.TempDir()
 			original := filepath.Join(dir, "video.mkv")
 			ready := filepath.Join(dir, "ready.mkv")
-			for path, contents := range map[string]string{original: *scenario.OccupyingContents, ready: data.MediaContents} {
+			for path, contents := range map[string]string{original: scenario.existing, ready: media} {
 				if err := os.WriteFile(path, []byte(contents), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}
-			state, err := preparePublication(dir, "video", ".mkv", 5, Result{})
+			state, err := preparePublication(dir, "video", ".mkv", int64(len(media)), Result{})
 			if err != nil {
 				t.Fatal(err)
 			}
 			published, err := state.deliverAll(t.Context(), dir, dir)
 			result := published.Path
-			if err != nil || filepath.Base(result) != "video"+scenario.ExpectedSuffix+".mkv" {
+			if err != nil || filepath.Base(result) != "video (2).mkv" {
 				t.Fatalf("publish() = %q, %v", result, err)
 			}
-			for path, want := range map[string]string{original: *scenario.OccupyingContents, result: data.MediaContents} {
+			for path, want := range map[string]string{original: scenario.existing, result: media} {
 				if actual, err := os.ReadFile(path); err != nil || string(actual) != want {
 					t.Fatalf("contents of %q = %q, %v; want %q", path, actual, err, want)
 				}
