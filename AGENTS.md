@@ -39,7 +39,7 @@ go vet ./...
 
 ## 本机备份
 
-本机根目录有 DownkyiNext 的 FFS 备份配置时，仅在本轮工作收尾时按 [OneDrive 备份说明](README.md#可选的-onedrive-备份)刷新并验证一次 `DownkyiNext.bundle`。中间提交、测试和复打不单独刷新。先核对当前分支为 `dev`，并用 `git ls-remote origin refs/heads/dev` 和 `git merge-base --is-ancestor` 确认远端最新提交已包含在本机分支中。无法确认时保留已有备份。不要自动运行 FFS、推送 Git 或清理云盘。
+本机根目录有 DownkyiNext 的 FFS 备份配置时，仅在本轮工作收尾时按 [OneDrive 备份说明](docs/BACKUP.md)刷新并验证一次 `DownkyiNext.bundle`。中间提交、测试和复打不单独刷新。先核对当前分支为 `dev`，并用 `git ls-remote origin refs/heads/dev` 和 `git merge-base --is-ancestor` 确认远端最新提交已包含在本机分支中。无法确认时保留已有备份。不要自动运行 FFS、推送 Git 或清理云盘。
 
 ## 临时协作
 
