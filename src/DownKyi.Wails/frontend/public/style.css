@@ -525,7 +525,7 @@ button.danger, .error { color: var(--danger); }
 .progressive-quality { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
 .playback-error { margin: 0 0 0 20px; font-size: 12px; -webkit-user-select: text; user-select: text; }
 .time, .path-row span, .value, .version-row { font-variant-numeric: tabular-nums; }
-.download-options { padding-top: 14px; border-top: 1px solid var(--divider); display: grid; gap: 8px; }
+.download-options { grid-template-columns: minmax(0, 1fr); padding-top: 14px; border-top: 1px solid var(--divider); display: grid; gap: 8px; }
 .path-row span { color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -webkit-user-select: text; user-select: text; }
 .path-row button, .input-row button { flex: none; }
 .preference-row { flex-wrap: wrap; gap: 6px 9px; }

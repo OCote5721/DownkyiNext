@@ -140,7 +140,7 @@ onUnmounted(() => { loadID++ })
               <path d="M5 19c0-3.3 3.1-5.2 7-5.2s7 1.9 7 5.2c0 1.4-14 1.4-14 0Z" />
             </svg>
           </span>
-          <span class="value"><strong>{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
+          <span class="value"><strong :title="account.name">{{ account.name }}</strong><span class="muted"> · UID {{ account.uid }}</span></span>
         </div>
         <button type="button" @click="logout">退出 B 站登录</button>
       </div>
@@ -215,7 +215,9 @@ onUnmounted(() => { loadID++ })
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--link);
 }
-.account-profile .value { text-align: left; min-width: 0; flex: 1; }
+.account-profile .value { display: flex; align-items: baseline; gap: 4px; text-align: left; min-width: 0; flex: 1; }
+.account-profile strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.account-profile .muted { flex: none; }
 .account-profile button { flex: none; white-space: nowrap; }
 .account-tabs {
   display: flex;
