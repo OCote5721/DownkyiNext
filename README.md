@@ -29,7 +29,7 @@ DownKyi Next 用于解析和下载 B 站视频、番剧及课程，支持按分�
 | Windows 11（Intel / AMD） | `windows-amd64.zip` | 标准版，适合本机已经装好 FFmpeg 的情况 |
 | Windows 11（ARM） | `windows-arm64.zip` | 实验性支持，适用于 Win on ARM 电脑 |
 
-- **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。当前 Beta 版未做 Apple 公证，如果系统拦住提示无法验证开发者，确认包来自本仓库 Releases 后，按 [Apple 官方首次打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac) 放行即可。
+- **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。
 - **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyi Next.exe`。若启动时提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
 - **Windows x64 完整版注意事项**：程序同级目录下有个 `tools` 文件夹，里面放着自带的媒体工具，移动或覆盖更新时要一起保留。如果以前在设置里指过别的 FFmpeg，或者系统环境变量里已有旧版本，可以到「设置 → 视频」手动选随包的 `tools\ffmpeg.exe`，再点一下「测试 FFmpeg」。
 
@@ -138,6 +138,10 @@ wails3 dev
 想看代码的话，可以从 [下载输入框](src/DownKyi.Wails/frontend/src/DownloadInput.vue) 入手，顺着 [桌面服务](src/DownKyi.Wails/desktopservice.go) → [任务队列](src/DownKyi.Wails/queue/queue.go) → [下载服务](src/DownKyi.Wails/download/service.go) 看完一次下载的完整流程。
 
 其他项目文档：[项目架构](docs/ARCHITECTURE.md) · [产品规格](docs/SPEC.md) · [界面规范](docs/UI_STYLE.md) · [开发计划](docs/PLANS.md) · [运行说明](docs/INSTALL.md)
+
+## 声明
+
+本工具仅支持下载当前账号在 B 站可正常观看的视频，无法绕过任何权限校验，也无法下载需要额外付费、未获观看权限或受地区等条件限制的视频。
 
 ## 许可证
 
