@@ -29,8 +29,8 @@ DownKyi Next 用于解析和下载 B 站视频、番剧及课程，支持按分�
 | Windows 11（Intel / AMD） | `windows-amd64.zip` | 标准版，适合本机已经装好 FFmpeg 的情况 |
 | Windows 11（ARM） | `windows-arm64.zip` | 实验性支持，适用于 Win on ARM 电脑 |
 
-- **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。
-- **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyiNext.exe`。若启动时提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
+- **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。Beta 版未做 Apple 公证，首次打开若被系统拦截，确认文件来自本仓库 Releases 后，按 [Apple 首次打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac) 在「系统设置 → 隐私与安全性」里点「仍要打开」即可。
+- **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyiNext.exe`。程序未做代码签名，首次运行若弹出 SmartScreen 提示，点「更多信息 → 仍要运行」；若提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
 - **Windows x64 完整版注意事项**：程序同级目录下有个 `tools` 文件夹，里面放着自带的媒体工具，移动或覆盖更新时要一起保留。如果以前在设置里指过别的 FFmpeg，或者系统环境变量里已有旧版本，可以到「设置 → 视频」手动选随包的 `tools\ffmpeg.exe`，再点一下「测试 FFmpeg」。
 
 ### 配置 FFmpeg（非完整版）
