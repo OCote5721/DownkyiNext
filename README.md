@@ -18,6 +18,24 @@ DownKyi Next 用于解析和下载 B 站视频、番剧及课程，支持按分�
 
 项目基于 leiurayer 的 [DownKyi 1.6.1](https://github.com/leiurayer/downkyi) 重构，采用 Wails 3、Go、Vue 3 与 TypeScript 构建。
 
+## 界面预览
+
+macOS 版使用系统原生菜单和对话框，Windows 版采用 Fluent 2 风格的控件。两端的页面布局和下载流程一致，换台电脑也能按熟悉的方式选集、调整画质和管理下载任务。
+
+| macOS | Windows |
+| :---: | :---: |
+| ![macOS 下载页，选择分集和画质](docs/screenshots/macos-download.webp) | ![Windows 下载页，选择分集和画质](docs/screenshots/windows-download.webp) |
+
+<details>
+<summary>查看下载队列和常规设置</summary>
+
+| macOS | Windows |
+| :---: | :---: |
+| ![macOS 下载队列](docs/screenshots/macos-queue.webp) | ![Windows 下载队列](docs/screenshots/windows-queue.webp) |
+| ![macOS 常规设置](docs/screenshots/macos-settings.webp) | ![Windows 常规设置](docs/screenshots/windows-settings.webp) |
+
+</details>
+
 ## 下载与安装
 
 打开 [GitHub Releases](https://github.com/OCote5721/DownkyiNext/releases)，展开对应版本的 **Assets**，按系统选对应的 ZIP：
