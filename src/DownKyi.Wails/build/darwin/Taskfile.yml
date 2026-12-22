@@ -18,7 +18,7 @@ tasks:
       MACOSX_DEPLOYMENT_TARGET: '13.0'
     cmds:
       - wails3 tool prepare-macos-output --dir "{{.BIN_DIR}}"
-      - go build {{if ne .DEV "true"}}-tags production -trimpath{{end}} -buildvcs=false -o "{{.BIN_DIR}}/{{.MAC_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}" .
+      - go build {{if ne .DEV "true"}}-tags production -trimpath{{end}} -ldflags="{{.BUILD_STAMP}}" -buildvcs=false -o "{{.BIN_DIR}}/{{.MAC_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}" .
 
   package:
     deps:
@@ -26,6 +26,7 @@ tasks:
         vars: { TARGET_ARCH: '{{.TARGET_ARCH}}' }
     cmds:
       - task: bundle
+      - node build/stamp.mjs "{{.BIN_DIR}}/{{.MAC_APP_NAME}}.app/Contents/MacOS/{{.MAC_APP_NAME}}" "{{.BUILD_STAMP}}" "{{.TARGET_ARCH | default ARCH}}" "{{.BIN_DIR}}/darwin-build.json"
 
   bundle:
     vars:

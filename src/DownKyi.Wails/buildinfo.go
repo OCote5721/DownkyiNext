@@ -22,6 +22,19 @@ var currentBuild = func() BuildInfo {
 	return build
 }()
 
-func (*DesktopService) BuildInfo() BuildInfo {
-	return currentBuild
+// Keep local build details out of diagnostics and update requests.
+type AboutInfo struct {
+	BuildInfo
+	Revision string `json:"revision"`
+	BuiltAt  string `json:"builtAt"`
+}
+
+var revision, builtAt string // Injected by the linker for DEV only.
+
+func (*DesktopService) BuildInfo() AboutInfo {
+	info := AboutInfo{BuildInfo: currentBuild}
+	if info.Channel == "DEV" {
+		info.Revision, info.BuiltAt = revision, builtAt
+	}
+	return info
 }

@@ -3,7 +3,7 @@ import { computed, provide, onMounted, onUnmounted, ref, watch } from 'vue'
 import { Events } from '@wailsio/runtime'
 import { DesktopService } from '../bindings/downkyinext.local/app'
 import type { Account } from '../bindings/downkyinext.local/app/download/models'
-import type { BuildInfo } from '../bindings/downkyinext.local/app/models'
+import type { AboutInfo } from '../bindings/downkyinext.local/app/models'
 import type { Snapshot } from '../bindings/downkyinext.local/app/queue/models'
 import ActionMenu from './components/ActionMenu.vue'
 import { queueIcons } from './components/actionIcons'
@@ -29,7 +29,7 @@ const tabs = [
   { id: 'queue', label: '下载队列' },
   { id: 'settings', label: '设置' },
 ] as const
-const buildInfo = ref<BuildInfo>()
+const buildInfo = ref<AboutInfo>()
 const active = ref<Tab>('download')
 const navDir = ref<'from-right' | 'from-left' | 'aux' | ''>('')
 const lastPrimary = ref<PrimaryTab>('download')

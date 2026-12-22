@@ -3,7 +3,7 @@ import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
 import type { Updates } from '../useUpdates'
 import { Browser } from '@wailsio/runtime'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
-import type { BuildInfo, SettingsDefaults } from '../../bindings/downkyinext.local/app/models'
+import type { AboutInfo, SettingsDefaults } from '../../bindings/downkyinext.local/app/models'
 import type { Settings } from '../../bindings/downkyinext.local/app/queue/models'
 import { audioQualities, codecs, messageOf, qualities } from '../format'
 import NamePreview from './NamePreview.vue'
@@ -30,7 +30,7 @@ const props = defineProps<{
   settings: Settings
   platform: string
   fonts: string[]
-  buildInfo?: BuildInfo
+  buildInfo?: AboutInfo
   updates: Updates
   requestedSection?: { section: '软件更新' | '视频', seq: number }
 }>()
@@ -686,6 +686,10 @@ function browseDirectory() {
           <div v-if="buildInfo" class="version-row">
             <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>
+          <small v-if="buildInfo?.channel === 'DEV' && buildInfo.builtAt" class="version-row muted">
+            <span v-if="buildInfo.revision">{{ buildInfo.revision }} ·</span>
+            <time :datetime="buildInfo.builtAt">{{ new Date(buildInfo.builtAt).toLocaleString() }}</time>
+          </small>
         </div>
         <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
         <div class="about-links">

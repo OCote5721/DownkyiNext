@@ -1,11 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { project } from './project.mjs'
 
 const [platform, source, output] = process.argv.slice(2)
-const { version, build, channel } = JSON.parse(readFileSync(new URL('./version.json', import.meta.url), 'utf8'))
-if (!/^\d+\.\d+\.\d+$/.test(version) || !Number.isInteger(build) || build < 1 || build > 65535 ||
-    !['DEV', 'BETA', 'RELEASE'].includes(channel)) {
-  throw new Error('Invalid build/version.json')
-}
+const { version, build, channel } = project
 
 const target = platform === 'name' ? source : platform
 const product = target === 'darwin' ? 'DownKyi Next' : 'DownKyiNext'

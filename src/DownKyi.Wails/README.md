@@ -33,9 +33,23 @@ wails3 dev
 | `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含运行说明和许可的 ZIP。按[验收计划](../../docs/PLANS.md)分架构记录打包检查和实机结果。 |
 | `wails3 build GOOS=windows GOARCH=amd64` | 在 macOS 交叉编译 Windows x64 桌面可执行文件。 |
 
-两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，将签名验证通过、随附运行说明和许可的应用直接放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows 版。
+两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，交付签名验证通过的 `release/DownKyiNext-Wails.app` 和对应 ZIP，包内随附运行说明和许可。仅在 Windows 实机测试或准备发布时构建 Windows 版。
 
 打包时由 `build/metadata.mjs` 根据渠道和目标平台确定名称。DEV 沿用 `DownKyiNext-Wails`。Beta 和正式版在两端显示为 `DownKyi Next`，macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`。分发 ZIP 统一使用 `DownKyiNext-` 前缀。保留应用标识和原数据目录，避免升级后切换到空白配置。
+
+### 本地 DEV 交付
+
+从当前工程目录执行。运行测试并提交本次源码后重新打包，再交付。只编译或调试时省略交付步骤。
+
+```sh
+wails3 package
+node build/promote.mjs
+```
+
+- [stamp.mjs](build/stamp.mjs) 为 DEV 写入构建时间和可用的 Git 短提交号。源码目录有改动时追加 `-dirty`，可调试，交付前先提交并重新打包。无可用 Git 信息时只记录时间。
+- [promote.mjs](build/promote.mjs) 核对打包记录和产物摘要。在 macOS 核对应用身份、版本、架构、签名并创建和测试 ZIP。在 Windows 用系统 tar 检查标准 ZIP 和 EXE，打完一个架构即交付，再打下一架构。BETA、RELEASE 和完整版另行处理。脚本不发布到 GitHub。
+- 新 Build 在临时目录验证后整批归档上一版并更新链接。补同批其他平台沿用原命令。同目标复打加 `--replace`，保留其他平台。通过 `--checks "实际检查结果"` 补充验证范围。核对关于页、`release/BUILD_INFO.md` 和上一批链接。保留记录首行和平台二级标题。
+- 交付时避免同时运行同步。遇到归档冲突或版本倒退先核对历史。若交付中断，先检查 release、archive 与 tmp/promote-*，确认没有运行中的交付任务后再移除残留的 tmp/promote.lock 目录。
 
 ### 更新测试包
 
