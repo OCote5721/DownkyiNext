@@ -58,7 +58,18 @@ func (s *DesktopService) RevealUpdate() error {
 	return s.app.Env.OpenFileManager(path, true)
 }
 
+type updateProgress func(received, total int64, verifying bool)
+type beginProgress func(context.CancelFunc) (updateProgress, func())
+
 func (s *DesktopService) DownloadUpdate(ctx context.Context, tag, name string) (bool, error) {
+	return s.downloadUpdate(ctx, tag, name, func(context.CancelFunc) (updateProgress, func()) {
+		return func(received, total int64, verifying bool) {
+			s.app.Event.Emit("updates:progress", map[string]any{"received": received, "total": total, "verifying": verifying})
+		}, func() {}
+	})
+}
+
+func (s *DesktopService) downloadUpdate(ctx context.Context, tag, name string, begin beginProgress) (bool, error) {
 	u := &s.updates
 	u.mu.Lock()
 	if u.cancel != nil {
@@ -102,9 +113,9 @@ func (s *DesktopService) DownloadUpdate(ctx context.Context, tag, name string) (
 	if !strings.EqualFold(filepath.Ext(path), ".zip") {
 		return false, errors.New("请使用 .zip 扩展名")
 	}
-	err = saveUpdate(ctx, updateClient(), tag, pkg, path, func(received, total int64, verifying bool) {
-		s.app.Event.Emit("updates:progress", map[string]any{"received": received, "total": total, "verifying": verifying})
-	})
+	progress, finish := begin(cancel)
+	err = saveUpdate(ctx, updateClient(), tag, pkg, path, progress)
+	finish()
 	if err != nil && ctx.Err() != nil {
 		return false, nil
 	}
@@ -137,7 +148,7 @@ func updateClient() *http.Client {
 var errUpdateWrite = errors.New("无法保存更新包，请检查目录权限和可用空间")
 var errUpdateDigest = errors.New("SHA-256 校验失败，已丢弃本次下载，请重试")
 
-func saveUpdate(ctx context.Context, client *http.Client, tag string, pkg UpdatePackage, path string, progress func(int64, int64, bool)) error {
+func saveUpdate(ctx context.Context, client *http.Client, tag string, pkg UpdatePackage, path string, progress updateProgress) error {
 	resp, err := releaseRequest(ctx, client, currentBuild, releasesPage+"/download/"+tag+"/"+pkg.Name, "application/octet-stream")
 	if err != nil {
 		return err

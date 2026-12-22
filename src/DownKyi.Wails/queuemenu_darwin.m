@@ -1,4 +1,4 @@
-#import <Cocoa/Cocoa.h>
+#import "alert_darwin.h"
 
 @interface DKQueueSelection : NSObject
 @property(nonatomic) NSInteger index;
@@ -84,12 +84,6 @@ int showDownKyiQueueMenu(void *ptr, int session, double right, double top, doubl
 
 extern void downKyiAlertResult(uintptr_t handle, int confirmed);
 
-// NSAlert restores the app icon for nil. Keep the system sheet and its
-// button layout, collapsing only the separate icon row when present.
-@interface DKWarningAlert : NSAlert
-@property(nonatomic) BOOL informational;
-@end
-
 @implementation DKWarningAlert
 - (void)layout {
     [super layout];
@@ -121,6 +115,9 @@ extern void downKyiAlertResult(uintptr_t handle, int confirmed);
     CGFloat top = 0;
     for (NSView *view in body.subviews) {
         if (view.hidden) continue;
+        // With an accessory and no informative text AppKit can position an
+        // empty label inside the otherwise removable icon row.
+        if ([view isKindOfClass:NSTextField.class] && ![(NSTextField *)view stringValue].length) continue;
         if ([view isKindOfClass:NSImageView.class]) {
             if (icon) return;
             icon = (NSImageView *)view;
@@ -162,7 +159,7 @@ static NSString *queueDisplayName(NSString *name, NSFont *font, CGFloat width) {
 
 void showDownKyiAlert(void *ptr, const char *title, const char *message,
                            const char *confirm, const char *cancel,
-                           const char *alternative, int informational, uintptr_t handle) {
+                           const char *alternative, int informational, int primaryDefault, uintptr_t handle) {
     NSWindow *window = (NSWindow *)ptr;
     if (!window.visible || window.attachedSheet) {
         downKyiAlertResult(handle, 0);
@@ -174,7 +171,7 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
         alert.alertStyle = alert.informational ? NSAlertStyleInformational : NSAlertStyleWarning;
         alert.messageText = [NSString stringWithUTF8String:title];
         NSString *text = [NSString stringWithUTF8String:message];
-        NSRange split = [text rangeOfString:@"\n\n" options:NSBackwardsSearch];
+        NSRange split = primaryDefault ? NSMakeRange(NSNotFound, 0) : [text rangeOfString:@"\n\n" options:NSBackwardsSearch];
         alert.informativeText = split.location == NSNotFound ? text : [text substringFromIndex:NSMaxRange(split)];
         alert.icon = [[[NSImage alloc] initWithSize:NSMakeSize(1, 1)] autorelease];
         NSButton *safe = [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel]];
@@ -182,14 +179,15 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
         NSButton *altButton = altTitle.length > 0 ? [alert addButtonWithTitle:altTitle] : nil;
         NSButton *primary = [alert addButtonWithTitle:[NSString stringWithUTF8String:confirm]];
         primary.accessibilityHelp = alert.informativeText;
-        primary.keyEquivalent = @"";
+        primary.keyEquivalent = primaryDefault ? @"\r" : @"";
         if (altButton) {
             altButton.accessibilityHelp = alert.informativeText;
             altButton.keyEquivalent = @"";
         }
-        safe.keyEquivalent = @"\r";
+        safe.keyEquivalent = primaryDefault ? @"\033" : @"\r";
         alert.window.appearance = window.effectiveAppearance;
-        alert.window.initialFirstResponder = safe;
+        NSButton *defaultButton = primaryDefault ? primary : safe;
+        alert.window.initialFirstResponder = defaultButton;
         if (split.location != NSNotFound) {
             [alert layout];
             CGFloat width = 220;
@@ -207,7 +205,7 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
             alert.informativeText = [queueDisplayName(name, font, width) stringByAppendingString:[text substringFromIndex:split.location]];
         }
         NSModalResponse primaryReturn = altButton ? NSAlertThirdButtonReturn : NSAlertSecondButtonReturn;
-        // The safe button owns Return. Route Escape to it as well, even
+        // Escape always dismisses the prompt without a primary action, even
         // when the other button is labelled “取消下载”.
         id monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskLeftMouseDown
             handler:^NSEvent *(NSEvent *event) {
@@ -235,6 +233,6 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
             downKyiAlertResult(handle, code);
             [alert release];
         }];
-        alert.window.defaultButtonCell = safe.cell;
+        alert.window.defaultButtonCell = defaultButton.cell;
     }
 }

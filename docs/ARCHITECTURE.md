@@ -27,7 +27,8 @@
 | `previewservice.go`、`desktopservice.go` | 将 Go 方法暴露为 Wails 绑定，封装目录对话框和队列操作。 |
 | `download/ratelimit.go` | 每个下载服务共享一个媒体限速器。`copyStream` 在响应体和缓冲区间按实际读取量节流，等待额度不计入网络超时。更新速率会释放旧等待者。 |
 | `frontend/src/useUpdates.ts`、`updates.go` | Vue 管理定时检查与提示。Go 按渠道比较 GitHub Release 版本并筛选本机 ZIP，缓存文件名与 SHA-256。DEV 和 Beta 遇到 API 限流时从公开发布页及附件区提取标签和对应摘要。 |
-| `frontend/src/components/UpdateDialog.vue`、`update_download.go` | 前端只回传标签和文件名，后端在本次检查结果中查找并构造下载地址。独立客户端仅允许 GitHub HTTPS 下载域名跳转。临时文件与目标同目录，校验后改名。通过 `updates:progress` 报告进度，取消和退出时中止请求。 |
+| `frontend/src/components/UpdateDialog.vue`、`update_download.go` | 后端按已校验的标签和文件名构造地址，独立客户端仅允许 GitHub HTTPS 下载域名跳转。临时文件与目标同目录，校验后改名。Windows 及备用 Vue 弹窗通过 `updates:progress` 接收进度，取消和退出时中止请求。 |
+| `update_dialog_darwin.go`、`update_dialog_darwin.m` | macOS 用原生 NSAlert 展示更新选择、进度和结果。复用系统保存窗口和共用下载逻辑。AppKit 主线程更新 NSProgressIndicator，按下载会话区分回调，进度弹窗关闭后再显示结果。 |
 | `queue/diagnostics.go`、`diagnostics.go` | 只收集白名单字段，事件在队列锁内截取并按容量淘汰。导出时生成独立结构，经临时文件写入再重命名。诊断事件不进入队列快照。 |
 | `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |
 | `internal/mediatool/` | FFmpeg 与 FFprobe 共用命令入口。Windows 禁止子进程创建控制台，保留输出捕获和超时取消。 |

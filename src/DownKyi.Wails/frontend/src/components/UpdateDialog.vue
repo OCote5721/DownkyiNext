@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { Browser, Events } from '@wailsio/runtime'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { Updates } from '../useUpdates'
@@ -20,7 +20,19 @@ const total = ref(0)
 const verifying = ref(false)
 const mb = (bytes: number) => (bytes / 1_000_000).toFixed(1) + ' MB'
 
-onMounted(() => dialog.value?.showModal())
+const web = ref(props.platform !== 'darwin')
+onMounted(async () => {
+  if (!web.value) {
+    try {
+      if (await DesktopService.PresentUpdate(props.updates.tag)) return props.updates.close()
+    } catch (err) {
+      error.value = messageOf(err)
+    }
+    web.value = true
+    await nextTick()
+  }
+  dialog.value?.showModal()
+})
 onBeforeUnmount(() => dialog.value?.close())
 
 async function showRelease() {
@@ -66,7 +78,7 @@ async function reveal() {
 </script>
 
 <template>
-  <dialog ref="dialog" aria-labelledby="update-title" @cancel.prevent="cancel" @keydown.esc.stop>
+  <dialog v-if="web" ref="dialog" aria-labelledby="update-title" @cancel.prevent="cancel" @keydown.esc.stop>
     <section>
       <h2 id="update-title">{{ saved ? '更新包已下载' : (updates.preview ? '更新测试 ' : '发现新版本 ') + updates.tag }}</h2>
       <p v-if="updates.preview" class="test">{{ saved ? '测试已完成。请勿安装或覆盖当前程序。' : '本次将下载已发布的旧版，仅用于测试。' }}</p>

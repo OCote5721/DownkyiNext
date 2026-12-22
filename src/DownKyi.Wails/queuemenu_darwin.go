@@ -3,7 +3,7 @@ package main
 /*
 #include <stdlib.h>
 #include <stdint.h>
-void showDownKyiAlert(void*, const char*, const char*, const char*, const char*, const char*, int, uintptr_t);
+void showDownKyiAlert(void*, const char*, const char*, const char*, const char*, const char*, int, int, uintptr_t);
 int showDownKyiQueueMenu(void*, int, double, double, double, const char*);
 void updateDownKyiQueueMenu(int, int, const char*);
 */
@@ -41,6 +41,10 @@ func (*DesktopService) UpdateQueueMenu(session, revision int, disabled []bool) {
 }
 
 func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternative string, informational bool) int {
+	return s.presentAlert(title, message, confirm, cancel, alternative, informational, false)
+}
+
+func (s *DesktopService) presentAlert(title, message, confirm, cancel, alternative string, informational, primaryDefault bool) int {
 	result := make(chan int, 1)
 	handle := cgo.NewHandle(result)
 	defer handle.Delete()
@@ -51,11 +55,14 @@ func (s *DesktopService) confirmAction(title, message, confirm, cancel, alternat
 		defer C.free(unsafe.Pointer(yes))
 		defer C.free(unsafe.Pointer(no))
 		defer C.free(unsafe.Pointer(alt))
-		var info C.int
+		var info, primary C.int
 		if informational {
 			info = 1
 		}
-		C.showDownKyiAlert(s.window.NativeWindow(), t, m, yes, no, alt, info, C.uintptr_t(handle))
+		if primaryDefault {
+			primary = 1
+		}
+		C.showDownKyiAlert(s.window.NativeWindow(), t, m, yes, no, alt, info, primary, C.uintptr_t(handle))
 	})
 	// Wait on the binding goroutine, leaving the AppKit event loop responsive.
 	return <-result
