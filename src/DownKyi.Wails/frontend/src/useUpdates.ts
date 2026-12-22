@@ -1,22 +1,29 @@
 import { reactive, watch } from 'vue'
 import { DesktopService } from '../bindings/downkyinext.local/app'
+import type { UpdatePackage } from '../bindings/downkyinext.local/app/models'
 import { messageOf } from './format'
 
 export function useUpdates(enabled: () => boolean) {
   const state = reactive({
     pending: false, checked: false, error: '', tag: '', notice: false,
+    packages: [] as UpdatePackage[], preview: false, dialog: false,
     check: () => check(false),
+    open: () => { state.notice = false; state.dialog = true },
+    close: () => { state.dialog = false },
     dismiss: () => { state.notice = false },
   })
 
   async function check(automatic: boolean) {
-    if (state.pending) return
+    if (state.pending || state.dialog) return
     state.pending = true
     state.error = ''
     try {
-      const { tag } = await DesktopService.CheckUpdates()
+      const { tag, packages, preview } = await DesktopService.CheckUpdates()
       if (automatic && !enabled()) return
       state.tag = tag
+      state.packages = packages ?? []
+      state.preview = preview
+      if (tag && !automatic) state.open()
       state.checked = true
       state.notice = automatic && !!tag
     } catch (err) {

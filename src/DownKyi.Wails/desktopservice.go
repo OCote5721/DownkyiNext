@@ -28,6 +28,7 @@ type DesktopService struct {
 	confirmQuit func()
 	profile     string
 	mica        bool
+	updates     updateSession
 }
 
 // InstalledFonts returns family names only, never local font paths.

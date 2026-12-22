@@ -37,6 +37,10 @@ wails3 dev
 
 打包时由 `build/metadata.mjs` 根据渠道和目标平台确定名称。DEV 沿用 `DownKyiNext-Wails`。Beta 和正式版在两端显示为 `DownKyi Next`，macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`。分发 ZIP 统一使用 `DownKyiNext-` 前缀。保留应用标识和原数据目录，避免升级后切换到空白配置。
 
+### 更新测试包
+
+仅在独立 DEV 测试包编译时给 Go 链接器增加 `-X main.updatePreviewTag=0.1.0-beta`，Windows 同时保留 `-H windowsgui`。不要改写 `build/version.json` 或加入常规打包参数。测试包单独命名为 `DownKyiNext-UpdateTest`，在配置目录名后追加 `.UpdateTest`，使用独立的单实例标识。仅版本比较使用模拟基线，并限定到指定的真实 Release。检查、下载、校验均使用正常流程。测试止于校验和查看安装步骤，勿安装旧包。
+
 ### Windows x64 完整版
 
 `wails3 package` 生成标准包。完整版与标准版共用同一个应用程序和 Build 号，另行组合分发。

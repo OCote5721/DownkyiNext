@@ -9,21 +9,36 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"runtime"
 	"strconv"
+	"strings"
 	"time"
 )
 
 const releasesPage = "https://github.com/OCote5721/DownkyiNext/releases"
 const releasesAPI = "https://api.github.com/repos/OCote5721/DownkyiNext/releases?per_page=100"
 
+// Set with -ldflags only on isolated update-test builds. Never change the
+// embedded version or the comparison rules in the normal application.
+var updatePreviewTag string
+
+type UpdatePackage struct {
+	Name   string `json:"name"`
+	Digest string `json:"digest"`
+	Size   int64  `json:"size"`
+}
+
 type UpdateInfo struct {
-	Tag string `json:"tag"`
+	Packages []UpdatePackage `json:"packages"`
+	Preview  bool            `json:"preview"`
+	Tag      string          `json:"tag"`
 }
 
 type githubRelease struct {
-	Tag        string `json:"tag_name"`
-	Draft      bool   `json:"draft"`
-	Prerelease bool   `json:"prerelease"`
+	Assets     []UpdatePackage `json:"assets"`
+	Tag        string          `json:"tag_name"`
+	Draft      bool            `json:"draft"`
+	Prerelease bool            `json:"prerelease"`
 }
 
 type releaseVersion struct {
@@ -56,6 +71,10 @@ func (v releaseVersion) newer(other releaseVersion) bool {
 }
 
 func availableRelease(current BuildInfo, releases []githubRelease) (UpdateInfo, error) {
+	preview := current.Channel == "DEV" && updatePreviewTag != ""
+	if preview {
+		current.Version, current.Build = "0.0.0", 0
+	}
 	best, ok := parseRelease(current.Version)
 	if !ok {
 		return UpdateInfo{}, errors.New("当前版本号格式无效")
@@ -64,7 +83,7 @@ func availableRelease(current BuildInfo, releases []githubRelease) (UpdateInfo, 
 	if current.Channel == "DEV" || current.Channel == "BETA" {
 		best.channel = betaChannel
 	}
-	var result UpdateInfo
+	result := UpdateInfo{Preview: preview}
 	valid := len(releases) == 0
 	for _, release := range releases {
 		v, ok := parseRelease(release.Tag)
@@ -75,10 +94,17 @@ func availableRelease(current BuildInfo, releases []githubRelease) (UpdateInfo, 
 		if current.Channel == "RELEASE" && v.channel == betaChannel {
 			continue
 		}
+		if preview && release.Tag != updatePreviewTag {
+			continue
+		}
 		if v.newer(best) {
+			result.Packages = matchPackages(release.Tag, release.Assets, runtime.GOOS, runtime.GOARCH)
 			best = v
 			result.Tag = release.Tag
 		}
+	}
+	if preview && result.Tag == "" {
+		return UpdateInfo{}, errors.New("未找到指定的测试版本")
 	}
 	if !valid {
 		return UpdateInfo{}, errors.New("未能识别发布版本，请前往 GitHub 查看")
@@ -125,7 +151,12 @@ func publishedReleases(ctx context.Context, client *http.Client, current BuildIn
 	if len(releases) == 0 {
 		return UpdateInfo{}, errRateLimited
 	}
-	return availableRelease(current, releases)
+	result, err := availableRelease(current, releases)
+	if err == nil && result.Tag != "" {
+		assets := publishedAssets(ctx, client, current, result.Tag)
+		result.Packages = matchPackages(result.Tag, assets, runtime.GOOS, runtime.GOARCH)
+	}
+	return result, err
 }
 
 var errRateLimited = errors.New("GitHub 暂时限制了请求，请稍后再试")
@@ -155,7 +186,7 @@ func checkReleases(ctx context.Context, client *http.Client, current BuildInfo) 
 }
 
 // CheckUpdates uses a dedicated client, without Bilibili cookies or headers.
-// Only a validated tag crosses the bridge. The app never executes release assets.
+// Cache trusted package metadata so the frontend cannot supply a URL or digest.
 func (s *DesktopService) CheckUpdates(ctx context.Context) (UpdateInfo, error) {
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
@@ -164,6 +195,71 @@ func (s *DesktopService) CheckUpdates(ctx context.Context) (UpdateInfo, error) {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	result, err := checkReleases(ctx, client, currentBuild)
+	if err == nil {
+		s.updates.mu.Lock()
+		s.updates.info = result
+		s.updates.mu.Unlock()
+	}
 	s.jobs.RecordOperation("updates", err)
 	return result, err
+}
+
+const maxUpdateBytes = 512 << 20
+
+var assetDigest = regexp.MustCompile("^sha256:[a-f0-9]{64}$")
+
+func matchPackages(tag string, assets []UpdatePackage, platform, arch string) []UpdatePackage {
+	if !releaseTag.MatchString(tag) {
+		return nil
+	}
+	if platform == "darwin" {
+		platform = "macos"
+	} else if platform != "windows" {
+		return nil
+	}
+	if arch != "amd64" && arch != "arm64" {
+		return nil
+	}
+	version := strings.TrimPrefix(tag, "v")
+	pattern := "^DownKyiNext-" + regexp.QuoteMeta(version)
+	// Build 50 was published under a tag without a build suffix.
+	if !strings.Contains(version, "-build") {
+		pattern += "(?:-build[1-9][0-9]{0,8})?"
+	}
+	pattern += "-" + platform + "-" + arch
+	if platform == "windows" && arch == "amd64" {
+		pattern += "(?:-full)?"
+	}
+	validName := regexp.MustCompile(pattern + "[.]zip$")
+	var result []UpdatePackage
+	for _, a := range assets {
+		if validName.MatchString(a.Name) && assetDigest.MatchString(a.Digest) && a.Size >= 0 && a.Size <= maxUpdateBytes {
+			result = append(result, a)
+		}
+	}
+	return result
+}
+
+// GitHub's rate-limited API fallback exposes the filename and digest together
+// on one clipboard button. If the markup changes, offer the release page only.
+var digestButton = regexp.MustCompile(`<clipboard-copy\s[^>]*aria-label="Copy to clipboard digest for ([a-zA-Z0-9.-]+\.zip)"[^>]*\svalue="(sha256:[a-f0-9]{64})"`)
+
+func publishedAssets(ctx context.Context, client *http.Client, current BuildInfo, tag string) []UpdatePackage {
+	resp, err := releaseRequest(ctx, client, current, releasesPage+"/expanded_assets/"+tag, "text/html")
+	if err != nil {
+		return nil
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil
+	}
+	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
+	if err != nil {
+		return nil
+	}
+	var assets []UpdatePackage
+	for _, m := range digestButton.FindAllSubmatch(data, -1) {
+		assets = append(assets, UpdatePackage{Name: string(m[1]), Digest: string(m[2])})
+	}
+	return assets
 }

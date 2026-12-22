@@ -15,6 +15,7 @@ import DownloadInput from './DownloadInput.vue'
 import DownloadQueue from './components/DownloadQueue.vue'
 import SettingsView from './components/SettingsView.vue'
 import ToolboxView from './components/ToolboxView.vue'
+import UpdateDialog from './components/UpdateDialog.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import AccountView from './components/AccountView.vue'
 import { useUpdates } from './useUpdates'
@@ -79,11 +80,11 @@ const accountError = ref('')
 const checkingAccount = ref(false)
 const showLogin = ref(false)
 const warningOpen = ref(false)
-const modalOpen = computed(() => showLogin.value || warningOpen.value)
 const accountLabel = computed(() => account.value?.loggedIn ? 'B 站账号' : '登录 B 站账号')
 const snapshot = ref<Snapshot>()
 const updates = useUpdates(() => !!snapshot.value?.settings.autoUpdateCheck)
 const toolQueueActive = ref(false)
+const modalOpen = computed(() => showLogin.value || warningOpen.value || updates.dialog)
 type SettingsDestination = '软件更新' | '视频'
 const settingsRequest = ref<{ section: SettingsDestination, seq: number }>()
 let settingsRequestSeq = 0
@@ -167,7 +168,7 @@ async function refresh() {
 }
 
 function navigate(tab: Tab) {
-  if (warningOpen.value) return
+  if (warningOpen.value || updates.dialog) return
   const prev = active.value
   if (tab !== prev) {
     const fromIdx = tabs.findIndex(item => item.id === prev)
@@ -380,8 +381,8 @@ onUnmounted(() => {
       </button>
     </div>
     <div v-else-if="updates.notice && !modalOpen" role="status" class="banner update-notice">
-      <span class="banner-text">发现新版本 {{ updates.tag }}</span>
-      <button class="text-link" @click="updates.dismiss(); openSettingsSection('软件更新')">查看更新</button>
+      <span class="banner-text">{{ updates.preview ? '更新测试' : '发现新版本' }} {{ updates.tag }}</span>
+      <button class="text-link" @click="updates.open" :disabled="updates.pending">查看更新</button>
       <button class="banner-close" aria-label="关闭更新提示" @click="updates.dismiss">×</button>
     </div>
     <main v-if="snapshot" ref="workspace" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
@@ -398,6 +399,7 @@ onUnmounted(() => {
         :checking-account="checkingAccount" @login="openAccount" @retry="refreshAccount"
         @back="navigate(lastPrimary)" @open="openSource" />
     </main>
+    <UpdateDialog v-if="updates.dialog" :updates="updates" :platform="platform" />
     <LoginDialog v-if="showLogin" @close="showLogin = false" />
     <Transition name="quit-hint">
       <div v-if="quitHint" class="quit-hint" role="status" :style="{ '--hold-time': holdDuration + 'ms' }">

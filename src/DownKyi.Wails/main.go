@@ -54,6 +54,11 @@ func main() {
 	if override := os.Getenv("DOWNKYI_WAILS_PROFILE"); filepath.IsAbs(override) {
 		profile = filepath.Clean(override)
 	}
+	appName := "DownKyi Next"
+	if currentBuild.Channel == "DEV" && updatePreviewTag != "" {
+		appName += " · 更新测试"
+		profile += ".UpdateTest"
+	}
 	profileID := sha256.Sum256([]byte(profile))
 	downloads := download.New()
 	if err := downloads.LoadSession(profile); err != nil {
@@ -78,7 +83,7 @@ func main() {
 		icon = appIcon
 	}
 	app := application.New(application.Options{
-		Name: "DownKyi Next", Description: "B 站下载工具", Icon: icon,
+		Name: appName, Description: "B 站下载工具", Icon: icon,
 		Services: []application.Service{
 			application.NewService(&PreviewService{downloads: downloads, record: jobs.RecordOperation}),
 			application.NewService(desktop),
@@ -92,7 +97,7 @@ func main() {
 	})
 	theme := jobs.Snapshot().Settings.Theme
 	options := application.WebviewWindowOptions{
-		Title: "DownKyi Next", Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
+		Title: appName, Width: 780, Height: 560, MinWidth: 610, MinHeight: 420,
 		URL:            "/",
 		EnableFileDrop: true,
 		Mac:            application.MacWindow{TitleBar: application.MacTitleBarHiddenInset},
@@ -166,6 +171,7 @@ func main() {
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { showWindow() })
 	}
 	desktop.installTray(showWindow)
+	app.OnShutdown(desktop.updates.stop)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)
 	}

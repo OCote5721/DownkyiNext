@@ -450,6 +450,7 @@ function browseDirectory() {
         </div>
         <h2>软件更新</h2>
         <div ref="updateGroup" class="settings-group">
+          <SettingDropdown label="更新源" model-value="github" :options="[{ value: 'github', label: 'GitHub' }]" />
           <SettingSwitch :use-fluent="useFluent" label="自动检查更新" title="启动后和持续运行期间每 24 小时检查 GitHub 发布页"
             v-model="settings.autoUpdateCheck" @change="save()" />
           <div class="setting-row">
@@ -460,8 +461,8 @@ function browseDirectory() {
             <button :disabled="updates.pending" @click="updates.check">{{ updates.pending ? '正在检查…' : '检查更新' }}</button>
           </div>
           <div v-if="updates.tag" class="setting-row">
-            <span>发现新版本 {{ updates.tag }}</span>
-            <button class="primary" @click="run(() => Browser.OpenURL(githubURL + '/releases/tag/' + encodeURIComponent(updates.tag)))">前往下载</button>
+            <span>{{ updates.preview ? '更新测试' : '发现新版本' }} {{ updates.tag }}</span>
+            <button class="primary" @click="updates.open" :disabled="updates.pending">查看更新</button>
           </div>
           <SettingStatus v-if="updates.error" :status="{ error: true, message: updates.error }" />
         </div>

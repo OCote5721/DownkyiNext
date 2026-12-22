@@ -70,13 +70,19 @@ func TestReleasePageFallback(t *testing.T) {
 		want       string
 		calls      int
 	}{
-		{"DEV", 200, "0.1.2-beta", 2}, {"BETA", 200, "0.1.2-beta", 2}, {"BETA", 503, "", 2}, {"RELEASE", 200, "", 1},
+		{"DEV", 200, "0.1.2-beta", 3}, {"BETA", 200, "0.1.2-beta", 3}, {"BETA", 503, "", 2}, {"RELEASE", 200, "", 1},
 	} {
 		calls := 0
 		client := &http.Client{Transport: releaseTransport(func(req *http.Request) (*http.Response, error) {
 			calls++
 			if calls == 1 {
 				return &http.Response{StatusCode: 403, Header: http.Header{"X-Ratelimit-Remaining": {"0"}}, Body: io.NopCloser(strings.NewReader(""))}, nil
+			}
+			if calls == 3 {
+				if req.URL.String() != releasesPage+"/expanded_assets/0.1.2-beta" {
+					t.Fatal("wrong assets page")
+				}
+				return &http.Response{StatusCode: 503, Body: io.NopCloser(strings.NewReader(""))}, nil
 			}
 			if req.URL.String() != releasesPage || req.Header.Get("Cookie") != "" {
 				t.Fatal("unexpected releases page request")
