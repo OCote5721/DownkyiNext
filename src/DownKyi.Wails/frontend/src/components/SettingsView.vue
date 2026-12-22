@@ -686,10 +686,6 @@ function browseDirectory() {
           <div v-if="buildInfo" class="version-row">
             <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>
-          <small v-if="buildInfo?.channel === 'DEV' && buildInfo.builtAt" class="version-row muted">
-            <span v-if="buildInfo.revision">{{ buildInfo.revision }} ·</span>
-            <time :datetime="buildInfo.builtAt">{{ new Date(buildInfo.builtAt).toLocaleString() }}</time>
-          </small>
         </div>
         <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
         <div class="about-links">
