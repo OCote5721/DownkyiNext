@@ -14,7 +14,7 @@ func TestTraySummary(t *testing.T) {
 	if state.Count != 0 || tip != "DownKyi Next" {
 		t.Fatalf("idle %v %q", state, tip)
 	}
-	snap.Jobs = append(snap.Jobs, queue.Job{Status: queue.Running, Speed: 1024 * 1024}, queue.Job{Status: queue.Running, Speed: 512 * 1024})
+	snap.Jobs = append(snap.Jobs, queue.Job{Status: queue.Running, Speed: 1_000_000}, queue.Job{Status: queue.Running, Speed: 500_000})
 	state, tip = traySummary(snap)
 	if state.Count != 2 || state.Font != snap.Settings.UIFont || state.Theme != "dark" || tip != "DownKyi Next · 正在下载 2 个任务 · 1.5 MB/s" {
 		t.Fatalf("running %v %q", state, tip)

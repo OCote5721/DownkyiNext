@@ -15,6 +15,7 @@ import SettingSwitch from './settings/SettingSwitch.vue'
 import SettingTextInput from './settings/SettingTextInput.vue'
 import SettingStatus from './SettingStatus.vue'
 import SettingNumber from './SettingNumber.vue'
+import SpeedLimit from './SpeedLimit.vue'
 import WarningDialog from './WarningDialog.vue'
 import { useFluentSettings } from '../fluent/settingsFluent'
 import { useCrossfade } from '../useCrossfade'
@@ -506,8 +507,8 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingNumber v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" :active="active && tab === '网络'" :reset-key="resetCount" />
           <SettingDropdown label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
-          <SettingNumber v-if="engine === 'built-in'" v-model="settings.network.speedKiB" label="内建下载器总限速（KiB/s，0 为不限）"
-            automatic="不限" :min="0" :max="1048576" :active="active && tab === '网络'" :reset-key="resetCount" @change="save()" />
+          <SpeedLimit v-if="engine === 'built-in'" v-model="settings.network.speedKiB" label="内建下载器总限速"
+            :maxKiB="1048576" :active="active && tab === '网络'" :reset-key="resetCount" @change="save()" />
           <SettingTextInput
             :use-fluent="useFluent"
             label="本机中转目录"
@@ -553,7 +554,7 @@ function browseDirectory() {
               trim
             />
             <SettingNumber v-model="external.split" label="单文件分片数" :min="0" :max="16" automatic="引擎默认" :active="active && tab === '网络'" :reset-key="resetCount" />
-            <SettingNumber v-model="external.speedKiB" label="单文件限速（KiB/s，0 为不限）" :min="0" :active="active && tab === '网络'" :reset-key="resetCount" />
+            <SpeedLimit v-model="external.speedKiB" label="单文件限速" :active="active && tab === '网络'" :reset-key="resetCount" />
             <SettingDropdown
               label="文件预分配"
               title="控制 Aria2 在下载前如何分配磁盘空间。"

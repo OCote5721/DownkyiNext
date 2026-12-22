@@ -7,11 +7,15 @@ const props = withDefaults(defineProps<{
   modelValue: number
   min: number
   max?: number
+  increment?: number
+  decimals?: number
   automatic?: string
   disabled?: boolean
   active?: boolean
   resetKey?: number
 }>(), {
+  increment: 1,
+  decimals: 0,
   active: true,
   resetKey: 0,
 })
@@ -37,22 +41,26 @@ function edit(event: Event) {
 
 // Keep the field stable when an automatic label switches to its numeric value.
 const fieldWidth = computed(() => {
-  const digits = props.max === undefined ? 8 : String(props.max).length
+  const digits = props.max === undefined ? 8 : props.max.toFixed(props.decimals).length
   return `max(54px, calc(${digits}ch + 26px), calc(${props.automatic?.length ?? 0}em + 20px))`
 })
 
 const editor = ref<HTMLInputElement>()
 const focused = ref(false)
-const limit = computed(() => props.max ?? Number.MAX_SAFE_INTEGER)
+const limit = computed(() => props.max ?? Number.MAX_SAFE_INTEGER / 10 ** props.decimals)
+function valid(value: number) {
+  return Number.isFinite(value) && value >= props.min && value <= limit.value &&
+    value === Number(value.toFixed(props.decimals))
+}
 const current = computed(() => {
   const value = draft.value === undefined ? props.modelValue : Number(draft.value)
-  return draft.value !== '' && Number.isSafeInteger(value) && value >= props.min && value <= limit.value
+  return draft.value !== '' && valid(value)
     ? value : props.modelValue
 })
 
 function step(delta: number) {
-  const next = current.value + delta
-  if (next < props.min || next > limit.value) return
+  const candidate = Number((current.value + delta * props.increment).toFixed(props.decimals))
+  const next = Math.max(props.min, Math.min(limit.value, candidate))
   draft.value = undefined
   warning.value = undefined
   update(next)
@@ -63,9 +71,11 @@ function commit(event: Event) {
   const input = event.target as HTMLInputElement
   const value = input.valueAsNumber
   draft.value = undefined
-  if (!input.validity.valid || !Number.isSafeInteger(value)) {
-    const range = props.max === undefined ? (props.min === 0 ? '非负整数' : '正整数') : `${props.min} 到 ${props.max} 之间的整数`
-    warning.value = `请输入${range}，已恢复为 ${props.modelValue}。`
+  if (!input.validity.valid || !valid(value)) {
+    const range = props.max === undefined
+      ? (props.min === 0 ? '非负' : '正') : `${props.min} 到 ${props.max} 之间的`
+    const kind = props.decimals ? `数，最多 ${props.decimals} 位小数` : '整数'
+    warning.value = `请输入${range}${kind}，已恢复为 ${props.modelValue}。`
     input.value = String(props.modelValue)
     return
   }
@@ -84,7 +94,7 @@ function update(value: number) {
   <div class="setting-row">
     <span>{{ label }}</span>
     <div class="stepper" :style="{ '--number-width': fieldWidth }" role="group" :aria-label="label">
-      <input ref="editor" type="number" :disabled="disabled" :aria-label="label" :min="min" :max="max" step="1" required
+      <input ref="editor" type="number" :disabled="disabled" :aria-label="label" :min="min" :max="max" :step="decimals ? 'any' : 1" required
         :value="draft ?? modelValue" :aria-valuetext="modelValue === 0 && !focused ? automatic : undefined"
         @focus="focused = true" @input="edit" @change="commit" @blur="focused = false; commit($event)"
         @keydown.up.prevent="step(1)" @keydown.down.prevent="step(-1)" @keydown.enter.prevent="editor?.blur()" />

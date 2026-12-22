@@ -28,11 +28,11 @@ func traySummary(snapshot queue.Snapshot) (trayState, string) {
 		if speed > 0 {
 			rate := float64(speed)
 			for _, unit := range []string{"B", "KB", "MB", "GB"} {
-				if rate < 1024 || unit == "GB" {
+				if rate < 1000 || unit == "GB" {
 					tip += fmt.Sprintf(" · %.1f %s/s", rate, unit)
 					break
 				}
-				rate /= 1024
+				rate /= 1000
 			}
 		}
 	}
