@@ -311,8 +311,8 @@ func (s *DesktopService) CheckDownload(video download.Video, directory string, p
 }
 
 // SyncToolbar returns false when navigation should stay in the web view.
-func (s *DesktopService) SyncToolbar(tab int, loggedIn, modal bool, theme string, transfers int) bool {
-	return s.syncToolbar(tab, loggedIn, modal, theme, transfers)
+func (s *DesktopService) SyncToolbar(tab int, loggedIn, modal bool, theme string) bool {
+	return s.syncToolbar(tab, loggedIn, modal, theme)
 }
 
 // QueueMenuItem contains presentation data only. Vue retains the actual actions.

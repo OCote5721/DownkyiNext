@@ -97,7 +97,7 @@ func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent boo
 	}
 }
 
-func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string, _ int) bool {
+func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string) bool {
 	syncTrayDWM(s.trayPopup, theme, s.MicaEnabled())
 	if s.window == nil {
 		return false

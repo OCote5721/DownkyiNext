@@ -295,21 +295,6 @@ button.danger, .error { color: var(--danger); }
 }
 .primary-tabs button, .segmented button { background: transparent; border: 0; border-radius: inherit; }
 .primary-tabs button { flex: 1; height: 30px; padding: 0 4px; font-weight: 550; white-space: nowrap; }
-.app-shell:not([data-platform='windows']) .primary-tabs .queue-tab { flex-basis: 40px; }
-.queue-count {
-  display: inline-grid;
-  place-items: center;
-  min-width: 16px;
-  height: 16px;
-  margin-left: 4px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: var(--accent-fg, white);
-  font-size: 11px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  vertical-align: middle;
-}
 .primary-tabs .selected, .segmented .selected { background: var(--selected); box-shadow: 0 1px 2px #0002; }
 .toolbar-actions { position: absolute; right: 9px; display: flex; align-items: center; gap: 8px; }
 .toolbar-button {
@@ -550,6 +535,7 @@ button.danger, .error { color: var(--danger); }
 .auxiliary-page .select-field { display: inline-flex; align-items: center; gap: 8px; }
 .preference-row :is(select, .select-trigger) { width: 120px; }
 .actions-end { justify-content: flex-end; }
+.actions-end .transfer-count { margin-right: 6px; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .actions-end .primary { min-width: 9em; }
 .download-page > .error, .queue-page > .error { max-height: 3em; overflow: auto; flex: none; }
 .muted { color: var(--muted); }

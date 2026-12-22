@@ -11,8 +11,8 @@
 | `tray.go` | 汇总运行任务数与速度。两端共用显示、导航和退出命令，前端保留弹窗保护，退出走队列保存流程。 |
 | `tray_darwin.go`、`tray_darwin.m` | AppKit 管理菜单栏图标与原生菜单。右击或 Control 点击按下时将菜单挂到 NSStatusItem，由系统定位，关闭后解除关联以恢复左击。合并队列事件，主线程更新工具提示与任务数。 |
 | `tray_windows.go` | 保留 Win32 通知图标和备用菜单。独立 WebView2 窗口通过 `/?tray` 仅加载 TrayMenu，接收主题、字体和运行任务数。Go 校验动作来源并复用主窗口导航和退出流程。 |
-| `frontend/src/App.vue` | 订阅队列变更并将快照传给页面。按 `transfer.ts` 的传输条件统一计算主导航角标与队列页计数。 |
-| `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、传输计数、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
+| `frontend/src/App.vue` | 订阅队列变更并将快照传给页面。按 `transfer.ts` 的传输条件统一计算下载页和队列页的传输数。 |
+| `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
 | `toolbar_windows.go` | Windows 启动时按系统能力与透明设置选择 Mica 或纯色。DWM 管理云母标题栏，纯色模式保留主题配色。Vue 通过 DesktopService.MicaEnabled 在启动和窗口重新聚焦时确认是否透出系统背景。 |
 | `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。Vue 按菜单会话和递增序号传递禁用状态，AppKit 在菜单跟踪期间忽略过期更新，Vue 执行前复核命令。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
 | `frontend/src/components/AuxiliaryHeader.vue` | 账号页和工具箱共用的标题与返回入口，返回目标由 App.vue 维护。工具箱与设置共用 SettingNumber、SelectMenu 和 PathLabel。 |

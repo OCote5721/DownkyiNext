@@ -104,7 +104,6 @@ const quitHint = ref(false)
 const holdDuration = 1200
 const quitDetail = ref('')
 const transfers = computed(() => snapshot.value?.jobs?.filter(transferring).length ?? 0)
-const toolbarTransfers = computed(() => platform.value === 'darwin' ? transfers.value : 0)
 const downloadActive = computed(() => snapshot.value?.jobs?.some(job => ['waiting', 'running', 'stopping'].includes(job.status)))
 let holdQuit: ReturnType<typeof setTimeout> | undefined
 const theme = computed(() => snapshot.value?.settings.theme ?? 'system')
@@ -119,11 +118,11 @@ async function refreshMaterial() {
   }
 }
 watch(() => account.value?.loggedIn, loggedIn => { if (loggedIn) showLogin.value = false })
-watch([platform, active, () => account.value?.loggedIn, modalOpen, theme, toolbarTransfers], async () => {
+watch([platform, active, () => account.value?.loggedIn, modalOpen, theme], async () => {
   if (platform.value !== 'darwin' && platform.value !== 'windows') return
   const index = tabs.findIndex(tab => tab.id === active.value)
   try {
-    nativeToolbar.value = await DesktopService.SyncToolbar(index, !!account.value?.loggedIn, modalOpen.value, theme.value, toolbarTransfers.value)
+    nativeToolbar.value = await DesktopService.SyncToolbar(index, !!account.value?.loggedIn, modalOpen.value, theme.value)
   } catch { nativeToolbar.value = false }
 })
 
@@ -339,11 +338,8 @@ onUnmounted(() => {
     <header class="titlebar">
       <template v-if="!nativeToolbar">
       <nav ref="primaryNav" class="primary-tabs" aria-label="主导航">
-        <button v-for="tab in tabs" :key="tab.id" type="button" tabindex="-1" :class="{ selected: active === tab.id, 'queue-tab': tab.id === 'queue' }"
-          :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)">
-          {{ tab.label }}<span v-if="tab.id === 'queue' && transfers" class="queue-count"
-            :aria-label="`下载中 ${transfers} 项`" :title="`下载中 ${transfers} 项`">{{ transfers }}</span>
-        </button>
+        <button v-for="tab in tabs" :key="tab.id" type="button" tabindex="-1" :class="{ selected: active === tab.id }"
+          :aria-current="active === tab.id ? 'page' : undefined" @click="navigate(tab.id)">{{ tab.label }}</button>
         <span v-if="platform === 'windows'" ref="primaryIndicator" class="nav-indicator" aria-hidden="true" />
       </nav>
       <div class="toolbar-actions">
@@ -390,7 +386,7 @@ onUnmounted(() => {
     </div>
     <main v-if="snapshot" ref="workspace" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
-      <DownloadInput v-show="active === 'download' || leavingPage === 'download'" :inert="leavingPage === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
+      <DownloadInput v-show="active === 'download' || leavingPage === 'download'" :inert="leavingPage === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length" :transfers="transfers"
         :platform="platform" :active="active === 'download'" @modal="warningOpen = $event"
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
       <DownloadQueue v-show="active === 'queue' || leavingPage === 'queue'" :inert="leavingPage === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :transfers="transfers" :platform="platform" @modal="warningOpen = $event" />

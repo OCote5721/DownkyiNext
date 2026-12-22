@@ -15,7 +15,7 @@ const qualityOptions = qualities.map(([value, label]) => ({ value, label }))
 const codecOptions = codecs.map(([value, label]) => ({ value, label }))
 const audioQualityOptions = audioQualities.map(([value, label]) => ({ value, label }))
 
-const props = defineProps<{ settings: Settings, incomingLink: string, hasJobs: boolean, platform: string, active: boolean }>()
+const props = defineProps<{ settings: Settings, incomingLink: string, hasJobs: boolean, transfers: number, platform: string, active: boolean }>()
 const emit = defineEmits<{ 'show-queue': [], consumed: [], modal: [open: boolean] }>()
 const linkInput = ref<HTMLInputElement>()
 const link = ref('')
@@ -347,6 +347,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
         <span class="select-field pref-audio"><span>默认音质</span><SelectMenu v-model="preferred.audio" :options="audioQualityOptions" aria-label="默认音质" :disabled="!includesAudio" /></span>
       </div>
       <div class="actions-end">
+        <span v-if="transfers" class="transfer-count muted" role="status">{{ transfers }} 项下载中</span>
         <button v-if="hasJobs" @click="emit('show-queue')">查看下载队列</button>
         <button class="primary" aria-live="polite" :disabled="!selected.length || queuing || parsing || loadingChoices || !!confirmation"
           :aria-disabled="!!enqueueFeedback || undefined" @click="enqueue()">

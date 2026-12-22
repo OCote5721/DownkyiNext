@@ -45,8 +45,7 @@ extern void downKyiNavigate(int);
     if ([name isEqual:@"tabs"]) {
         self.tabs = [NSSegmentedControl segmentedControlWithLabels:@[@"下载", @"下载队列", @"设置"] trackingMode:NSSegmentSwitchTrackingSelectOne target:self action:@selector(selectTab:)];
         _tabs.controlSize = NSControlSizeLarge;
-        // Reserve space for the transfer badge without moving adjacent tabs.
-        [_tabs setWidth:99 forSegment:1];
+        _tabs.segmentDistribution = NSSegmentDistributionFillEqually;
         [_tabs.widthAnchor constraintEqualToConstant:219].active = YES;
         item.label = @"主导航";
         item.view = _tabs;
@@ -62,7 +61,7 @@ extern void downKyiNavigate(int);
 }
 @end
 
-bool updateDownKyiToolbar(void *ptr, int tab, bool loggedIn, bool modal, int theme, int transfers) {
+bool updateDownKyiToolbar(void *ptr, int tab, bool loggedIn, bool modal, int theme) {
     if (@available(macOS 26.0, *)) {
         NSWindow *window = (NSWindow *)ptr;
         if (!window) return false;
@@ -80,16 +79,6 @@ bool updateDownKyiToolbar(void *ptr, int tab, bool loggedIn, bool modal, int the
             bar.visible = YES;
         }
         window.appearance = theme ? [NSAppearance appearanceNamed:theme == 2 ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua] : nil;
-        NSString *hint = transfers > 0 ? [NSString stringWithFormat:@"下载中 %d 项", transfers] : nil;
-        // Use a circled digit in the native label so it follows the segment's tint.
-        NSString *label = @"下载队列";
-        if (transfers > 0) {
-            NSString *digits = @"❶❷❸❹❺❻❼❽❾❿";
-            NSString *count = transfers <= digits.length ? [digits substringWithRange:NSMakeRange(transfers - 1, 1)] : @(transfers).stringValue;
-            label = [NSString stringWithFormat:@"%@ %@", label, count];
-        }
-        [owner.tabs setLabel:label forSegment:1];
-        [owner.tabs setToolTip:hint forSegment:1];
         owner.tabs.selectedSegment = tab >= 0 && tab < 3 ? tab : -1;
         owner.tabs.enabled = owner.login.enabled = owner.more.enabled = !modal;
         owner.login.label = owner.login.toolTip = loggedIn ? @"B 站账号" : @"扫码登录 B 站";
