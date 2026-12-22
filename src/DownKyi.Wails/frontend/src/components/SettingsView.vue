@@ -31,7 +31,7 @@ const props = defineProps<{
   fonts: string[]
   buildInfo?: BuildInfo
   updates: Updates
-  requestedTab?: { tab: SettingsTab, seq: number }
+  requestedSection?: { section: '软件更新' | '视频', seq: number }
 }>()
 const githubURL = 'https://github.com/OCote5721/DownkyiNext'
 const tab = ref<SettingsTab>('常规')
@@ -39,6 +39,7 @@ const tabDir = ref<'from-right' | 'from-left' | ''>('')
 const mountedTabs = ref(new Set<SettingsTab>(['常规']))
 const resetCount = ref(0)
 const settingsPage = ref<HTMLElement>()
+const updateGroup = ref<HTMLElement>()
 const settingsNav = ref<HTMLElement>()
 const settingsIndicator = ref<HTMLElement>()
 const paneRefs = new Map<SettingsTab, HTMLElement>()
@@ -206,9 +207,10 @@ watch(() => props.settings, (value, previous) => {
     proxyAddress.value = value.network.proxyURL
   }
 })
-watch(() => props.requestedTab?.seq, () => {
-  const target = props.requestedTab?.tab
-  if (target && tabs.includes(target)) selectTab(target)
+watch(() => props.requestedSection?.seq, () => {
+  const target = props.requestedSection?.section
+  if (target === '软件更新') selectTab('常规', updateGroup.value)
+  else if (target) selectTab(target)
 })
 watch(() => props.active, active => {
   if (!active) {
@@ -228,7 +230,7 @@ function copySettings(value: Settings): Settings {
   return { ...value, network: { ...value.network }, external: { ...value.external }, attachments: { ...value.attachments, style: { ...value.attachments.style } } }
 }
 
-function selectTab(item: SettingsTab) {
+function selectTab(item: SettingsTab, anchor?: HTMLElement) {
   mountedTabs.value.add(item)
   const prev = tab.value
   if (item !== prev) {
@@ -237,12 +239,12 @@ function selectTab(item: SettingsTab) {
   tab.value = item
   animateFeedback.value = false
   feedback.value = ''
-  void nextTick(() => scrollToTop(item))
-}
-
-function scrollToTop(target: SettingsTab = tab.value) {
-  const el = paneRefs.get(target)
-  if (el) el.scrollTop = 0
+  void nextTick(() => {
+    const pane = paneRefs.get(item)
+    if (!pane || tab.value !== item) return
+    if (anchor) anchor.scrollIntoView({ block: 'center' })
+    else pane.scrollTop = 0
+  })
 }
 
 async function run(action: () => Promise<void>, field?: Field) {
@@ -439,16 +441,37 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingDropdown label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
         </div>
-        <h2>软件更新</h2>
-        <div class="settings-group">
-          <SettingSwitch :use-fluent="useFluent" label="自动检查更新" title="启动后和持续运行期间每 24 小时检查 GitHub 发布页"
-            v-model="settings.autoUpdateCheck" @change="save()" />
-        </div>
         <h2>外观</h2>
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
           <FontPicker v-if="platform === 'windows'" label="界面字体" default-label="系统默认" :fonts="fonts"
             :active="active && tab === '常规'" :family="uiFamily" @change="save({ uiFont: $event ? 'family:' + $event : 'system' })" />
+        </div>
+        <h2>软件更新</h2>
+        <div ref="updateGroup" class="settings-group">
+          <SettingSwitch :use-fluent="useFluent" label="自动检查更新" title="启动后和持续运行期间每 24 小时检查 GitHub 发布页"
+            v-model="settings.autoUpdateCheck" @change="save()" />
+          <div class="setting-row">
+            <span role="status">
+              <template v-if="updates.checked && !updates.tag && !updates.error && !updates.pending">没有可用的更新</template>
+              <template v-else>当前版本 {{ buildInfo?.version }}</template>
+            </span>
+            <button :disabled="updates.pending" @click="updates.check">{{ updates.pending ? '正在检查…' : '检查更新' }}</button>
+          </div>
+          <div v-if="updates.tag" class="setting-row">
+            <span>发现新版本 {{ updates.tag }}</span>
+            <button class="primary" @click="run(() => Browser.OpenURL(githubURL + '/releases/tag/' + encodeURIComponent(updates.tag)))">前往下载</button>
+          </div>
+          <SettingStatus v-if="updates.error" :status="{ error: true, message: updates.error }" />
+        </div>
+        <h2>问题反馈</h2>
+        <div class="settings-group">
+          <div class="setting-row">
+            <span class="muted">日志仅保存在本机，不会自动上传</span>
+            <button :disabled="diagnostics?.pending" title="包含运行环境、任务统计和最近 100 条脱敏事件"
+              @click="exportDiagnostics">导出脱敏日志…</button>
+          </div>
+          <SettingStatus :status="diagnostics" />
         </div>
         <div class="reset-section">
           <button :disabled="!canReset" @click="confirmingReset = '常规'">恢复「常规」默认设置…</button>
@@ -654,7 +677,7 @@ function browseDirectory() {
         </div>
     </div>
     <div v-if="mountedTabs.has('关于')" v-show="tab === '关于' || leavingTab === '关于'" :ref="el => setPaneRef('关于', el)"
-      class="settings-scroll" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '关于'">
+      class="settings-scroll about-page" :data-slide="tabDir || undefined" tabindex="-1" :inert="resetting || leavingTab === '关于'">
         <div class="about-heading">
           <img src="/DownKyi.png" alt="" width="80" height="80" />
           <h2>DownKyi Next</h2>
@@ -662,16 +685,6 @@ function browseDirectory() {
             <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>
         </div>
-        <div class="about-actions">
-          <button :disabled="updates.pending" @click="updates.check">{{ updates.pending ? '正在检查…' : '检查更新' }}</button>
-          <button :disabled="diagnostics?.pending" title="仅在本机保存运行环境、任务统计和最近 100 条脱敏事件，不会上传"
-            @click="exportDiagnostics">导出脱敏日志…</button>
-          <button v-if="updates.tag" class="primary"
-            @click="run(() => Browser.OpenURL(githubURL + '/releases/tag/' + encodeURIComponent(updates.tag)))">前往下载 {{ updates.tag }}</button>
-        </div>
-        <p v-if="!updates.pending && (updates.error || updates.checked && !updates.tag)"
-          class="about-status" :class="updates.error ? 'error' : 'muted'" role="status">{{ updates.error || '没有可用的更新' }}</p>
-        <p v-if="diagnostics" class="about-status" :class="diagnostics.error ? 'error' : 'muted'" role="status">{{ diagnostics.message }}</p>
         <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
         <div class="about-links">
           <button class="text-link" :disabled="!githubURL" :title="githubURL || '链接暂未配置'"
