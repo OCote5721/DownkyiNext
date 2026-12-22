@@ -6,8 +6,8 @@ export type SettingsSection = '常规' | '网络' | '视频' | '弹幕'
 export function resetSection(section: SettingsSection, current: Settings, initial: Settings): Partial<Settings> {
   switch (section) {
     case '常规': {
-      const { directory, directFolder, container, clipboard, autoParse, parseScope, autoDownload, quitWhenDone, theme, uiFont } = initial
-      return { directory, directFolder, container, clipboard, autoParse, parseScope, autoDownload, quitWhenDone, theme, uiFont }
+      const { directory, directFolder, container, clipboard, autoParse, parseScope, autoDownload, autoUpdateCheck, quitWhenDone, theme, uiFont } = initial
+      return { directory, directFolder, container, clipboard, autoParse, parseScope, autoDownload, autoUpdateCheck, quitWhenDone, theme, uiFont }
     }
     case '网络': {
       const { network, parallel, engine, transferDir, external } = initial

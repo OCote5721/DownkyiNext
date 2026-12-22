@@ -25,6 +25,9 @@
 | `frontend/src/settingsReset.ts` | 从 `queue.DefaultSettings()` 提供的初始设置中选取当前分类的字段。 |
 | `frontend/src/DownloadInput.vue` | 接收输入、解析并选择分集，向后端提交任务。 |
 | `previewservice.go`、`desktopservice.go` | 将 Go 方法暴露为 Wails 绑定，封装目录对话框和队列操作。 |
+| `download/ratelimit.go` | 每个下载服务共享一个媒体限速器。`copyStream` 在响应体和缓冲区间按实际读取量节流，等待额度不计入网络超时。更新速率会释放旧等待者。 |
+| `frontend/src/useUpdates.ts`、`updates.go` | Vue 管理定时检查与提示。Go 使用独立 HTTP 客户端查询 GitHub Releases，按渠道比较版本，只返回通过格式校验的标签。DEV 和 Beta 遇到 API 限流时，从公开发布页的附件区读取标签，避免把普通 Git 标签识别成发布。 |
+| `queue/diagnostics.go`、`diagnostics.go` | 只收集白名单字段，事件在队列锁内截取并按容量淘汰。导出时生成独立结构，经临时文件写入再重命名。诊断事件不进入队列快照。 |
 | `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |
 | `internal/mediatool/` | FFmpeg 与 FFprobe 共用命令入口。Windows 禁止子进程创建控制台，保留输出捕获和超时取消。 |
 | `download/` | B 站接口、播放流、HTTP／Aria2 传输、FFmpeg 混流、文件交付和恢复。 |

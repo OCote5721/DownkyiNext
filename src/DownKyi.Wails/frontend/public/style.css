@@ -445,6 +445,8 @@ button.danger, .error { color: var(--danger); }
   flex: none;
   margin-right: 0;
 }
+.banner.update-notice { padding-left: 14px; color: var(--text); }
+.banner.update-notice::before { display: none; }
 .settings-status.success::before { content: "✓" / ""; background: var(--success); }
 .empty {
   display: grid;
@@ -867,7 +869,9 @@ button.task-toggle, button.task-toggle:hover:not(:disabled) {
 .reset-section button { flex: none; }
 .about-heading { display: grid; justify-items: center; gap: 5px; padding: 12px 0 20px; }
 .settings-scroll .about-heading h2:first-of-type { font-size: 20px; margin: 0; }
-.about-credit { margin: 0; text-align: center; line-height: 1.7; }
+.about-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.about-status { margin: 8px 0 0; text-align: center; }
+.about-credit { margin: 16px 0 0; text-align: center; line-height: 1.7; }
 .about-links { display: flex; justify-content: center; gap: 9px; align-items: center; margin-top: 10px; }
 .about-links button:disabled { color: var(--muted); opacity: .8; }
 .version-row { display: flex; align-items: center; gap: 8px; }

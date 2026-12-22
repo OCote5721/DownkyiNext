@@ -132,7 +132,7 @@ func (s *Service) copyStream(ctx context.Context, destination, checkpoint, addre
 	// An empty fallback response must not truncate a usable partial file.
 	idle := time.AfterFunc(30*time.Second, cancel)
 	defer idle.Stop()
-	body := bufio.NewReader(response.Body)
+	body := bufio.NewReader(&mediaReader{ctx: requestCtx, body: response.Body, limit: &s.limit, idle: idle})
 	if _, err := body.Peek(1); err != nil {
 		if ctx.Err() == nil && requestCtx.Err() != nil {
 			return context.DeadlineExceeded
@@ -155,7 +155,6 @@ func (s *Service) copyStream(ctx context.Context, destination, checkpoint, addre
 	}
 	report(offset, current.Total)
 	count, copyErr := io.Copy(file, &reportReader{source: body, report: func(n int64) {
-		idle.Reset(30 * time.Second)
 		report(offset+n, current.Total)
 	}})
 	if ctx.Err() == nil && requestCtx.Err() != nil {

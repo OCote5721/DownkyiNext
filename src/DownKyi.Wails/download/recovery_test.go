@@ -313,3 +313,40 @@ func TestHTTPBoundedRetry(t *testing.T) {
 		})
 	}
 }
+
+func TestPacedTransferPauseAndResume(t *testing.T) {
+	data := bytes.Repeat([]byte("test"), 16384)
+	var resumed atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("ETag", `"track"`)
+		if r.Header.Get("Range") != "" && r.Header.Get("If-Range") == `"track"` {
+			resumed.Store(true)
+		}
+		http.ServeContent(w, r, "sample", time.Time{}, bytes.NewReader(data))
+	}))
+	defer server.Close()
+	s := New()
+	s.ConfigureNetwork(Network{SpeedKiB: 128})
+	dst := filepath.Join(t.TempDir(), "video.m4s")
+	track := stream{"video.m4s", []string{server.URL}, "v"}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	err := s.fetchStream(ctx, dst, track, func(n, total int64) {
+		if n >= 8192 {
+			cancel()
+		}
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("pause: %v", err)
+	}
+	if info, err := os.Stat(dst); err != nil || info.Size() < 8192 || info.Size() >= int64(len(data)) {
+		t.Fatal("partial file missing or invalid", err)
+	}
+	s.ConfigureNetwork(Network{})
+	if err := s.fetchStream(t.Context(), dst, track, func(int64, int64) {}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(dst); err != nil || !bytes.Equal(got, data) || !resumed.Load() {
+		t.Fatal("range resume after changing limit failed", err)
+	}
+}

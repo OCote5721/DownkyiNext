@@ -80,7 +80,7 @@ func main() {
 	app := application.New(application.Options{
 		Name: "DownKyi Next", Description: "B 站下载工具", Icon: icon,
 		Services: []application.Service{
-			application.NewService(&PreviewService{downloads: downloads}),
+			application.NewService(&PreviewService{downloads: downloads, record: jobs.RecordOperation}),
 			application.NewService(desktop),
 		},
 		Assets:  application.AssetOptions{Handler: application.AssetFileServerFS(assets)},

@@ -29,28 +29,29 @@ const (
 )
 
 type Settings struct {
-	Directory    string                     `json:"directory"`
-	FFmpegPath   string                     `json:"ffmpegPath"`
-	Container    string                     `json:"container"`
-	Content      string                     `json:"content"`
-	Theme        string                     `json:"theme"`
-	UIFont       string                     `json:"uiFont"`
-	Parallel     int                        `json:"parallel"`
-	Quality      int                        `json:"quality"`
-	Codec        int                        `json:"codec"`
-	Audio        int                        `json:"audio"`
-	NamePattern  string                     `json:"namePattern"`
-	Clipboard    string                     `json:"clipboard"`
-	TransferDir  string                     `json:"transferDir"`
-	Engine       string                     `json:"engine"`
-	External     download.External          `json:"external"`
-	Attachments  download.AttachmentOptions `json:"attachments"`
-	DirectFolder bool                       `json:"directFolder"`
-	AutoParse    bool                       `json:"autoParse"`
-	AutoDownload bool                       `json:"autoDownload"`
-	ParseScope   string                     `json:"parseScope"`
-	Network      download.Network           `json:"network"`
-	QuitWhenDone bool                       `json:"quitWhenDone"`
+	AutoUpdateCheck bool                       `json:"autoUpdateCheck"`
+	Directory       string                     `json:"directory"`
+	FFmpegPath      string                     `json:"ffmpegPath"`
+	Container       string                     `json:"container"`
+	Content         string                     `json:"content"`
+	Theme           string                     `json:"theme"`
+	UIFont          string                     `json:"uiFont"`
+	Parallel        int                        `json:"parallel"`
+	Quality         int                        `json:"quality"`
+	Codec           int                        `json:"codec"`
+	Audio           int                        `json:"audio"`
+	NamePattern     string                     `json:"namePattern"`
+	Clipboard       string                     `json:"clipboard"`
+	TransferDir     string                     `json:"transferDir"`
+	Engine          string                     `json:"engine"`
+	External        download.External          `json:"external"`
+	Attachments     download.AttachmentOptions `json:"attachments"`
+	DirectFolder    bool                       `json:"directFolder"`
+	AutoParse       bool                       `json:"autoParse"`
+	AutoDownload    bool                       `json:"autoDownload"`
+	ParseScope      string                     `json:"parseScope"`
+	Network         download.Network           `json:"network"`
+	QuitWhenDone    bool                       `json:"quitWhenDone"`
 }
 
 type Job struct {
@@ -86,6 +87,7 @@ type Runner interface {
 }
 
 type worker struct {
+	run        int
 	resumeAria chan<- struct{}
 	cancel     context.CancelFunc
 	after      string
@@ -94,6 +96,8 @@ type worker struct {
 }
 
 type Queue struct {
+	runs        int
+	events      []DiagnosticEvent
 	mu          sync.Mutex
 	directory   string
 	runner      Runner
@@ -112,7 +116,7 @@ type Queue struct {
 
 func DefaultSettings() Settings {
 	return Settings{
-		Directory: DefaultDownloadsDirectory(), DirectFolder: true, Container: "mkv",
+		Directory: DefaultDownloadsDirectory(), AutoUpdateCheck: true, DirectFolder: true, Container: "mkv",
 		Content: "both", Theme: "system", UIFont: "system", Parallel: 3, Quality: 120, Codec: 7, Audio: 30280,
 		Engine: "built-in", Clipboard: "off", ParseScope: "selected",
 		Attachments: download.AttachmentOptions{Style: download.DefaultDanmakuStyle()},
@@ -424,7 +428,13 @@ func (q *Queue) schedule() {
 			return
 		}
 		ctx, cancel := context.WithCancel(context.Background())
-		q.workers[job.ID] = &worker{cancel: cancel, lastAt: time.Now(), lastBytes: job.Bytes}
+		q.runs++
+		action := "start-built-in"
+		if job.Request.External.Endpoint != "" {
+			action = "start-aria2"
+		}
+		q.record(q.runs, action, nil)
+		q.workers[job.ID] = &worker{run: q.runs, cancel: cancel, lastAt: time.Now(), lastBytes: job.Bytes}
 		q.finished.Go(func() { q.run(ctx, job) })
 	}
 }
@@ -491,6 +501,14 @@ func (q *Queue) run(ctx context.Context, job Job) {
 			q.changed()
 			return
 		}
+		switch entry.Status {
+		case Failed:
+			q.record(worker.run, Failed, err)
+		case cancelPending:
+			q.record(worker.run, cancelPending, cancelErr)
+		default:
+			q.record(worker.run, entry.Status, nil)
+		}
 		cleanup = entry.Status == Completed || entry.Status == Canceled
 		if entry.Status == Failed || entry.Status == Canceled || entry.Status == cancelPending {
 			q.drainFailed = true
@@ -543,6 +561,13 @@ func (q *Queue) progress(id string, progress download.Progress) {
 		worker.resumeAria = progress.ResumeAria
 		stageChanged := job.Stage != progress.Stage
 		job.Stage = progress.Stage
+		if stageChanged {
+			if job.Status == Paused {
+				q.record(worker.run, Paused, nil)
+			} else {
+				q.record(worker.run, job.Stage, nil)
+			}
+		}
 		if progress.Playback != nil {
 			job.Playback = progress.Playback
 		}
@@ -658,6 +683,7 @@ func (q *Queue) commit(next Snapshot) error {
 		return errors.New(q.state.Error)
 	}
 	if err := save(q.directory, next); err != nil {
+		q.record(0, "save-queue", err)
 		q.state.Error = "无法保存队列：" + err.Error()
 		q.changed()
 		return errors.New(q.state.Error)

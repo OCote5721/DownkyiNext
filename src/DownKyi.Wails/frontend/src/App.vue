@@ -17,6 +17,7 @@ import SettingsView from './components/SettingsView.vue'
 import ToolboxView from './components/ToolboxView.vue'
 import LoginDialog from './components/LoginDialog.vue'
 import AccountView from './components/AccountView.vue'
+import { useUpdates } from './useUpdates'
 import { transferring } from './transfer'
 import { messageOf } from './format'
 
@@ -81,6 +82,7 @@ const warningOpen = ref(false)
 const modalOpen = computed(() => showLogin.value || warningOpen.value)
 const accountLabel = computed(() => account.value?.loggedIn ? 'B 站账号' : '登录 B 站账号')
 const snapshot = ref<Snapshot>()
+const updates = useUpdates(() => !!snapshot.value?.settings.autoUpdateCheck)
 const toolQueueActive = ref(false)
 const settingsRequest = ref<{ tab: '常规' | '网络' | '视频' | '弹幕' | '关于', seq: number }>()
 let settingsRequestSeq = 0
@@ -380,6 +382,11 @@ onUnmounted(() => {
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5 9.5 9.5M9.5 2.5l-7 7" /></svg>
       </button>
     </div>
+    <div v-else-if="updates.notice && !modalOpen" role="status" class="banner update-notice">
+      <span class="banner-text">发现新版本 {{ updates.tag }}</span>
+      <button class="text-link" @click="updates.dismiss(); openSettingsSection('关于')">查看更新</button>
+      <button class="banner-close" aria-label="关闭更新提示" @click="updates.dismiss">×</button>
+    </div>
     <main v-if="snapshot" ref="workspace" class="workspace" :data-nav-dir="navDir || undefined" @click="menuOpen = false"
       @keydown.esc="releaseFocus" @keyup.esc="releaseFocus">
       <DownloadInput v-show="active === 'download' || leavingPage === 'download'" :inert="leavingPage === 'download'" :settings="snapshot.settings" :has-jobs="!!snapshot.jobs?.length"
@@ -387,7 +394,7 @@ onUnmounted(() => {
         :incoming-link="linkFromAccount" @consumed="linkFromAccount = ''" @show-queue="navigate('queue')" />
       <DownloadQueue v-show="active === 'queue' || leavingPage === 'queue'" :inert="leavingPage === 'queue'" :active="active === 'queue'" :jobs="snapshot.jobs ?? []" :transfers="transfers" :platform="platform" @modal="warningOpen = $event" />
       <SettingsView @modal="warningOpen = $event" v-show="active === 'settings' || leavingPage === 'settings'" :inert="leavingPage === 'settings'" :active="active === 'settings'"
-        :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" :requested-tab="settingsRequest" />
+        :settings="snapshot.settings" :platform="platform" :fonts="fonts" :build-info="buildInfo" :updates="updates" :requested-tab="settingsRequest" />
       <ToolboxView v-if="active === 'tools' || leavingPage === 'tools'" :inert="leavingPage === 'tools'" :ffmpeg-path="snapshot.settings.ffmpegPath"
         @back="navigate(lastPrimary)" @open-settings="openSettingsSection('视频')" />
       <AccountView v-if="active === 'account' || leavingPage === 'account'" :inert="leavingPage === 'account'" :account="account" :account-error="accountError"

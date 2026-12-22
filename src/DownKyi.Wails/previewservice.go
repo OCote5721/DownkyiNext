@@ -10,6 +10,7 @@ import (
 )
 
 type PreviewService struct {
+	record    func(string, error)
 	downloads *download.Service
 }
 
@@ -28,7 +29,11 @@ func (s *PreviewService) Parse(ctx context.Context, input string) (download.Vide
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
-	return s.downloads.Preview(ctx, input)
+	result, err := s.downloads.Preview(ctx, input)
+	if s.record != nil {
+		s.record("preview", err)
+	}
+	return result, err
 }
 
 func (s *PreviewService) Playback(ctx context.Context, input string, page int, preferred download.Choice, cid int64) (download.PlaybackOptions, error) {
@@ -52,5 +57,9 @@ func (s *PreviewService) Playback(ctx context.Context, input string, page int, p
 	}
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
-	return s.downloads.PlaybackOptions(ctx, input, page, preferred, cid)
+	result, err := s.downloads.PlaybackOptions(ctx, input, page, preferred, cid)
+	if s.record != nil {
+		s.record("playback", err)
+	}
+	return result, err
 }

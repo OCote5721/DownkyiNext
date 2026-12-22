@@ -13,11 +13,13 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 )
 
 type Service struct {
+	limit            atomic.Pointer[mediaLimit]
 	api              *http.Client
 	media            *http.Client
 	sessionMu        sync.Mutex

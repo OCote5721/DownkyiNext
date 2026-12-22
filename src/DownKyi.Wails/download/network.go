@@ -10,6 +10,7 @@ import (
 )
 
 type Network struct {
+	SpeedKiB  int    `json:"speedKiB"`
 	UserAgent string `json:"userAgent"`
 	ProxyURL  string `json:"proxyURL"`
 }
@@ -34,6 +35,9 @@ func (n *networkTransport) RoundTrip(request *http.Request) (*http.Response, err
 }
 
 func (network Network) Validate() error {
+	if network.SpeedKiB < 0 || network.SpeedKiB > 1048576 {
+		return errors.New("内建下载器限速应为 0 到 1048576 KiB/s")
+	}
 	if strings.ContainsAny(network.UserAgent, "\r\n") {
 		return errors.New("User-Agent 不能包含换行")
 	}
@@ -50,6 +54,7 @@ func (s *Service) ConfigureNetwork(network Network) {
 	if s.network == nil || network.Validate() != nil {
 		return
 	}
+	s.setMediaLimit(network.SpeedKiB)
 	network.UserAgent = strings.TrimSpace(network.UserAgent)
 	if current := s.network.settings.Load(); current != nil && current.userAgent == network.UserAgent && current.proxyURL == network.ProxyURL {
 		return

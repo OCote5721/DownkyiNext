@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, shallowRef, watch } from 'vue'
+import type { Updates } from '../useUpdates'
 import { Browser } from '@wailsio/runtime'
 import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { BuildInfo, SettingsDefaults } from '../../bindings/downkyinext.local/app/models'
@@ -29,6 +30,7 @@ const props = defineProps<{
   platform: string
   fonts: string[]
   buildInfo?: BuildInfo
+  updates: Updates
   requestedTab?: { tab: SettingsTab, seq: number }
 }>()
 const githubURL = 'https://github.com/OCote5721/DownkyiNext'
@@ -71,6 +73,17 @@ const animateFeedback = ref(true)
 const failed = ref(false)
 type Field = 'directory' | 'transferDir' | 'ffmpeg' | 'rpc' | 'proxy'
 type Status = { message: string, error?: boolean, pending?: boolean }
+const diagnostics = ref<Status>()
+async function exportDiagnostics() {
+  if (diagnostics.value?.pending) return
+  diagnostics.value = { pending: true, message: '请选择保存位置…' }
+  try {
+    const saved = await DesktopService.ExportDiagnostics()
+    diagnostics.value = saved ? { message: '已将脱敏诊断日志保存到本机' } : undefined
+  } catch (err) {
+    diagnostics.value = { message: messageOf(err), error: true }
+  }
+}
 const directoryDraft = ref<string>()
 const statuses = ref<Partial<Record<Field, Status>>>({})
 watch(() => settings.value.ffmpegPath, () => { delete statuses.value.ffmpeg })
@@ -426,6 +439,11 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingDropdown label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
         </div>
+        <h2>软件更新</h2>
+        <div class="settings-group">
+          <SettingSwitch :use-fluent="useFluent" label="自动检查更新" title="启动后和持续运行期间每 24 小时检查 GitHub 发布页"
+            v-model="settings.autoUpdateCheck" @change="save()" />
+        </div>
         <h2>外观</h2>
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
@@ -465,6 +483,8 @@ function browseDirectory() {
         <div class="settings-group">
           <SettingNumber v-model="settings.parallel" label="同时下载任务数" :min="1" :max="6" @change="save()" :active="active && tab === '网络'" :reset-key="resetCount" />
           <SettingDropdown label="音视频下载器" v-model="engine" :options="engineOptions" @change="updateEngine" />
+          <SettingNumber v-if="engine === 'built-in'" v-model="settings.network.speedKiB" label="内建下载器总限速（KiB/s，0 为不限）"
+            automatic="不限" :min="0" :max="1048576" :active="active && tab === '网络'" :reset-key="resetCount" @change="save()" />
           <SettingTextInput
             :use-fluent="useFluent"
             label="本机中转目录"
@@ -642,6 +662,16 @@ function browseDirectory() {
             <strong>{{ buildInfo.version }}</strong><span class="channel" :data-channel="channelTone(buildInfo.channel)">{{ buildInfo.channel }}</span><span class="muted">Build {{ buildInfo.build }}</span>
           </div>
         </div>
+        <div class="about-actions">
+          <button :disabled="updates.pending" @click="updates.check">{{ updates.pending ? '正在检查…' : '检查更新' }}</button>
+          <button :disabled="diagnostics?.pending" title="仅在本机保存运行环境、任务统计和最近 100 条脱敏事件，不会上传"
+            @click="exportDiagnostics">导出脱敏日志…</button>
+          <button v-if="updates.tag" class="primary"
+            @click="run(() => Browser.OpenURL(githubURL + '/releases/tag/' + encodeURIComponent(updates.tag)))">前往下载 {{ updates.tag }}</button>
+        </div>
+        <p v-if="!updates.pending && (updates.error || updates.checked && !updates.tag)"
+          class="about-status" :class="updates.error ? 'error' : 'muted'" role="status">{{ updates.error || '没有可用的更新' }}</p>
+        <p v-if="diagnostics" class="about-status" :class="diagnostics.error ? 'error' : 'muted'" role="status">{{ diagnostics.message }}</p>
         <p class="about-credit muted">基于 leiurayer 的 DownKyi 1.6.1 重构<br />独立维护</p>
         <div class="about-links">
           <button class="text-link" :disabled="!githubURL" :title="githubURL || '链接暂未配置'"
