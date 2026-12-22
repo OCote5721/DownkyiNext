@@ -54,7 +54,7 @@ func testExit(t *testing.T) (*exitCoordinator, exitRunner, string, chan struct{}
 func startDownload(t *testing.T, c *exitCoordinator, r exitRunner, dir string) {
 	t.Helper()
 	video := download.Video{AID: 1, Parts: []download.Part{{Page: 1, CID: 1}}}
-	if err := c.jobs.Enqueue(video, "av1", dir, []int{1}, nil, false); err != nil {
+	if _, err := c.jobs.Enqueue(video, "av1", dir, []int{1}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	awaitExitEvent(t, r.started)

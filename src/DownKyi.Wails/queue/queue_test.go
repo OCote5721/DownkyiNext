@@ -55,6 +55,34 @@ func (f testRunner) Run(ctx context.Context, request download.Request, work stri
 	return f(ctx, request, work, report)
 }
 
+func TestEnqueueCountsOnlyNewJobs(t *testing.T) {
+	q := Open(t.TempDir(), testRunner(func(ctx context.Context, _ download.Request, _ string, _ func(download.Progress)) (download.Result, error) {
+		<-ctx.Done()
+		return download.Result{}, ctx.Err()
+	}))
+	defer q.Close()
+	dir := t.TempDir()
+	video := download.Video{AID: 1, Parts: []download.Part{{CID: 11, Page: 1}, {CID: 12, Page: 2}}}
+	for _, tc := range []struct {
+		pages []int
+		auto  bool
+		want  int
+	}{
+		{[]int{1, 1}, false, 1},
+		{[]int{1}, true, 0},
+		{[]int{1, 2}, true, 1},
+		{[]int{1, 2}, false, 2},
+	} {
+		got, err := q.Enqueue(video, "av1", dir, tc.pages, nil, tc.auto)
+		if err != nil || got != tc.want {
+			t.Fatalf("pages %v, automatic %v: added %d, want %d, err %v", tc.pages, tc.auto, got, tc.want, err)
+		}
+	}
+	if n, err := q.Enqueue(video, "av1", dir, []int{1, 3}, nil, false); err == nil || n != 0 || len(q.Snapshot().Jobs) != 4 {
+		t.Fatalf("invalid batch should add nothing: added %d, err %v", n, err)
+	}
+}
+
 func TestQueueSavesBeforeStartAndResumesPersistedPause(t *testing.T) {
 	profile, dest := t.TempDir(), t.TempDir()
 	started := make(chan string, 1)
@@ -72,7 +100,7 @@ func TestQueueSavesBeforeStartAndResumesPersistedPause(t *testing.T) {
 	})
 	queue := Open(profile, runner)
 	video := download.Video{AID: 170001, Title: "测试", Parts: []download.Part{{CID: 5, Page: 1}}, SelectedPage: 1}
-	if err := queue.Enqueue(video, "av170001", dest, []int{1}, nil, false); err != nil {
+	if _, err := queue.Enqueue(video, "av170001", dest, []int{1}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	path := awaitStart(t, started)

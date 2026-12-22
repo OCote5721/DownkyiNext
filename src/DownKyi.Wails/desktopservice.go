@@ -110,19 +110,19 @@ func (s *DesktopService) TestFFmpeg(ctx context.Context, path string) (string, e
 	return strings.TrimSpace(line), nil
 }
 
-func (s *DesktopService) Enqueue(ctx context.Context, input, directory string, pages []int, choices map[int]download.Choice, automatic bool, cids map[int]int64) error {
+func (s *DesktopService) Enqueue(ctx context.Context, input, directory string, pages []int, choices map[int]download.Choice, automatic bool, cids map[int]int64) (int, error) {
 	ctx, cancel := context.WithTimeout(ctx, 35*time.Second)
 	defer cancel()
 	video, err := s.downloads.Preview(ctx, input)
 	if err != nil {
-		return err
+		return 0, err
 	}
 	for _, page := range pages {
 		if cids[page] <= 0 {
-			return errors.New("分集信息缺失，请重新解析")
+			return 0, errors.New("分集信息缺失，请重新解析")
 		}
 		if _, err := video.CheckedPart(page, cids[page]); err != nil {
-			return err
+			return 0, err
 		}
 	}
 	return s.jobs.Enqueue(video, input, directory, pages, choices, automatic)
@@ -311,8 +311,8 @@ func (s *DesktopService) CheckDownload(video download.Video, directory string, p
 }
 
 // SyncToolbar returns false when navigation should stay in the web view.
-func (s *DesktopService) SyncToolbar(tab int, loggedIn, modal bool, theme string) bool {
-	return s.syncToolbar(tab, loggedIn, modal, theme)
+func (s *DesktopService) SyncToolbar(tab int, loggedIn, modal bool, theme string, transfers int) bool {
+	return s.syncToolbar(tab, loggedIn, modal, theme, transfers)
 }
 
 // QueueMenuItem contains presentation data only. Vue retains the actual actions.

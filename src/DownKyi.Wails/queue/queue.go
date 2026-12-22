@@ -279,18 +279,19 @@ func (q *Queue) SaveSettings(settings Settings) error {
 	return nil
 }
 
-func (q *Queue) Enqueue(video download.Video, input, directory string, pages []int, options map[int]download.Choice, automatic bool) error {
+// Enqueue returns the number of new jobs persisted after deduplication.
+func (q *Queue) Enqueue(video download.Video, input, directory string, pages []int, options map[int]download.Choice, automatic bool) (int, error) {
 	if len(pages) == 0 {
-		return errors.New("请至少选择一个分集")
+		return 0, errors.New("请至少选择一个分集")
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if q.closing {
-		return errors.New("队列正在关闭")
+		return 0, errors.New("队列正在关闭")
 	}
 	settings := q.state.Settings
 	if settings.Content == "attachments" && !settings.Attachments.Cover && !slices.Contains([]string{"ass", "srt"}, settings.Attachments.Subtitle) && !slices.Contains([]string{"ass", "srt"}, settings.Attachments.Danmaku) {
-		return errors.New("请在设置中选择要下载的附件")
+		return 0, errors.New("请在设置中选择要下载的附件")
 	}
 	var external download.External
 	if settings.Engine == "aria2" {
@@ -300,10 +301,10 @@ func (q *Queue) Enqueue(video download.Video, input, directory string, pages []i
 		directory = settings.Directory
 	}
 	if !filepath.IsAbs(directory) {
-		return errors.New("请选择有效的成品目录")
+		return 0, errors.New("请选择有效的成品目录")
 	}
 	if stat, err := os.Stat(directory); err != nil || !stat.IsDir() {
-		return errors.New("成品目录不可用，请重新选择")
+		return 0, errors.New("成品目录不可用，请重新选择")
 	}
 	parts := make(map[int]download.Part, len(video.Parts))
 	for _, part := range video.Parts {
@@ -319,7 +320,7 @@ func (q *Queue) Enqueue(video download.Video, input, directory string, pages []i
 		seen[page] = true
 		part, ok := parts[page]
 		if !ok {
-			return fmt.Errorf("视频没有第 %d 个分集", page)
+			return 0, fmt.Errorf("视频没有第 %d 个分集", page)
 		}
 		title := video.Title
 		if len(video.Parts) > 1 {
@@ -342,7 +343,7 @@ func (q *Queue) Enqueue(video download.Video, input, directory string, pages []i
 		jobs = append(jobs, Job{ID: id, Work: work, Title: title, CID: part.CID, Source: video.Source(), Request: request, Created: time.Now(), Status: Waiting})
 	}
 	if len(jobs) == 0 {
-		return nil
+		return 0, nil
 	}
 	if len(q.workers) == 0 && !slices.ContainsFunc(q.state.Jobs, func(job Job) bool {
 		return job.Status == Waiting || job.Status == Paused || job.Status == cancelPending
@@ -352,10 +353,10 @@ func (q *Queue) Enqueue(video download.Video, input, directory string, pages []i
 	slices.Reverse(jobs)
 	next.Jobs = append(jobs, q.state.Jobs...)
 	if err := q.commit(next); err != nil {
-		return err
+		return 0, err
 	}
 	q.schedule()
-	return nil
+	return len(jobs), nil
 }
 
 func (q *Queue) ClearCompleted() error { return q.clear(Completed, nil) }

@@ -5,6 +5,7 @@ import { DesktopService } from '../../bindings/downkyinext.local/app'
 import type { QueueFiles, QueueMenuItem } from '../../bindings/downkyinext.local/app/models'
 import type { Job } from '../../bindings/downkyinext.local/app/queue/models'
 import { audioLabel, codecLabel, messageOf, qualityLabel, size } from '../format'
+import { transferring } from '../transfer'
 import ActionMenu from './ActionMenu.vue'
 import EmptyState from './EmptyState.vue'
 import QueueAction from './QueueAction.vue'
@@ -16,7 +17,7 @@ type Confirmation = {
 }
 const emit = defineEmits<{ modal: [open: boolean] }>()
 
-const props = defineProps<{ jobs: Job[], active: boolean, platform: string }>()
+const props = defineProps<{ jobs: Job[], transfers: number, active: boolean, platform: string }>()
 const expanded = ref(new Set<string>())
 const list = ref<HTMLElement>()
 
@@ -58,7 +59,6 @@ const files = ref<Partial<Record<string, QueueFiles>>>({})
 const completed = computed(() => props.jobs.filter(job => job.status === 'completed'))
 const fileRecords = computed(() => JSON.stringify(props.jobs.filter(job => job.status === 'completed' || job.status === 'failed')
   .map(job => [job.id, job.status, job.result.path, job.work])))
-const transfers = computed(() => props.jobs.filter(transferring).length)
 const cancelable = computed(() => props.jobs.filter(job => canCancel(job) || job.status === 'cancel-pending'))
 const canceled = computed(() => props.jobs.filter(job => job.status === 'canceled'))
 const labels: Record<string, string> = {
@@ -102,7 +102,6 @@ watch(() => props.active, active => {
   }
 })
 
-function transferring(job: Job) { return job.status === 'running' && job.stage === 'downloading' }
 function canPause(job: Job) { return job.status === 'running' || job.status === 'waiting' }
 function canCancel(job: Job) { return canPause(job) || job.status === 'paused' }
 function basename(path: string) { return path.split(/[\\/]/).pop() || path }

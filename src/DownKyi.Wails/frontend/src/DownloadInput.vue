@@ -28,6 +28,17 @@ const error = ref('')
 const parsing = ref(false)
 const loadingChoices = ref(false)
 const queuing = ref(false)
+const enqueueFeedback = ref('')
+let feedbackTimer: ReturnType<typeof setTimeout> | undefined
+function resetFeedback() {
+  clearTimeout(feedbackTimer)
+  enqueueFeedback.value = ''
+}
+function showSuccess(message = '✓ 已加入队列') {
+  resetFeedback()
+  enqueueFeedback.value = message
+  feedbackTimer = setTimeout(resetFeedback, 1500)
+}
 const confirmation = ref<{ duplicates: number[], missing: boolean, added: number, automatic: boolean }>()
 const showConfirmation = computed(() => props.active && !!confirmation.value)
 watch(showConfirmation, open => emit('modal', open), { flush: 'sync' })
@@ -68,7 +79,7 @@ onMounted(() => {
     } finally { checkingClipboard = false }
   }, 1200)
 })
-onUnmounted(() => { clearInterval(clipboardTimer); pending?.cancel(); clearPlayback() })
+onUnmounted(() => { resetFeedback(); clearInterval(clipboardTimer); pending?.cancel(); clearPlayback() })
 
 const visibleParts = computed(() => {
   const term = filter.value.trim().toLowerCase()
@@ -93,6 +104,7 @@ const stats = computed(() => {
 const target = computed(() => directory.value || props.settings.directory)
 watch(() => props.settings.directory, () => { directory.value = '' })
 watch([target, () => selected.value.join(','), () => props.settings.content, () => props.settings.ffmpegPath], () => {
+  resetFeedback()
   confirmation.value = undefined
 })
 const includesAudio = computed(() => ['both', 'audio'].includes(props.settings.content))
@@ -108,6 +120,7 @@ watch(() => props.incomingLink, value => {
 async function submit() {
   if (!validLink.value || parsing.value || loadingChoices.value || queuing.value) return
   pending?.cancel()
+  resetFeedback()
   const submitted = link.value.trim()
   error.value = ''
   parsing.value = true
@@ -209,13 +222,20 @@ async function openUploader(uid: number) {
   catch (err) { error.value = messageOf(err) }
 }
 
+function cancelConfirmation() {
+  // Fresh episodes may already have been saved before asking about duplicates.
+  if (confirmation.value?.added) showSuccess(`✓ 已加入 ${confirmation.value.added} 项`)
+  confirmation.value = undefined
+}
+
 async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
   const current = video.value
-  if (!current || !selected.value.length || queuing.value) return
+  if (!current || !selected.value.length || queuing.value || enqueueFeedback.value) return
   if (source.value === 'demo') { error.value = '请输入真实的 B 站链接再下载。'; return }
   const input = source.value
   let output = target.value
-  let pages = [...selected.value]
+  const pages = [...selected.value]
+  const stillCurrent = () => video.value === current && target.value === output && pages.join(',') === selected.value.join(',')
   queuing.value = true
   error.value = ''
   try {
@@ -233,31 +253,30 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
     const cids = Object.fromEntries((current.pages ?? []).map(part => [part.page, part.cid]))
     const add = (batch: number[], automatic: boolean) =>
       DesktopService.Enqueue(input, output, batch, choices, automatic, cids)
+    let added: number
     if (mode === 'manual' || mode === 'auto') {
       const automatic = mode === 'auto'
       const check = await DesktopService.CheckDownload(current, output, pages, automatic)
-      if (video.value !== current || target.value !== output || pages.join(',') !== selected.value.join(',')) return
+      if (!stillCurrent()) return
       const duplicates = check.duplicates ?? []
       const missing = check.missingFFmpeg
       if (duplicates.length || missing) {
         const fresh = pages.filter(page => !duplicates.includes(page))
-        if (!missing && fresh.length) await add(fresh, false)
-        if (video.value === current && pages.join(',') === selected.value.join(',') && target.value === output) {
-          confirmation.value = { duplicates, missing, added: missing ? 0 : fresh.length, automatic }
-        }
+        added = !missing && fresh.length ? await add(fresh, false) : 0
+        if (stillCurrent()) confirmation.value = { duplicates, missing, added, automatic }
         return
       }
-      await add(pages, automatic)
+      added = await add(pages, automatic)
     } else {
       const check = confirmation.value
       if (!check) return
-      if (mode === 'new') pages = pages.filter(page => !check.duplicates.includes(page))
-      else if (check.added) pages = check.duplicates
-      if (!pages.length) return
-      await add(pages, check.automatic)
+      const batch = mode === 'new' ? pages.filter(page => !check.duplicates.includes(page))
+        : check.added ? check.duplicates : pages
+      if (!batch.length) return
+      added = await add(batch, check.automatic)
     }
     confirmation.value = undefined
-    emit('show-queue')
+    if (added > 0 && stillCurrent()) showSuccess()
   } catch (err) {
     confirmation.value = undefined
     error.value = messageOf(err)
@@ -319,7 +338,7 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
       :target="video?.title" :message="confirmationText"
       :alternative="confirmation.missing && confirmation.duplicates.length && confirmation.duplicates.length < selected.length ? '仅下载新分集' : undefined"
       :confirm-label="!confirmation.duplicates.length ? '先下载源文件' : confirmation.missing ? '全部下载' : '重新下载'"
-      @cancel="confirmation = undefined" @alternative="enqueue('new')" @confirm="enqueue('all')" />
+      @cancel="cancelConfirmation" @alternative="enqueue('new')" @confirm="enqueue('all')" />
     <footer class="download-options">
       <div class="path-row"><button @click="chooseDirectory">下载目录…</button><PathLabel :path="target" /></div>
       <div class="preference-row">
@@ -329,7 +348,10 @@ async function enqueue(mode: 'manual' | 'all' | 'new' | 'auto' = 'manual') {
       </div>
       <div class="actions-end">
         <button v-if="hasJobs" @click="emit('show-queue')">查看下载队列</button>
-        <button class="primary" :disabled="!selected.length || queuing || parsing || loadingChoices || !!confirmation" @click="enqueue()">{{ queuing ? '正在入队…' : `下载所选（${selected.length}）` }}</button>
+        <button class="primary" aria-live="polite" :disabled="!selected.length || queuing || parsing || loadingChoices || !!confirmation"
+          :aria-disabled="!!enqueueFeedback || undefined" @click="enqueue()">
+          {{ queuing ? '正在入队…' : enqueueFeedback || `下载所选（${selected.length}）` }}
+        </button>
       </div>
     </footer>
   </section>

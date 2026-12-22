@@ -90,7 +90,7 @@ func TestQueueAbruptExit(t *testing.T) {
 		}))
 		q.state.Settings.Parallel = 1
 		video := download.Video{AID: 1, Parts: []download.Part{{Page: 1, CID: 1}, {Page: 2, CID: 2}}}
-		if err := q.Enqueue(video, "av1", dir, []int{1, 2}, nil, false); err != nil {
+		if _, err := q.Enqueue(video, "av1", dir, []int{1, 2}, nil, false); err != nil {
 			t.Fatal(err)
 		}
 		q.finished.Wait()
@@ -130,7 +130,7 @@ func TestQueueParallelActions(t *testing.T) {
 	defer q.Close()
 	q.state.Settings.Parallel = 2
 	video := download.Video{AID: 1, Parts: []download.Part{{Page: 1, CID: 1}, {Page: 2, CID: 2}, {Page: 3, CID: 3}}}
-	if err := q.Enqueue(video, "av1", dir, []int{1, 2, 3}, nil, false); err != nil {
+	if _, err := q.Enqueue(video, "av1", dir, []int{1, 2, 3}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	first, second := awaitStart(t, started), awaitStart(t, started)
@@ -318,7 +318,7 @@ func TestQueueCloseWithWaitingJob(t *testing.T) {
 	}))
 	q.state.Settings.Parallel = 1
 	video := download.Video{AID: 1, Parts: []download.Part{{Page: 1, CID: 1}, {Page: 2, CID: 2}}}
-	if err := q.Enqueue(video, "av1", dir, []int{1, 2}, nil, false); err != nil {
+	if _, err := q.Enqueue(video, "av1", dir, []int{1, 2}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	awaitStart(t, started)
