@@ -73,7 +73,8 @@
 ## Beta 期间的安装与升级复查
 
 - [ ] Windows x64 完整版补测中文路径下的字幕轨读取，以及已有配置中手动指定的 FFmpeg 路径是否仍优先。
-- [ ] 核对两端版本、Build 号、系统显示名、窗口标题、关于页及文件名。显示名应为 `DownKyi Next`，文件名分别为 `DownKyi Next.app` 和 `DownKyiNext.exe`。检查 macOS 签名、Windows ZIP、运行说明及许可。
+- [ ] 核对两端版本、Build 号、系统显示名、窗口标题、关于页及文件名。显示名应为 `DownKyi Next`，文件名分别为 `DownKyi Next.app` 和 `DownKyiNext.exe`。检查 macOS 签名和 Windows ZIP 完整性。
+- [ ] 确认各发行包保留项目许可且未附带独立安装文档，发布说明中的安装链接指向对应版本 README 的[下载与安装](../README.md#下载与安装)章节。
 - [ ] 从 DEV 配置副本升级，确认账号、设置、下载队列和历史恢复，重启后无重复项。
 
 ## Beta 期间补测
