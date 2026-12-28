@@ -37,6 +37,12 @@ wails3 dev
 
 打包时由 `build/metadata.mjs` 根据渠道和目标平台确定名称。DEV 沿用 `DownKyiNext-Wails`。Beta 和正式版在两端显示为 `DownKyi Next`，macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`。分发 ZIP 统一使用 `DownKyiNext-` 前缀。保留应用标识和原数据目录，避免升级后切换到空白配置。
 
+### Windows 兼容性检查
+
+在本目录执行 `go test ./...`，覆盖材质选择、窗口最小尺寸换算、托盘定位和 Windows 更新包架构匹配。使用 Node.js 22.12 及以上运行 `node --experimental-strip-types --test frontend/tests/flyout.test.mjs`，检查分数缩放下的弹出位置和跨屏关闭逻辑。
+
+在 Mac 上用 `CGO_ENABLED=0 GOOS=windows GOARCH=arm64 go vet ./...` 检查平台代码，换成 `amd64` 检查 x64。可用 `go test -c` 交叉编译测试程序，输出指定到根目录 tmp 下的架构子目录。交叉编译无法验证实际 DWM、WebView2 或多显示器行为。
+
 ### 本地 DEV 交付
 
 从当前工程目录执行。运行测试并提交本次源码后重新打包，再交付。只编译或调试时省略交付步骤。

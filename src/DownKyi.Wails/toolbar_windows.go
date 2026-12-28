@@ -4,11 +4,11 @@ package main
 
 import (
 	"os"
-	"syscall"
 	"unsafe"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/w32"
+	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
 )
 
@@ -19,20 +19,59 @@ const (
 	dwmwaTextColor            = 36
 )
 
-var (
-	dwmapi               = syscall.NewLazyDLL("dwmapi.dll")
-	procDwmSetWindowAttr = dwmapi.NewProc("DwmSetWindowAttribute")
-)
+var windowsBuild = windows.RtlGetVersion().BuildNumber
+
+// The decorated main window has no menu. Account for its non-client area
+// before Wails applies the minimum on each monitor. The tray is frameless.
+func includeWindowFrame(options *application.WebviewWindowOptions) {
+	adjust := windows.NewLazySystemDLL("user32.dll").NewProc("AdjustWindowRectExForDpi")
+	if adjust.Find() != nil {
+		return
+	}
+	width, height := options.MinWidth, options.MinHeight
+	// One logical minimum covers the standard 100–400% scales. Windows
+	// rounds the caption and borders independently for each DPI.
+	for dpi := 96; dpi <= 384; dpi += 24 {
+		var r w32.RECT
+		ok, _, _ := adjust.Call(uintptr(unsafe.Pointer(&r)), w32.WS_OVERLAPPEDWINDOW, 0, 0, uintptr(dpi))
+		if ok != 0 {
+			options.MinWidth = max(options.MinWidth, minOuterDIP(width, int(r.Right-r.Left), dpi))
+			options.MinHeight = max(options.MinHeight, minOuterDIP(height, int(r.Bottom-r.Top), dpi))
+		}
+	}
+}
 
 func configureBackdrop(options *application.WebviewWindowOptions) bool {
 	// Older Wails targets fall back to BlurBehind. Keep the solid surface instead.
-	if !w32.SupportsBackdropTypes() || os.Getenv("DOWNKYI_DISABLE_MICA") == "1" || !transparencyEnabled() {
+	includeWindowFrame(options)
+	if windowsBuild < 22000 {
+		options.Windows.CustomTheme = application.ThemeSettings{}
+	}
+	if !allowBackdrop(windowsBuild, w32.SupportsBackdropTypes(), transparencyEnabled(), os.Getenv("DOWNKYI_DISABLE_MICA") == "1") {
 		return false
 	}
 	options.BackgroundType = application.BackgroundTypeTranslucent
 	options.Windows.BackdropType = application.Mica
 	options.Windows.CustomTheme = application.ThemeSettings{}
 	return true
+}
+
+// Wails requests the material without surfacing DWM failures. Only make
+// the WebView transparent if this particular window got its requested type.
+func activeBackdrop(window *application.WebviewWindow, expected application.BackdropType) bool {
+	if window == nil || !transparencyEnabled() {
+		return false
+	}
+	hwnd := w32.HWND(uintptr(window.NativeWindow()))
+	if hwnd == 0 {
+		return false
+	}
+	var actual application.BackdropType
+	return w32.DwmGetWindowAttribute(hwnd, w32.DwmwaSystemBackdropType, unsafe.Pointer(&actual), unsafe.Sizeof(actual)) == 0 && actual == expected
+}
+
+func (s *DesktopService) trayTranslucent() bool {
+	return s.mica && activeBackdrop(s.trayPopup, application.Acrylic)
 }
 
 func transparencyEnabled() bool   { return personalized("EnableTransparency", 1) }
@@ -49,7 +88,7 @@ func personalized(name string, expected uint64) bool {
 }
 
 func setDwmUint32(hwnd uintptr, attr uint32, value uint32) {
-	_, _, _ = procDwmSetWindowAttr.Call(hwnd, uintptr(attr), uintptr(unsafe.Pointer(&value)), unsafe.Sizeof(value))
+	w32.DwmSetWindowAttribute(w32.HWND(hwnd), w32.DWMWINDOWATTRIBUTE(attr), unsafe.Pointer(&value), unsafe.Sizeof(value))
 }
 
 func resolveDarkTheme(theme string, systemDark bool) bool {
@@ -72,7 +111,7 @@ func initialBackgroundColour(theme string) application.RGBA {
 }
 
 func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent bool) {
-	if popup == nil {
+	if popup == nil || windowsBuild < 22000 {
 		return
 	}
 	hwnd := uintptr(popup.NativeWindow())
@@ -98,7 +137,7 @@ func syncTrayDWM(popup *application.WebviewWindow, theme string, translucent boo
 }
 
 func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string) bool {
-	syncTrayDWM(s.trayPopup, theme, s.MicaEnabled())
+	syncTrayDWM(s.trayPopup, theme, s.trayTranslucent())
 	if s.window == nil {
 		return false
 	}
@@ -112,7 +151,7 @@ func (s *DesktopService) syncToolbar(_ int, _, _ bool, theme string) bool {
 		darkFlag = 1
 	}
 	setDwmUint32(hwnd, dwmwaUseImmersiveDarkMode, darkFlag)
-	if s.mica {
+	if windowsBuild < 22000 || s.mica {
 		// DWM supplies caption, border and text colours for the active material.
 		return false
 	}

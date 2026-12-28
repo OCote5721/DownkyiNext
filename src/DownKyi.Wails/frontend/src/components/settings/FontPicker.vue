@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onUnmounted, ref, useId, watch } from 'vue'
-import { claimFlyout, releaseFlyout } from '../flyout'
+import { claimFlyout, flyoutPosition, releaseFlyout } from '../flyout'
 
 const props = defineProps<{
   label: string
@@ -49,9 +49,9 @@ function show() {
   const width = Math.min(300, window.innerWidth - 16)
   placement.value = {
     width: width + 'px',
-    left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)) + 'px',
+    left: flyoutPosition(rect.right - width, width, window.innerWidth, 8) + 'px',
     maxHeight: Math.min(266, up ? above : below) + 'px',
-    [up ? 'bottom' : 'top']: (up ? window.innerHeight - rect.top : rect.bottom) + 4 + 'px',
+    [up ? 'bottom' : 'top']: flyoutPosition((up ? window.innerHeight - rect.top : rect.bottom) + 4, 0, window.innerHeight, 8) + 'px',
   }
   query.value = ''
   cursor.value = Math.max(0, choices.value.indexOf(selected.value))

@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string | number | boolean">
 import { computed, inject, type Ref, nextTick, onUnmounted, ref, useId, watch } from 'vue'
-import { claimFlyout, releaseFlyout } from './flyout'
+import { claimFlyout, flyoutPosition, releaseFlyout } from './flyout'
 
 export type SelectOption<V = string | number | boolean> = {
   value: V
@@ -108,21 +108,16 @@ function positionPopup() {
   const width = panelRect.width
   const height = panelRect.height
 
-  if (left + width > window.innerWidth - margin) {
-    left = Math.max(margin, window.innerWidth - margin - width)
-  }
-  if (left < margin) left = margin
-
-  top = Math.max(margin, Math.min(top, window.innerHeight - margin - height))
+  left = flyoutPosition(left, width, window.innerWidth, margin)
+  top = flyoutPosition(top, height, window.innerHeight, margin)
   el.scrollTop = Math.max(0, Math.round(offsetY - (labelRect.top - top)))
 
   // Reveal from the trigger without scaling the text, even at the viewport edges.
-  const dpr = window.devicePixelRatio || 1
   popupStyle.value = {
     '--clip-top': Math.max(0, triggerRect.top - top) + 'px',
     '--clip-bottom': Math.max(0, top + height - triggerRect.bottom) + 'px',
-    left: `${Math.round(left * dpr) / dpr}px`,
-    top: `${Math.round(top * dpr) / dpr}px`,
+    left: `${left}px`,
+    top: `${top}px`,
     maxHeight: `${maxHeight}px`,
     minWidth: `${minWidth}px`,
   }

@@ -13,7 +13,8 @@
 | `tray_windows.go` | 保留 Win32 通知图标和备用菜单。独立 WebView2 窗口通过 `/?tray` 仅加载 TrayMenu，接收主题、字体和运行任务数。Go 校验动作来源并复用主窗口导航和退出流程。 |
 | `frontend/src/App.vue` | 订阅队列变更并将快照传给页面。按 `transfer.ts` 的传输条件统一计算下载页和队列页的传输数。 |
 | `toolbar_darwin.go`、`toolbar_darwin.m` | 主线程接入 AppKit 工具栏，Vue 同步选中项、主题、弹窗与账号状态，原生操作通过 `navigation:open` 事件返回。 |
-| `toolbar_windows.go` | Windows 启动时按系统能力与透明设置选择 Mica 或纯色。DWM 管理云母标题栏，纯色模式保留主题配色。Vue 通过 DesktopService.MicaEnabled 在启动和窗口重新聚焦时确认是否透出系统背景。 |
+| `windows_layout.go`、`frontend/src/components/flyout.ts` | Go 计算含窗口装饰的最小尺寸和托盘物理坐标。Vue 弹出菜单在 CSS 视口内按设备像素对齐，分辨率变化时收起。 |
+| `toolbar_windows.go` | 启动时按系统版本、Wails 能力和透明度设置决定是否请求材质。主窗口启动和重新聚焦、托盘展开时分别读取各自的 DWM 背景属性，未取得期望类型则保持实色。Windows 10 跳过自定义标题栏与边框颜色。 |
 | `queuemenu_darwin.go`、`queuemenu_darwin.m` | 主线程弹出系统菜单，返回所选索引或取消状态。Vue 按菜单会话和递增序号传递禁用状态，AppKit 在菜单跟踪期间忽略过期更新，Vue 执行前复核命令。通过 AppKit 呈现队列与设置警告，`ActionMenu.vue` 提供网页回退，并用于 Windows 顶部「更多」菜单。 |
 | `frontend/src/components/AuxiliaryHeader.vue` | 账号页和工具箱共用的标题与返回入口，返回目标由 App.vue 维护。工具箱与设置共用 SettingNumber、SelectMenu 和 PathLabel。 |
 | `frontend/src/components/SelectMenu.vue` | 统一选择器接口，从 App.vue 注入平台。macOS 使用 WebKit 的 `<select>`，Windows 各页共用同一 Vue 列表并处理边界、滚动与键盘焦点。 |
@@ -27,7 +28,7 @@
 | `previewservice.go`、`desktopservice.go` | 将 Go 方法暴露为 Wails 绑定，封装目录对话框和队列操作。 |
 | `download/ratelimit.go` | 每个下载服务共享一个媒体限速器。`copyStream` 在响应体和缓冲区间按实际读取量节流，等待额度不计入网络超时。更新速率会释放旧等待者。 |
 | `frontend/src/useUpdates.ts`、`updates.go` | Vue 管理定时检查与提示。Go 按渠道比较 GitHub Release 版本并筛选本机 ZIP，缓存文件名与 SHA-256。DEV 和 Beta 遇到 API 限流时从公开发布页及附件区提取标签和对应摘要。 |
-| `frontend/src/components/UpdateDialog.vue`、`update_download.go` | 后端按已校验的标签和文件名构造地址，独立客户端仅允许 GitHub HTTPS 下载域名跳转。临时文件与目标同目录，校验后改名。Windows 及备用 Vue 弹窗通过 `updates:progress` 接收进度，取消和退出时中止请求。 |
+| `frontend/src/components/UpdateDialog.vue`、`update_download.go` | 后端按已校验的标签和文件名构造地址，独立客户端仅允许 GitHub HTTPS 下载域名跳转。临时文件与目标同目录，校验后改名。`update_arch.go` 在摘要核对成功后限量读取 ZIP 内 Windows 主程序的 PE 头，检查机器类型，不执行文件。Windows 及备用 Vue 弹窗通过 `updates:progress` 接收进度，取消和退出时中止请求。 |
 | `update_dialog_darwin.go`、`update_dialog_darwin.m` | macOS 用原生 NSAlert 展示更新选择、进度和结果。复用系统保存窗口和共用下载逻辑。AppKit 主线程更新 NSProgressIndicator，按下载会话区分回调，进度弹窗关闭后再显示结果。 |
 | `queue/diagnostics.go`、`diagnostics.go` | 只收集白名单字段，事件在队列锁内截取并按容量淘汰。导出时生成独立结构，经临时文件写入再重命名。诊断事件不进入队列快照。 |
 | `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |

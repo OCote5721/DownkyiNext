@@ -13,18 +13,6 @@ import (
 
 const trayName = "tray-menu"
 
-type trayRect struct {
-	left, top, right, bottom int
-}
-
-func (r trayRect) valid() bool {
-	return r.right > r.left && r.bottom > r.top
-}
-
-func (r trayRect) contains(x, y int) bool {
-	return r.valid() && x >= r.left && x < r.right && y >= r.top && y < r.bottom
-}
-
 func (s *DesktopService) installTray(show func()) {
 	app := s.app
 	action := s.trayAction(show)
@@ -44,7 +32,6 @@ func (s *DesktopService) installTray(show func()) {
 		show()
 	})
 	state, tip := traySummary(s.jobs.Snapshot())
-	state.Translucent = s.MicaEnabled()
 	tray.SetTooltip(tip)
 	// Progress events can arrive many times per second. Coalesce them off the UI thread.
 	var pending atomic.Bool
@@ -55,8 +42,8 @@ func (s *DesktopService) installTray(show func()) {
 		time.AfterFunc(750*time.Millisecond, func() {
 			pending.Store(false)
 			next, tooltip := traySummary(s.jobs.Snapshot())
-			next.Translucent = s.MicaEnabled()
 			application.InvokeAsync(func() {
+				next.Translucent = s.trayTranslucent()
 				if tip != tooltip {
 					tip = tooltip
 					tray.SetTooltip(tip)
@@ -76,10 +63,11 @@ func (s *DesktopService) installTray(show func()) {
 	}
 	options := application.WebviewWindowOptions{
 		Name: trayName, Title: "DownKyi Next 托盘菜单", URL: "/?tray",
-		Width: 216, Height: 148, Hidden: true, Frameless: true, DisableResize: true, AlwaysOnTop: true,
+		Width: trayWidth, Height: trayHeight, Hidden: true, Frameless: true, DisableResize: true, AlwaysOnTop: true,
 		// DWM can paint caption buttons behind the translucent WebView even when frameless.
 		MinimiseButtonState: application.ButtonHidden, MaximiseButtonState: application.ButtonHidden,
 		CloseButtonState: application.ButtonHidden,
+		BackgroundColour: initialBackgroundColour(state.Theme),
 		Windows:          application.WindowsWindow{HiddenOnTaskbar: true, DisableMenu: true, Theme: windowsTheme(state.Theme)},
 	}
 	if s.mica {
@@ -106,7 +94,7 @@ func (s *DesktopService) installTray(show func()) {
 		}
 		application.InvokeAsync(func() {
 			ready = true
-			state.Translucent = s.MicaEnabled()
+			state.Translucent = s.trayTranslucent()
 			syncTrayDWM(popup, state.Theme, state.Translucent)
 			popup.EmitEvent("tray:state", state)
 		})
@@ -141,7 +129,7 @@ func (s *DesktopService) installTray(show func()) {
 			return
 		}
 		next, tooltip := traySummary(s.jobs.Snapshot())
-		next.Translucent = s.MicaEnabled()
+		next.Translucent = s.trayTranslucent()
 		if tip != tooltip {
 			tip = tooltip
 			tray.SetTooltip(tip)
@@ -162,41 +150,6 @@ func (s *DesktopService) installTray(show func()) {
 	})
 }
 
-// Use physical coordinates throughout, including on monitors left of the primary
-// screen. Anchor the menu corner directly to the right-click pointer within the
-// monitor bounds (including over the taskbar, matching Win32 TrackPopupMenuEx).
-func trayBounds(x, y int, monitor trayRect, dpi int, rightAlign bool) (int, int, int, int) {
-	scale := func(v int) int { return (v*dpi + 48) / 96 }
-	w, h := scale(216), scale(148)
-	clampX := func(v int) int { return max(monitor.left, min(v, max(monitor.left, monitor.right-w))) }
-	clampY := func(v int) int { return max(monitor.top, min(v, max(monitor.top, monitor.bottom-h))) }
-
-	var px int
-	if rightAlign {
-		if x-w >= monitor.left {
-			px = x - w
-		} else {
-			px = x
-		}
-	} else {
-		if x+w <= monitor.right {
-			px = x
-		} else {
-			px = x - w
-		}
-	}
-	px = clampX(px)
-
-	var py int
-	if y-h >= monitor.top {
-		py = y - h
-	} else {
-		py = y + 1
-	}
-	py = clampY(py)
-	return px, py, w, h
-}
-
 func positionTray(popup *application.WebviewWindow) bool {
 	x, y, ok := w32.GetCursorPos()
 	if !ok || !w32.HasGetDPIForMonitorFunc() {
@@ -211,8 +164,14 @@ func positionTray(popup *application.WebviewWindow) bool {
 	}
 	r := info.RcMonitor
 	bounds := trayRect{left: int(r.Left), top: int(r.Top), right: int(r.Right), bottom: int(r.Bottom)}
+	if !bounds.contains(x, y) {
+		return false
+	}
 	rightAlign := w32.GetSystemMetrics(w32.SM_MENUDROPALIGNMENT) != 0
 	px, py, w, h := trayBounds(x, y, bounds, int(dx), rightAlign)
+	if w > bounds.right-bounds.left || h > bounds.bottom-bounds.top {
+		return false
+	}
 	hwnd := w32.HWND(uintptr(popup.NativeWindow()))
 	if hwnd == 0 || !w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h, w32.SWP_NOACTIVATE) {
 		return false
@@ -220,8 +179,11 @@ func positionTray(popup *application.WebviewWindow) bool {
 	// Moving across monitors with different DPI triggers WM_DPICHANGED inside
 	// Wails's WndProc, which can overwrite the requested rect with the OS
 	// suggested rect. Re-apply once settled on the target monitor.
-	if got := w32.GetWindowRect(hwnd); got == nil || int(got.Left) != px || int(got.Top) != py || int(got.Right-got.Left) != w || int(got.Bottom-got.Top) != h {
-		return w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h, w32.SWP_NOACTIVATE|w32.SWP_FRAMECHANGED)
+	matches := func() bool {
+		got := w32.GetWindowRect(hwnd)
+		return got != nil && int(got.Left) == px && int(got.Top) == py &&
+			int(got.Right-got.Left) == w && int(got.Bottom-got.Top) == h
 	}
-	return true
+	return matches() || (w32.SetWindowPos(hwnd, w32.HWND_TOPMOST, px, py, w, h,
+		w32.SWP_NOACTIVATE|w32.SWP_FRAMECHANGED) && matches())
 }

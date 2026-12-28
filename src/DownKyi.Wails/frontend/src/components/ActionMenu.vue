@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { trashPath } from './actionIcons'
-import { claimFlyout, releaseFlyout } from './flyout'
+import { claimFlyout, flyoutPosition, releaseFlyout } from './flyout'
 type MenuItem = { title: string, icon: string, disabled?: boolean, divider?: boolean, destructive?: boolean }
 
 const props = defineProps<{ anchor: HTMLButtonElement, items: MenuItem[] }>()
@@ -58,8 +58,9 @@ onMounted(() => {
   const above = bounds.top - 12
   const up = el.offsetHeight > below && above > below
   el.style.maxHeight = Math.max(80, Math.min(340, up ? above : below)) + 'px'
-  el.style.left = Math.max(6, Math.min(bounds.right - el.offsetWidth, window.innerWidth - el.offsetWidth - 6)) + 'px'
-  el.style.top = Math.max(6, Math.min(up ? bounds.top - el.offsetHeight - 5 : bounds.bottom + 5, window.innerHeight - el.offsetHeight - 6)) + 'px'
+  el.style.left = flyoutPosition(bounds.right - el.offsetWidth, el.offsetWidth, window.innerWidth, 6) + 'px'
+  const top = up ? bounds.top - el.offsetHeight - 5 : bounds.bottom + 5
+  el.style.top = flyoutPosition(top, el.offsetHeight, window.innerHeight, 6) + 'px'
   const first = el.querySelector<HTMLButtonElement>('button:enabled') ?? el
   first.focus({ preventScroll: true })
   document.addEventListener('pointerdown', outside, true)

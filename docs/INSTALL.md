@@ -8,10 +8,12 @@
 
 ## Windows
 
-Windows 11 需要 Microsoft Edge WebView2 Runtime。先完整解压 ZIP，再运行 `DownKyiNext.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
+Windows 需要 Microsoft Edge WebView2 Runtime。推荐 Windows 11。Windows 10 使用实色界面，尚未实机验证。先完整解压 ZIP，再运行 `DownKyiNext.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
 
 - **x64 完整版**（`windows-amd64-full.zip`）适用于 Intel 或 AMD 电脑。随附 FFmpeg、FFprobe 和所需 DLL，移动或升级时请保留程序旁的整个 `tools` 文件夹。
 - **x64 标准版**（`windows-amd64.zip`）和 **ARM64 版**（`windows-arm64.zip`，实验性支持）需自行准备 FFmpeg 和 FFprobe。
+
+若窗口背景显示异常，完全退出后设置环境变量 `DOWNKYI_DISABLE_MICA=1` 再启动，可同时关闭主窗口和托盘的透明材质。
 
 关闭主窗口后应用继续在托盘运行。左击图标恢复窗口，右击可打开下载队列、设置或退出。按住 Shift 右击可临时使用原生菜单。若浮窗异常，完全退出应用后，设置环境变量 `DOWNKYI_NATIVE_TRAY=1` 再启动即可持续使用原生菜单。
 
