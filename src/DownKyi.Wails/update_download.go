@@ -219,8 +219,12 @@ func saveUpdate(ctx context.Context, client *http.Client, tag string, pkg Update
 	if fmt.Sprintf("sha256:%x", hash.Sum(nil)) != pkg.Digest {
 		return errUpdateDigest
 	}
-	if z, err := zip.NewReader(f, received); err != nil || len(z.File) == 0 {
+	z, err := zip.NewReader(f, received)
+	if err != nil || len(z.File) == 0 {
 		return errors.New("更新包格式无效，请前往 GitHub 查看")
+	}
+	if err := checkUpdateArch(pkg.Name, z); err != nil {
+		return err
 	}
 	if f.Close() != nil {
 		return errUpdateWrite

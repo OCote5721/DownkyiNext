@@ -5,6 +5,8 @@ import (
 	"bytes"
 	"context"
 	"crypto/sha256"
+	"debug/pe"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
@@ -80,18 +82,18 @@ func TestUpdateDigestSource(t *testing.T) {
 func TestSaveUpdate(t *testing.T) {
 	var data bytes.Buffer
 	z := zip.NewWriter(&data)
-	w, err := z.Create("example.txt")
+	w, err := z.Create("DownKyiNext.exe")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = w.Write([]byte("sample")); err != nil {
+	if _, err = w.Write(testPE(pe.IMAGE_FILE_MACHINE_ARM64)); err != nil {
 		t.Fatal(err)
 	}
 	if err = z.Close(); err != nil {
 		t.Fatal(err)
 	}
 	digest := func(b []byte) string { return fmt.Sprintf("sha256:%x", sha256.Sum256(b)) }
-	for _, tc := range []string{"ok", "wrong hash", "wrong size", "not zip", "cancel", "timeout", "http error", "redirect"} {
+	for _, tc := range []string{"ok", "wrong arch", "wrong hash", "wrong size", "not zip", "cancel", "timeout", "http error", "redirect"} {
 		t.Run(tc, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
@@ -104,6 +106,9 @@ func TestSaveUpdate(t *testing.T) {
 				payload = []byte("not zip")
 			}
 			pkg := UpdatePackage{Name: "DownKyiNext-0.1.2-beta-windows-arm64.zip", Digest: digest(payload)}
+			if tc == "wrong arch" {
+				pkg.Name = strings.Replace(pkg.Name, "arm64", "amd64", 1)
+			}
 			if tc == "wrong hash" {
 				pkg.Digest = digest(nil)
 			}
@@ -136,6 +141,9 @@ func TestSaveUpdate(t *testing.T) {
 					verified = n == int64(len(payload)) && total == n
 				}
 			})
+			if tc == "wrong arch" && !errors.Is(err, errUpdateArch) {
+				t.Fatalf("architecture mismatch: %v", err)
+			}
 			if (tc == "ok") != (err == nil) || tc == "ok" && !verified || tc == "cancel" && !errors.Is(err, context.Canceled) || tc == "wrong hash" && !errors.Is(err, errUpdateDigest) {
 				t.Fatalf("err=%v verifying=%v", err, verified)
 			}
@@ -155,5 +163,60 @@ func TestRejectUnknownUpdate(t *testing.T) {
 	s := new(DesktopService)
 	if _, err := s.DownloadUpdate(t.Context(), "0.1.0-beta", "other.zip"); err == nil {
 		t.Fatal("accepted unknown file")
+	}
+}
+
+func testPE(machine uint16) []byte {
+	data := make([]byte, 160)
+	copy(data, "MZ")
+	binary.LittleEndian.PutUint32(data[60:], 128)
+	copy(data[128:], "PE\x00\x00")
+	binary.LittleEndian.PutUint16(data[132:], machine)
+	return data
+}
+
+func TestUpdateArch(t *testing.T) {
+	arm, x64 := testPE(pe.IMAGE_FILE_MACHINE_ARM64), testPE(pe.IMAGE_FILE_MACHINE_AMD64)
+	badOffset := testPE(pe.IMAGE_FILE_MACHINE_ARM64)
+	binary.LittleEndian.PutUint32(badOffset[60:], 0xffffffff)
+	for _, tc := range []struct {
+		arch  string
+		files map[string][]byte
+		ok    bool
+	}{
+		{"windows-arm64", map[string][]byte{"DownKyiNext.exe": arm}, true},
+		{"windows-amd64", map[string][]byte{"DownKyiNext.exe": x64}, true},
+		{"windows-amd64-full", map[string][]byte{"DownKyiNext.exe": x64, "tools/ffmpeg.exe": arm}, true},
+		{"windows-arm64", map[string][]byte{"DownKyiNext.exe": x64}, false},
+		{"windows-arm64", map[string][]byte{"DownKyiNext.exe": arm, "downkyinext.exe": x64}, false},
+		{"windows-arm64", map[string][]byte{"tools/DownKyiNext.exe": arm}, false},
+		{"windows-arm64", map[string][]byte{"DownKyiNext.exe": badOffset}, false},
+		{"windows-arm64", map[string][]byte{"DownKyiNext.exe": arm[:130]}, false},
+		{"macos-arm64", map[string][]byte{"DownKyi Next.app/Contents/Info.plist": nil}, true},
+	} {
+		t.Run(tc.arch, func(t *testing.T) {
+			var b bytes.Buffer
+			z := zip.NewWriter(&b)
+			for name, data := range tc.files {
+				w, err := z.Create(name)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := w.Write(data); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := z.Close(); err != nil {
+				t.Fatal(err)
+			}
+			r, err := zip.NewReader(bytes.NewReader(b.Bytes()), int64(b.Len()))
+			if err != nil {
+				t.Fatal(err)
+			}
+			err = checkUpdateArch("DownKyiNext-0.1.2-beta-build56-"+tc.arch+".zip", r)
+			if (err == nil) != tc.ok {
+				t.Fatalf("want accepted %t, got %v", tc.ok, err)
+			}
+		})
 	}
 }
