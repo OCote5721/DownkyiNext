@@ -60,30 +60,19 @@ Wails 使用平台用户配置目录中的 `DownKyiNext.Wails`。队列与设置
 | --- | --- |
 | [单实例](https://v3.wails.io/guides/single-instance/) | [main.go](../src/DownKyi.Wails/main.go) 已按配置目录生成 `SingleInstance.UniqueID`，重复启动呼出主窗口。保持不同配置目录相互隔离。 |
 | [应用生命周期](https://v3.wails.io/concepts/lifecycle/) | 已用 `WindowClosing` 隐藏窗口、`ShouldQuit` 协调退出、`OnShutdown` 停止更新下载。[exit.go](../src/DownKyi.Wails/exit.go) 负责保存队列和等待工具箱，重启更新也要走这条路径。 |
-| [自动更新](https://v3.wails.io/tutorials/04-self-update-a-wails-app/) | 当前仅检查、下载和校验。可用 `app.Updater` 的自定义 `Provider` 和 `WindowNone` 复用原有界面、版本选择及 GitHub 限流回退。内置 GitHub Provider 支持校验和附件，未直接读取本项目使用的附件摘要或提供 Ed25519 签名。 |
+| [自动更新](https://v3.wails.io/tutorials/04-self-update-a-wails-app/) | macOS 使用 `app.Updater`、自定义 `Provider` 和 `WindowNone`。Windows 构建时嵌入独立的 Go 更新助手，处理多文件发行包。两端共用版本选择、GitHub 限流回退、下载和退出协调。 |
 | [系统通知](https://v3.wails.io/features/notifications/overview/) | 可用 `pkg/services/notifications`。macOS 需用带有效标识的应用包验证临时签名下的授权和送达。Windows 服务会注册当前用户的通知激活入口，授权查询固定返回成功，不能据此判断通知已显示。 |
 | [Dock 与任务栏](https://v3.wails.io/features/platform/dock/) | `pkg/services/dock` 支持角标，未提供跨平台连续进度接口。进度值可由 Go 统一计算，macOS 用 AppKit 绘制 Dock 进度，Windows 调用 `ITaskbarList3`。当前托盘保留各自的原生菜单和浮窗逻辑。 |
 | [开机启动](https://v3.wails.io/features/autostart/basics/) | 当前未启用。若有需求，优先用 `app.Autostart`。macOS 13+ 的应用包优先走 SMAppService，Windows 使用当前用户的 Run 注册表项。 |
 | [系统主题](https://v3.wails.io/reference/events/) | 前端已有 CSS 媒体查询和 Fluent 主题监听。原生窗口若需要随系统实时刷新，可用 `events.Common.ThemeChanged` 和 `app.Env.IsDarkMode()`。仅在跟随系统时应用，保留显式浅色、深色及材质回退。 |
 
-### 自动更新的接入边界
+### 应用内更新
 
-在 macOS 上用本地 Provider 将 Build 57 的四个 ZIP 送入 Wails 的 `Check` 和 `DownloadAndInstall`，按构建记录核对 SHA-256。测试止于暂存，未调用 `Restart`，没有覆盖运行中的应用。
-
-| 输入 | v3.0.0 暂存结果 |
-| --- | --- |
-| macOS ARM64 ZIP | 唯一顶层条目为 `DownKyi Next.app`，进入 `StateReady`，解压后通过 `codesign --verify --deep --strict`。 |
-| Windows x64 标准版、ARM64 ZIP | 顶层有主程序和许可两个条目，框架拒绝。 |
-| Windows x64 完整版 ZIP | 顶层另有 `tools/`，三个条目同样被拒绝。两种 x64 包内的主程序逐字节一致。 |
-| 单独提供 x64 或 ARM64 主程序 | 两个架构的裸 EXE 和仅含 EXE 的测试 ZIP 均进入 `StateReady`。这里只验证了暂存格式，未运行 Windows 程序。 |
-
-Wails 的 `pkg/updater/extract.go` 要求压缩包只有一个顶层条目。替换目标在 macOS 是整个应用包，在 Windows 是当前可执行文件。把 Windows 所有文件再套一层目录仍与替换目标不符。可由自定义 Provider 读取已验证的原始 ZIP，仅把主程序交给 Wails，保留程序旁的许可、媒体工具和用户文件。需要同步更新其他文件时提供完整包手动更新。
-
-接入时有三处需要特别处理。
-
-1. **验证对象。** Wails 配置 `PublicKey` 后要求提供签名。其 `ed25519` 算法验证的是传给框架的文件摘要。macOS 交付 ZIP、Windows 交付 EXE 时应分别签署对应摘要，不能把 ZIP 签名用于解压后的 EXE。发布流程还须绑定目标版本、平台和架构。
-2. **启动与退出。** `application.New` 会识别辅助进程，而当前入口在此之前已读取会话和队列。接入时先调用 `updater.HandleHelperMode()`。在用户确认、任务处理及队列保存成功后再调用 `Restart`，它会启动辅助进程并请求退出。辅助进程只等待主进程 30 秒。
-3. **恢复范围。** `pkg/updater/helper.go` 在替换、安装后校验或启动命令失败时尝试恢复旧版。macOS 通过 `open -n` 启动，命令启动成功无法证明新窗口已经可用。新进程启动后立即崩溃不在该回滚保证内。
+1. [下载服务](../src/DownKyi.Wails/update_download.go)只接受最近一次检查返回的标签和附件。支持安装时暂存到私有临时目录，同一会话可以复用。手动导出与安装各自复核 GitHub SHA-256。当前信任 GitHub 的发行权限和附件摘要，不另设发布私钥。
+2. [安装协调](../src/DownKyi.Wails/update_install.go)与普通退出共用互斥标记。用户确认后等待下载和工具箱空闲，在队列锁内停止接收新任务并保存。取消、保存失败或启动助手失败时重新开放队列。安装入口不接收前端提供的路径和摘要。
+3. [macOS](../src/DownKyi.Wails/update_install_darwin.go) 在读取会话和队列前通过 `updater.HandleHelperMode()` 分流。Wails 负责按摘要验证、解压和整体替换。重启前核对应用标识、版本与 Build、主程序架构和临时签名。若已有同名 `.bak` 则停止。Wails 对替换、校验或启动命令失败尝试恢复，无法确认 `open -n` 成功后应用是否又崩溃。
+4. [Windows](../src/DownKyi.Wails/update_install_windows.go) 将内嵌的 [Updater.exe](../src/DownKyi.Wails/cmd/updatehelper/main_windows.go) 释放到程序旁的随机临时目录。助手从父进程确定安装目录，通过管道读取 ZIP 路径、摘要及包类型。它在父进程退出前复核摘要、PE 架构和[文件范围](../src/DownKyi.Wails/internal/winupdate/package.go)，完成解压并反馈就绪。缺少明确的安装指令或父进程未及时退出时不替换。
+5. Windows 先备份再逐项替换，最后更新主程序，遇到文件错误或新版在确认前退出则逆序恢复。新版主视图成功读取队列后回传 PID。60 秒仍未确认且进程存活时保留备份并提示检查，避免覆盖运行中的程序。断电和助手进程异常终止后的自动恢复尚未实现。
 
 ## 构建与测试
 

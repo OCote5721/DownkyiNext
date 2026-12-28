@@ -13,6 +13,9 @@ const full = (name: string) => name.endsWith('-full.zip')
 const selected = ref(packages.find(p => full(p.name)) ?? packages[0])
 const busy = ref(false)
 const saved = ref(false)
+const installing = ref(false)
+const exporting = ref(false)
+const ready = computed(() => saved.value && props.updates.installable)
 const error = ref('')
 const canceling = ref(false)
 const received = ref(0)
@@ -63,7 +66,27 @@ async function download() {
   }
 }
 
+async function install() {
+  if (busy.value || exporting.value) return
+  error.value = ''
+  canceling.value = false
+  busy.value = installing.value = true
+  try { await DesktopService.InstallUpdate() }
+  catch (err) { error.value = messageOf(err) }
+  finally { busy.value = installing.value = false }
+}
+
+async function exportZip() {
+  if (busy.value || exporting.value) return
+  exporting.value = true
+  error.value = ''
+  try { if (await DesktopService.ExportUpdate()) await reveal() }
+  catch (err) { error.value = messageOf(err) }
+  finally { exporting.value = false }
+}
+
 async function cancel() {
+  if (exporting.value) return
   if (!busy.value) return props.updates.close()
   if (canceling.value) return
   canceling.value = true
@@ -80,9 +103,20 @@ async function reveal() {
 <template>
   <dialog v-if="web" ref="dialog" aria-labelledby="update-title" @cancel.prevent="cancel" @keydown.esc.stop>
     <section>
-      <h2 id="update-title">{{ saved ? '更新包已下载' : (updates.preview ? '更新测试 ' : '发现新版本 ') + updates.tag }}</h2>
+      <h2 id="update-title">{{ ready ? (installing ? '正在准备安装' : '更新已就绪') : saved ? '更新包已下载' : (updates.preview ? '更新测试 ' : '发现新版本 ') + updates.tag }}</h2>
       <p v-if="updates.preview" class="test">{{ saved ? '测试已完成。请勿安装或覆盖当前程序。' : '本次将下载已发布的旧版，仅用于测试。' }}</p>
-      <template v-if="saved">
+      <template v-if="ready">
+        <template v-if="installing">
+          <progress />
+          <p role="status">{{ canceling ? '正在取消…' : '等待任务结束并校验更新包…' }}</p>
+        </template>
+        <template v-else>
+          <p>已通过 SHA-256 校验。安装会等待下载和工具箱任务结束，保存队列后重启应用。</p>
+          <p v-if="windows && selected && full(selected.name)" class="muted">将替换程序目录下随包提供的 FFmpeg、FFprobe 和配套文件。</p>
+          <button class="text-link" :disabled="exporting" @click="exportZip">另存 ZIP…</button>
+        </template>
+      </template>
+      <template v-else-if="saved">
         <p role="status">已通过 SHA-256 校验。</p>
         <strong v-if="updates.preview">正式更新时的操作示例</strong>
         <ol v-if="windows">
@@ -110,16 +144,17 @@ async function reveal() {
           <p class="muted" role="status">{{ canceling ? '正在取消…' : verifying ? '正在校验 SHA-256…' :
             received ? mb(received) + (total > 0 ? ' / ' + mb(total) : '') : '正在准备下载…' }}</p>
         </template>
-        <p v-else-if="selected" class="muted">{{ selected.size ? mb(selected.size) + ' · ' : '' }}下载后自动校验 SHA-256{{ updates.preview ? '。' : '，需手动安装。' }}</p>
+        <p v-else-if="selected" class="muted">{{ selected.size ? mb(selected.size) + ' · ' : '' }}下载后自动校验 SHA-256{{ updates.installable ? '，安装前会再次确认。' : updates.preview ? '。' : '，需手动安装。' }}</p>
         <button v-if="selected && !busy" class="text-link" @click="showRelease">查看 GitHub 发布页 ↗</button>
       </template>
       <p v-if="error" class="failure" role="alert">{{ error }}</p>
     </section>
     <footer>
-      <button v-if="saved" class="primary" @click="reveal">打开所在文件夹</button>
+      <button v-if="ready && !busy" class="primary" :disabled="exporting" @click="install">安装并重启</button>
+      <button v-else-if="saved && !busy" class="primary" @click="reveal">打开所在文件夹</button>
       <button v-else-if="!selected" class="primary" @click="showRelease">前往 GitHub</button>
       <button v-else-if="!busy" class="primary" @click="download">下载更新包</button>
-      <button autofocus :disabled="busy && canceling" @click="cancel">{{ busy ? '取消下载' : saved ? '关闭' : '稍后' }}</button>
+      <button autofocus :disabled="exporting || (busy && canceling)" @click="cancel">{{ installing ? '取消安装' : ready ? '稍后' : busy ? '取消下载' : saved ? '关闭' : '稍后' }}</button>
     </footer>
   </dialog>
 </template>

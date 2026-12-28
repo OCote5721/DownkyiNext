@@ -847,3 +847,24 @@ func (q *Queue) DuplicatePages(video download.Video, directory string, pages []i
 	}
 	return duplicates, nil
 }
+
+// CloseForUpdate freezes an idle queue under its scheduling lock. Never
+// interrupt a running stream or a merge to install a release.
+func (q *Queue) CloseForUpdate() (bool, error) {
+	q.mu.Lock()
+	if q.readOnly || q.closing {
+		q.mu.Unlock()
+		return false, errors.New("下载队列暂时无法保存，请检查后重试")
+	}
+	if len(q.workers) != 0 {
+		q.mu.Unlock()
+		return false, nil
+	}
+	for _, j := range q.state.Jobs {
+		if j.Status == Waiting || j.Status == Running || j.Status == stopping {
+			q.mu.Unlock()
+			return false, nil
+		}
+	}
+	return true, q.closeLocked()
+}

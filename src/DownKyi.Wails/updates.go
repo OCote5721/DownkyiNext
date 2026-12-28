@@ -29,9 +29,10 @@ type UpdatePackage struct {
 }
 
 type UpdateInfo struct {
-	Packages []UpdatePackage `json:"packages"`
-	Preview  bool            `json:"preview"`
-	Tag      string          `json:"tag"`
+	Installable bool            `json:"installable"`
+	Packages    []UpdatePackage `json:"packages"`
+	Preview     bool            `json:"preview"`
+	Tag         string          `json:"tag"`
 }
 
 type githubRelease struct {
@@ -197,6 +198,7 @@ func (s *DesktopService) CheckUpdates(ctx context.Context) (UpdateInfo, error) {
 	result, err := checkReleases(ctx, client, currentBuild)
 	if err == nil {
 		s.updates.mu.Lock()
+		result.Installable = currentBuild.Channel != "DEV" && !result.Preview && len(result.Packages) > 0 && supportsInstall()
 		s.updates.info = result
 		s.updates.mu.Unlock()
 	}

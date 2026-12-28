@@ -2,7 +2,7 @@ package main
 
 /*
 #include <stdint.h>
-void beginDownKyiUpdate(void*, uintptr_t);
+void beginDownKyiUpdate(void*, uintptr_t, int);
 void advanceDownKyiUpdate(uintptr_t, int64_t, int64_t, int);
 void finishDownKyiUpdate(uintptr_t);
 */
@@ -54,6 +54,10 @@ func (s *DesktopService) PresentUpdate(ctx context.Context, tag string) bool {
 		if !saved || ctx.Err() != nil {
 			return true
 		}
+		if info.Installable && !info.Preview {
+			s.presentInstall(ctx)
+			return true
+		}
 		message := "已通过 SHA-256 校验。\n\n按住 ⌘Q 退出 DownKyi Next，解压 ZIP 并替换原应用。默认位置的设置、登录状态和下载记录会保留。"
 		if info.Preview {
 			message = "已通过 SHA-256 校验。测试已完成，请勿安装旧版。\n\n正式更新时，按住 ⌘Q 退出应用，再解压 ZIP 并替换原应用。"
@@ -84,6 +88,8 @@ func updatePrompt(info UpdateInfo) (title, detail, confirm, alternative string) 
 	}
 	if info.Preview {
 		detail += "\n\n本次将下载已发布的旧版，仅用于测试。下载后自动校验 SHA-256，请勿安装。"
+	} else if info.Installable {
+		detail += "\n\n下载并校验 SHA-256 后，可选择安装并重启或另存 ZIP。"
 	} else {
 		detail += "\n\n下载后自动校验 SHA-256，需手动安装。"
 	}
@@ -91,11 +97,44 @@ func updatePrompt(info UpdateInfo) (title, detail, confirm, alternative string) 
 }
 
 func (s *DesktopService) beginUpdateProgress(cancel context.CancelFunc) (updateProgress, func()) {
+	return s.beginUpdateSheet(cancel, 0)
+}
+
+func (s *DesktopService) presentInstall(ctx context.Context) {
+	message := "已通过 SHA-256 校验。安装会等待下载和工具箱任务结束，保存队列后重启应用。"
+	for ctx.Err() == nil {
+		switch s.updateAlert("更新已就绪", message, "安装并重启", "稍后", "另存 ZIP…") {
+		case 1:
+			err := s.installUpdate(ctx, func(cancel context.CancelFunc) func() {
+				_, finish := s.beginUpdateSheet(cancel, 1)
+				return finish
+			})
+			if err == nil {
+				return
+			}
+			message = err.Error()
+		case 2:
+			ok, err := s.ExportUpdate()
+			if err != nil {
+				message = err.Error()
+				continue
+			}
+			if ok {
+				_ = s.RevealUpdate()
+				return
+			}
+		default:
+			return
+		}
+	}
+}
+
+func (s *DesktopService) beginUpdateSheet(cancel context.CancelFunc, install C.int) (updateProgress, func()) {
 	result := make(chan int, 1)
 	handle := cgo.NewHandle(result)
 	id := C.uintptr_t(handle)
 	done := make(chan struct{})
-	application.InvokeSync(func() { C.beginDownKyiUpdate(s.window.NativeWindow(), id) })
+	application.InvokeSync(func() { C.beginDownKyiUpdate(s.window.NativeWindow(), id, install) })
 	go func() {
 		if <-result == 0 {
 			cancel()

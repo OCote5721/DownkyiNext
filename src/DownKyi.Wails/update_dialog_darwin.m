@@ -9,7 +9,7 @@ static DKWarningAlert *progressAlert;
 static NSProgressIndicator *progressBar;
 static NSTextField *progressText;
 
-void beginDownKyiUpdate(void *ptr, uintptr_t handle) {
+void beginDownKyiUpdate(void *ptr, uintptr_t handle, int install) {
     NSWindow *window = (NSWindow *)ptr;
     if (!window.visible || activeUpdate) {
         downKyiAlertResult(handle, 0);
@@ -23,22 +23,23 @@ void beginDownKyiUpdate(void *ptr, uintptr_t handle) {
         alert.alertStyle = NSAlertStyleInformational;
         alert.icon = [[[NSImage alloc] initWithSize:NSMakeSize(1, 1)] autorelease];
         alert.window.appearance = window.effectiveAppearance;
-        alert.messageText = @"正在下载更新包";
+        alert.messageText = install ? @"正在准备安装" : @"正在下载更新包";
         NSView *content = [[[NSView alloc] initWithFrame:NSMakeRect(0, 0, 240, 44)] autorelease];
         progressBar = [[[NSProgressIndicator alloc] initWithFrame:NSMakeRect(0, 24, 240, 16)] autorelease];
         progressBar.style = NSProgressIndicatorStyleBar;
         // Start empty so the connecting animation cannot overlap the first percentage.
-        progressBar.indeterminate = NO;
+        progressBar.indeterminate = install;
+        if (install) [progressBar startAnimation:nil];
         progressBar.doubleValue = 0;
         [content addSubview:progressBar];
-        progressText = [NSTextField labelWithString:@"正在连接 GitHub…"];
+        progressText = [NSTextField labelWithString:install ? @"等待任务结束并校验更新包…" : @"正在连接 GitHub…"];
         progressText.frame = NSMakeRect(0, 0, 240, 20);
         progressText.alignment = NSTextAlignmentCenter;
         progressText.textColor = NSColor.secondaryLabelColor;
         progressText.font = [NSFont monospacedDigitSystemFontOfSize:12 weight:NSFontWeightRegular];
         [content addSubview:progressText];
         alert.accessoryView = content;
-        NSButton *cancel = [alert addButtonWithTitle:@"取消下载"];
+        NSButton *cancel = [alert addButtonWithTitle:install ? @"取消安装" : @"取消下载"];
         cancel.keyEquivalent = @"\033";
         [alert beginSheetModalForWindow:window completionHandler:^(NSModalResponse response) {
             [progressBar stopAnimation:nil];

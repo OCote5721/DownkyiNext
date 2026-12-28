@@ -16,6 +16,11 @@ func TestMacUpdatePrompt(t *testing.T) {
 	if title != "发现新版本 "+info.Tag || !strings.Contains(detail, info.Packages[0].Name) || !strings.Contains(detail, "9.1 MB") || primary != "下载更新包" || alt != "查看 GitHub 发布页" {
 		t.Fatalf("unexpected update prompt %q %q %q %q", title, detail, primary, alt)
 	}
+	info.Installable = true
+	_, detail, _, _ = updatePrompt(info)
+	if !strings.Contains(detail, "安装并重启") || !strings.Contains(detail, "另存 ZIP") {
+		t.Fatal(detail)
+	}
 	info.Preview = true
 	info.Packages[0].Size = 0
 	title, detail, _, _ = updatePrompt(info)

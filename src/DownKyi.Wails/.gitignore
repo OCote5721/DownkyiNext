@@ -3,3 +3,5 @@
 /frontend/dist/
 /frontend/node_modules/
 /wails_windows_*.syso
+
+/build/windows/helper-*.exe

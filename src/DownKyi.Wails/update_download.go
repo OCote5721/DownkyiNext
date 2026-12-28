@@ -10,22 +10,30 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 	"time"
 )
 
 type updateSession struct {
-	mu     sync.Mutex
-	info   UpdateInfo
-	cancel context.CancelFunc
-	done   chan struct{}
-	saved  string
+	mu         sync.Mutex
+	info       UpdateInfo
+	cancel     context.CancelFunc
+	done       chan struct{}
+	saved      string
+	pending    pendingUpdate
+	stopped    bool
+	installing bool
 }
 
 func (u *updateSession) stop() {
 	u.mu.Lock()
+	u.stopped = true
 	done := u.done
+	// Restart requests shutdown synchronously on macOS. The helper has
+	// already staged its own copy, so do not wait for that call to return.
+	if u.installing {
+		done = nil
+	}
 	if u.cancel != nil {
 		u.cancel()
 	}
@@ -34,8 +42,12 @@ func (u *updateSession) stop() {
 		select {
 		case <-done:
 		case <-time.After(2 * time.Second):
+			return
 		}
 	}
+	u.mu.Lock()
+	u.pending.remove()
+	u.mu.Unlock()
 }
 
 func (s *DesktopService) CancelUpdateDownload() {
@@ -72,7 +84,7 @@ func (s *DesktopService) DownloadUpdate(ctx context.Context, tag, name string) (
 func (s *DesktopService) downloadUpdate(ctx context.Context, tag, name string, begin beginProgress) (bool, error) {
 	u := &s.updates
 	u.mu.Lock()
-	if u.cancel != nil {
+	if u.cancel != nil || u.stopped {
 		u.mu.Unlock()
 		return false, errors.New("已有更新包正在下载")
 	}
@@ -89,6 +101,15 @@ func (s *DesktopService) downloadUpdate(ctx context.Context, tag, name string, b
 		u.mu.Unlock()
 		return false, errors.New("更新信息已失效，请重新检查更新")
 	}
+	automatic := u.info.Installable && !u.info.Preview
+	if automatic && u.pending.pkg == pkg && u.pending.tag == tag {
+		// A changed cache entry must be downloadable again after a failed install.
+		if cachedPackageOK(u.pending) {
+			u.mu.Unlock()
+			return true, nil
+		}
+		u.pending.remove()
+	}
 	ctx, cancel := context.WithCancel(ctx)
 	u.cancel = cancel
 	u.done = make(chan struct{})
@@ -102,16 +123,24 @@ func (s *DesktopService) downloadUpdate(ctx context.Context, tag, name string, b
 		u.mu.Unlock()
 	}()
 
-	path, err := s.app.Dialog.SaveFile().AttachToWindow(s.window).SetFilename(name).
-		AddFilter("ZIP 更新包", "*.zip").PromptForSingleSelection()
-	if err != nil {
-		return false, errors.New("无法打开保存窗口")
-	}
-	if path == "" || ctx.Err() != nil {
-		return false, nil
-	}
-	if !strings.EqualFold(filepath.Ext(path), ".zip") {
-		return false, errors.New("请使用 .zip 扩展名")
+	var path, dir string
+	var err error
+	if automatic {
+		dir, err = os.MkdirTemp("", "downkyi-package-*")
+		if err != nil {
+			return false, errUpdateWrite
+		}
+		defer func() {
+			if dir != "" {
+				_ = os.RemoveAll(dir)
+			}
+		}()
+		path = filepath.Join(dir, pkg.Name)
+	} else {
+		path, err = s.updateSavePath(pkg.Name)
+		if err != nil || path == "" || ctx.Err() != nil {
+			return false, err
+		}
 	}
 	progress, finish := begin(cancel)
 	err = saveUpdate(ctx, updateClient(), tag, pkg, path, progress)
@@ -124,7 +153,13 @@ func (s *DesktopService) downloadUpdate(ctx context.Context, tag, name string, b
 		return false, err
 	}
 	u.mu.Lock()
+	u.pending.remove()
 	u.saved = path
+	if automatic {
+		u.pending = pendingUpdate{tag: tag, pkg: pkg, path: path, dir: dir}
+		dir = ""
+		u.saved = ""
+	}
 	u.mu.Unlock()
 	return true, nil
 }
@@ -236,4 +271,19 @@ func saveUpdate(ctx context.Context, client *http.Client, tag string, pkg Update
 		return errUpdateWrite
 	}
 	return nil
+}
+
+func cachedPackageOK(p pendingUpdate) bool {
+	st, err := os.Lstat(p.path)
+	if err != nil || !st.Mode().IsRegular() || st.Size() > maxUpdateBytes {
+		return false
+	}
+	f, err := os.Open(p.path)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	h := sha256.New()
+	n, err := io.Copy(h, io.LimitReader(f, maxUpdateBytes+1))
+	return err == nil && n == st.Size() && fmt.Sprintf("sha256:%x", h.Sum(nil)) == p.pkg.Digest
 }

@@ -46,6 +46,7 @@ func windowsThemeSettings() application.ThemeSettings {
 }
 
 func main() {
+	handleUpdateHelper()
 	config, err := os.UserConfigDir()
 	if err != nil {
 		log.Fatal(err)
@@ -69,6 +70,7 @@ func main() {
 	desktop := &DesktopService{downloads: downloads, jobs: jobs, profile: profile}
 	var window *application.WebviewWindow
 	exit := &exitCoordinator{jobs: jobs}
+	desktop.exit = exit
 	desktop.confirmQuit = func() { exit.request(confirmedExit) }
 	showWindow := func() {
 		if window != nil {

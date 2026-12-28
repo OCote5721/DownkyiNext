@@ -57,6 +57,12 @@ node build/promote.mjs
 - 新 Build 在临时目录验证后整批归档上一版并更新链接。补同批其他平台沿用原命令。同目标复打加 `--replace`，保留其他平台。通过 `--checks "实际检查结果"` 补充验证范围。核对关于页、`release/BUILD_INFO.md` 和上一批链接。保留记录首行和平台二级标题。
 - 交付时避免同时运行同步。遇到归档冲突或版本倒退先核对历史。若交付中断，先检查 release、archive 与 tmp/promote-*，确认没有运行中的交付任务后再移除残留的 tmp/promote.lock 目录。
 
+### 更新助手与构建
+
+使用项目 Taskfile 构建。Windows 任务先用相同 GOARCH 编译 `cmd/updatehelper`，再以 `downkyi_updater` 构建标签嵌入主程序。生成的 `build/windows/helper-*.exe` 不入库，无需随 ZIP 单独分发。直接 `go build` 不会生成助手。macOS 使用 Wails 自身的辅助进程模式。
+
+原位安装面向标准命名的发行版。DEV 和预览包保留手动下载。验收时使用隔离副本，检查两个架构是否嵌入正确的助手，并在更改 FFmpeg 压缩包布局时同步检查 [Windows 文件范围](internal/winupdate/package.go)。详见[安装流程与恢复范围](../../docs/ARCHITECTURE.md#应用内更新)。
+
 ### 更新测试包
 
 仅在独立 DEV 测试包编译时给 Go 链接器增加 `-X main.updatePreviewTag=0.1.0-beta`，Windows 同时保留 `-H windowsgui`。不要改写 `build/version.json` 或加入常规打包参数。测试包单独命名为 `DownKyiNext-UpdateTest`，在配置目录名后追加 `.UpdateTest`，使用独立的单实例标识。仅版本比较使用模拟基线，并限定到指定的真实 Release。检查、下载、校验均使用正常流程。测试止于校验和查看安装步骤，勿安装旧包。

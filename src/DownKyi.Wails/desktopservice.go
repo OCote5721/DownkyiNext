@@ -29,6 +29,7 @@ type DesktopService struct {
 	profile     string
 	mica        bool
 	updates     updateSession
+	exit        *exitCoordinator
 }
 
 // InstalledFonts returns family names only, never local font paths.

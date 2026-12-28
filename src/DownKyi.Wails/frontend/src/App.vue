@@ -307,6 +307,7 @@ onMounted(async () => {
   void DesktopService.BuildInfo().then(value => { buildInfo.value = value }).catch(err => { error.value = messageOf(err) })
   await refresh()
   platform.value = await DesktopService.Platform()
+  if (platform.value === 'windows' && snapshot.value && !snapshot.value.error) void DesktopService.ConfirmUpdateStartup()
   void refreshFonts()
   void refreshMaterial()
 })
