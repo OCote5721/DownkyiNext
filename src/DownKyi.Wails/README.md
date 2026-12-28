@@ -30,10 +30,10 @@ wails3 dev
 | 命令 | 产物 |
 | --- | --- |
 | `wails3 build` | 当前平台的桌面可执行文件。 |
-| `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含运行说明和许可的 ZIP。按[验收计划](../../docs/PLANS.md)分架构记录打包检查和实机结果。 |
+| `wails3 package` | 在 macOS 生成本地签名的 `.app`。在 Windows 生成含主程序和许可的标准 ZIP。按[验收计划](../../docs/PLANS.md)分架构记录打包检查和实机结果。 |
 | `wails3 build GOOS=windows GOARCH=amd64` | 在 macOS 交叉编译 Windows x64 桌面可执行文件。 |
 
-两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，交付签名验证通过的 `release/DownKyiNext-Wails.app` 和对应 ZIP，包内随附运行说明和许可。仅在 Windows 实机测试或准备发布时构建 Windows 版。
+两端打包和应用「关于」共用 [build/version.json](build/version.json)。交付新一批成品时增加 `build`，在应用内部和构建记录中标明编号。日常 DEV 只构建 macOS，交付签名验证通过的 `release/DownKyiNext-Wails.app` 和对应 ZIP，包内随附项目许可，安装与运行说明见仓库 README。仅在 Windows 实机测试或准备发布时构建 Windows 版。
 
 打包时由 `build/metadata.mjs` 根据渠道和目标平台确定名称。DEV 沿用 `DownKyiNext-Wails`。Beta 和正式版在两端显示为 `DownKyi Next`，macOS 使用 `DownKyi Next.app`，Windows 使用 `DownKyiNext.exe`。分发 ZIP 统一使用 `DownKyiNext-` 前缀。保留应用标识和原数据目录，避免升级后切换到空白配置。
 

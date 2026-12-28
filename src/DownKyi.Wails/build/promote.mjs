@@ -48,6 +48,9 @@ function prepare(stage) {
     for (const [key, value] of Object.entries(fields)) {
       check(run('plutil', '-extract', key, 'raw', '-o', '-', plist) === value, '不匹配的 ' + key)
     }
+    const resources = join(bundle, 'Contents/Resources')
+    check(!existsSync(join(resources, 'INSTALL.md')), '应用中仍有旧版安装说明，请重新打包')
+    check(read(join(resources, 'LICENSE')) === read(join(root, 'LICENSE')), '应用许可不匹配')
     const binary = join(bundle, 'Contents/MacOS', executable)
     check(run('lipo', '-archs', binary) === (arch === 'amd64' ? 'x86_64' : arch), '架构不符')
     check(digest(readFileSync(binary)) === sha256, '应用与打包记录不符')
@@ -57,10 +60,10 @@ function prepare(stage) {
     copyFileSync(join(bin, executable + '-' + arch + '.zip'), output)
     // Read the standard package without extracting paths into the workspace.
     const entries = run('tar', '-tf', output).split(/\r?\n/).sort()
-    check(isDeepStrictEqual(entries, [executable + '.exe', 'INSTALL.md', 'LICENSE'].sort()), '非标准 Windows 包')
+    check(isDeepStrictEqual(entries, [executable + '.exe', 'LICENSE'].sort()), '非标准 Windows 包')
     const data = execFileSync('tar', ['-xOf', output, executable + '.exe'], { maxBuffer: 256 * 1024 ** 2 })
     check(digest(data) === sha256, 'EXE 与打包记录不符')
-    for (const file of ['INSTALL.md', 'LICENSE']) run('tar', '-xOf', output, file)
+    check(execFileSync('tar', ['-xOf', output, 'LICENSE']).equals(readFileSync(join(root, 'LICENSE'))), 'ZIP 许可不匹配')
   }
   const checks = mac ? 'macOS 严格签名、包标识与版本、可执行文件摘要、ZIP 完整性' : 'Windows ZIP 内容与 EXE 摘要'
   return ['## ' + target, '', builtAt + ' · ' + (rev ? 'Git ' + rev + '（源码干净）' : '无可用 Git 版本'),
