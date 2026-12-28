@@ -22,7 +22,7 @@ DownKyi Next 是基于 DownKyi 1.6.1 重构的 B 站下载工具。本页定义�
 ## 版本和平台范围
 
 - 应用显示名称统一为 DownKyi Next。1.6.1 用于标明上游来源。发布版本更新时保留应用标识和现有用户数据入口。
-- 桌面目标为 macOS 13 及以上和 Windows 11 x64。Windows 11 ARM64 为实验性支持。Windows 10 以 WebView2 可用时的实色回退为目标，尚未完成系统实测。运行要求见[运行说明](INSTALL.md)。
+- 桌面目标为 macOS 13 及以上和 Windows 11 x64。Windows 11 ARM64 为实验性支持。Windows 10 以 WebView2 可用时的实色回退为目标，尚未完成系统实测。运行要求见[下载与安装](../README.md#下载与安装)。
 
 ## 更新与诊断
 

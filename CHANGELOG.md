@@ -8,7 +8,7 @@
 
 ## 0.1.2-beta-build57
 
-- 发行包移除 `INSTALL.md`，保留项目许可。安装说明见 [README](README.md#下载与安装)。
+- 安装与运行说明统一维护在 [README](README.md#下载与安装)。发行包移除 `INSTALL.md`，保留项目许可。
 - 从 DEV 切换到 BETA，提供 macOS ARM64、Windows x64 标准版及完整版、Windows ARM64 版。完整版继续随附 FFmpeg 和 FFprobe 8.1.4。
 - 包含 Build 56 的高 DPI 布局、窗口与托盘材质回退、Windows 更新包架构校验。Windows 10 x64 和 Windows 11 ARM64 为实验性支持。本版 Windows 端仅做代码检查、自动化断言和交叉编译，未实机验收。
 

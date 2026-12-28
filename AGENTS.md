@@ -29,7 +29,7 @@ go vet ./...
 - 日常仅构建 macOS。签名验证通过后将 DEV 成品放在 `release/DownKyiNext-Wails.app`。仅在 Windows 实机测试或准备发布时构建 Windows。同批交付共用 [版本及 Build 号](src/DownKyi.Wails/build/version.json)。
 - 递增 Build 并向 `release/` 交付新成品前，先将 `release/` 中上一批全部 Wails 成品（含 macOS `.app` 与已构建的 Windows ZIP）及 `release/BUILD_INFO.md` 归档到本机 `archive/wails-build<N>/`（同步调整 `BUILD_INFO.md` 中的相对链接），再替换 `release/` 并在新版 `release/BUILD_INFO.md` 中链接上一 Build 归档。同一 Build 内微调复打仅替换对应平台成品与记录。新增功能、重要修复或阶段验收递增一次，跨版本不重置。调试、重打包、补平台包和文档修改沿用原号。
 - DEV 交付先验证并本地提交，再从 Wails 工程运行 `wails3 package` 和 `node build/promote.mjs`。同一目标复打加 `--replace`。按[工程说明](src/DownKyi.Wails/README.md#本地-dev-交付)核对关于页、交付记录和归档链接。普通编译不触碰交付目录，BETA 和 RELEASE 另行处理。
-- 发布包保留[项目许可](LICENSE)，不包含 `INSTALL.md`。发布说明链接到 [README 的下载与安装](README.md#下载与安装)。在本机 `release/BUILD_INFO.md` 记录版本、平台、Git 提交或标签、工作区状态和实际验证结果。纯文档或仓库整理无需递增 Build。
+- 安装与运行说明统一维护在 [README](README.md#下载与安装)，发布说明直接链接到该章节。发行包保留[项目许可](LICENSE)，不单独生成或分发安装文档。在本机 `release/BUILD_INFO.md` 记录版本、平台、Git 提交或标签、工作区状态和实际验证结果。纯文档或仓库整理无需递增 Build。
 
 ## Git 工作流程
 
