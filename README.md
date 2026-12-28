@@ -47,7 +47,7 @@ macOS 版使用系统原生菜单和对话框，Windows 版采用 Fluent 2 风�
 | Windows x64（Intel / AMD） | `windows-amd64.zip` | 标准版，适合本机已经装好 FFmpeg 的情况 |
 | Windows 11（ARM） | `windows-arm64.zip` | 实验性支持，适用于 Win on ARM 电脑 |
 
-推荐使用 Windows 11。Windows 10 x64 为实验性支持，使用实色背景，需要 WebView2。本版的 Windows 兼容性改动已通过代码检查和交叉编译，尚未在 Windows 上实测。
+推荐使用 Windows 11 x64。Windows 10 x64 和 Windows 11 ARM64 为实验性支持。Windows 10 使用实色背景，需要 WebView2。
 
 - **macOS**：解压后把 `DownKyi Next.app` 拖进「应用程序」打开。Beta 版未做 Apple 公证，首次打开若被系统拦截，确认文件来自本仓库 Releases 后，按 [Apple 首次打开说明](https://support.apple.com/zh-cn/guide/mac-help/mh40616/mac) 在「系统设置 → 隐私与安全性」里点「仍要打开」即可。
 - **Windows**：把 ZIP 完整解压到固定目录，运行 `DownKyiNext.exe`。程序未做代码签名，首次运行若弹出 SmartScreen 提示，点「更多信息 → 仍要运行」；若提示缺少 WebView2，先装一个 [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/en-us/microsoft-edge/webview2/)。
@@ -138,9 +138,13 @@ macOS、Windows x64 标准版和 Windows ARM64 版不含媒体工具。因为 B 
 
 ### 更新版本时怎么保住已有队列和设置？
 
-从 0.1.0-beta 升级时，请先从 [GitHub Releases](https://github.com/OCote5721/DownkyiNext/releases) 手动下载新版。自 0.1.1-beta 起，应用默认在启动后及持续运行期间每 24 小时检查一次 GitHub。也可以在「设置 → 常规 → 软件更新」手动检查或关闭自动检查。应用内下载会自动核对 ZIP 的 SHA-256。从 0.1.2-beta 起，Windows 版还会检查包内主程序的架构是否与所选版本一致。安装仍需手动完成。
+**升级到 0.1.3-beta 仍需手动安装一次。** 0.1.1-beta 和 0.1.2-beta 用户可在「设置 → 常规 → 软件更新」检查并下载新版。更早的版本请从 [GitHub Releases](https://github.com/OCote5721/DownkyiNext/releases) 下载。
 
-先正常退出旧版，Windows 用户请从托盘退出。macOS 替换 `.app`，Windows 将新版完整解压到原目录并替换同名文件。配置目录目前仍沿用开发版名字，升级时不要删它，也保留你自己设过的中转目录：
+**从 0.1.3-beta 更新到后续版本**时，下载完成并通过 SHA-256 校验后，点击「安装并重启」。应用会等下载和工具箱任务结束，保存队列，再替换程序并重启。等待时可以取消。也可以选择「另存 ZIP…」手动安装。Windows 还会核对包内主程序的架构，使用 x64 完整版时请继续选择完整版，以便一并更新媒体工具。
+
+默认在启动后及持续运行期间每 24 小时检查更新。可在「设置 → 常规 → 软件更新」关闭自动检查。安装前需要你确认。
+
+手动安装时，先正常退出旧版，Windows 用户请从托盘退出。macOS 替换整个 `.app`，Windows 将新版完整解压到原目录并替换同名文件。请保留自定义中转目录和以下配置目录。
 
 - macOS：`~/Library/Application Support/DownKyiNext.Wails/`
 - Windows：`%APPDATA%\DownKyiNext.Wails`
