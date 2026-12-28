@@ -11,7 +11,7 @@
 
 - 修复 Windows 启动更新助手时报错 740 的问题。助手与主程序使用相同的权限清单，按当前用户权限运行。新增内嵌助手架构与清单检查。
 - 用隔离的测试发行包验证 macOS 原生确认、取消等待、替换和队列恢复。在 Windows 11 ARM64 虚拟机验证 ARM64 和 x64 模拟运行下的标准版、x64 完整版更新，覆盖文件占用回滚、新版提前退出和启动超时保留备份。
-- 通过 GitHub 限流回退下载并校验 0.1.1-beta 的 macOS 包。0.1.2 的线上标签与附件名不一致，处理进度见[验收计划](docs/PLANS.md)。
+- 通过 GitHub 限流回退下载并校验 0.1.1-beta 的 macOS 包。将 Build 57 的 GitHub 发行版改为 [v0.1.2-beta](https://github.com/OCote5721/DownkyiNext/releases/tag/v0.1.2-beta) 预发布，修复 5 个下载链接。用更新服务模拟 Build 54 验证线上下载与校验，确认 Build 57 不再提示同版本更新。
 
 ## 0.1.3 Dev · Build 58
 
