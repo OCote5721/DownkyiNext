@@ -71,7 +71,7 @@ Wails 使用平台用户配置目录中的 `DownKyiNext.Wails`。队列与设置
 1. [下载服务](../src/DownKyi.Wails/update_download.go)只接受最近一次检查返回的标签和附件。支持安装时暂存到私有临时目录，同一会话可以复用。手动导出与安装各自复核 GitHub SHA-256。当前信任 GitHub 的发行权限和附件摘要，不另设发布私钥。
 2. [安装协调](../src/DownKyi.Wails/update_install.go)与普通退出共用互斥标记。用户确认后等待下载和工具箱空闲，在队列锁内停止接收新任务并保存。取消、保存失败或启动助手失败时重新开放队列。安装入口不接收前端提供的路径和摘要。
 3. [macOS](../src/DownKyi.Wails/update_install_darwin.go) 在读取会话和队列前通过 `updater.HandleHelperMode()` 分流。Wails 负责按摘要验证、解压和整体替换。重启前核对应用标识、版本与 Build、主程序架构和临时签名。若已有同名 `.bak` 则停止。Wails 对替换、校验或启动命令失败尝试恢复，无法确认 `open -n` 成功后应用是否又崩溃。
-4. [Windows](../src/DownKyi.Wails/update_install_windows.go) 将内嵌的 [Updater.exe](../src/DownKyi.Wails/cmd/updatehelper/main_windows.go) 释放到程序旁的随机临时目录。助手从父进程确定安装目录，通过管道读取 ZIP 路径、摘要及包类型。它在父进程退出前复核摘要、PE 架构和[文件范围](../src/DownKyi.Wails/internal/winupdate/package.go)，完成解压并反馈就绪。缺少明确的安装指令或父进程未及时退出时不替换。
+4. [Windows 构建任务](../src/DownKyi.Wails/build/windows/Taskfile.yml)将同架构的资源文件同时链接进主程序与助手。助手的清单指定 `asInvoker`，避免 Windows 将它识别为需要提权的安装程序。[主程序](../src/DownKyi.Wails/update_install_windows.go)将内嵌的 [Updater.exe](../src/DownKyi.Wails/cmd/updatehelper/main_windows.go) 释放到程序旁的随机临时目录。助手从父进程确定安装目录，通过管道读取 ZIP 路径、摘要及包类型。它在父进程退出前复核摘要、PE 架构和[文件范围](../src/DownKyi.Wails/internal/winupdate/package.go)，完成解压并反馈就绪。缺少明确的安装指令或父进程未及时退出时不替换。
 5. Windows 先备份再逐项替换，最后更新主程序，遇到文件错误或新版在确认前退出则逆序恢复。新版主视图成功读取队列后回传 PID。60 秒仍未确认且进程存活时保留备份并提示检查，避免覆盖运行中的程序。断电和助手进程异常终止后的自动恢复尚未实现。
 
 ## 构建与测试

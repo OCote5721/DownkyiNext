@@ -17,6 +17,11 @@ tasks:
         node -e "require('node:fs').mkdirSync(process.argv[1], { recursive: true })" "{{.BIN_DIR}}"
       - node build/metadata.mjs windows build/windows/info.json "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json"
       - wails3 generate syso -arch {{.WINDOWS_ARCH}} -icon build/windows/DownKyi.ico -manifest build/windows/wails.exe.manifest -info "{{.BIN_DIR}}/info-windows-{{.WINDOWS_ARCH}}.json" -out "wails_windows_{{.WINDOWS_ARCH}}.syso"
+      # The helper is a separate PE. Give it the same asInvoker manifest
+      # so Windows does not request elevation when it starts Updater.exe.
+      - >-
+        node -e "require('node:fs').copyFileSync(process.argv[1], process.argv[2])"
+        "wails_windows_{{.WINDOWS_ARCH}}.syso" "cmd/updatehelper/wails_windows_{{.WINDOWS_ARCH}}.syso"
       - go build -trimpath -buildvcs=false -ldflags="-s -w -H windowsgui" -o "build/windows/helper-{{.WINDOWS_ARCH}}.exe" ./cmd/updatehelper
       - go build -tags "downkyi_updater{{if ne .DEV "true"}},production{{end}}" {{if ne .DEV "true"}}-trimpath{{end}} -ldflags="{{if ne .DEV "true"}}-H windowsgui {{end}}{{.BUILD_STAMP}}" -buildvcs=false -o "{{.BIN_DIR}}/{{.WINDOWS_APP_NAME}}{{if eq .DEV "true"}}-dev{{end}}.exe" .
 

@@ -59,7 +59,7 @@ node build/promote.mjs
 
 ### 更新助手与构建
 
-使用项目 Taskfile 构建。Windows 任务先用相同 GOARCH 编译 `cmd/updatehelper`，再以 `downkyi_updater` 构建标签嵌入主程序。生成的 `build/windows/helper-*.exe` 不入库，无需随 ZIP 单独分发。直接 `go build` 不会生成助手。macOS 使用 Wails 自身的辅助进程模式。
+使用项目 Taskfile 构建。Windows 任务将包含 `asInvoker` 清单的同架构资源文件复制到 `cmd/updatehelper`，编译助手后以 `downkyi_updater` 构建标签嵌入主程序。在对应架构的 Windows 上构建后，运行 `go test -tags downkyi_updater -run TestEmbeddedUpdateHelper .` 核对内嵌助手的架构和权限清单。生成的 `build/windows/helper-*.exe` 不入库，无需随 ZIP 单独分发。直接 `go build` 不会生成助手。macOS 使用 Wails 自身的辅助进程模式。
 
 原位安装面向标准命名的发行版。DEV 和预览包保留手动下载。验收时使用隔离副本，检查两个架构是否嵌入正确的助手，并在更改 FFmpeg 压缩包布局时同步检查 [Windows 文件范围](internal/winupdate/package.go)。详见[安装流程与恢复范围](../../docs/ARCHITECTURE.md#应用内更新)。
 
