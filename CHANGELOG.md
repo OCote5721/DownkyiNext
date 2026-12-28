@@ -6,6 +6,11 @@
 
 - 根目录 `tests/` 改为仅在本机保留。下载测试直接使用内置的同名冲突样例。
 
+## 0.1.2-beta-build57
+
+- 从 DEV 切换到 BETA，提供 macOS ARM64、Windows x64 标准版及完整版、Windows ARM64 版。完整版继续随附 FFmpeg 和 FFprobe 8.1.4。
+- 包含 Build 56 的高 DPI 布局、窗口与托盘材质回退、Windows 更新包架构校验。Windows 10 x64 和 Windows 11 ARM64 为实验性支持。本版 Windows 端仅做代码检查、自动化断言和交叉编译，未实机验收。
+
 ## 0.1.2 Dev · Build 56
 
 - Windows 主窗口按系统边框和标题栏尺寸补足最小内容区。跨屏缩放变化时收起下拉列表、字体列表和操作菜单，托盘浮窗定位失败时改用系统菜单。

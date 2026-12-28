@@ -8,7 +8,7 @@
 
 ## Windows
 
-Windows 需要 Microsoft Edge WebView2 Runtime。推荐 Windows 11。Windows 10 使用实色界面，尚未实机验证。先完整解压 ZIP，再运行 `DownKyiNext.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
+Windows 需要 Microsoft Edge WebView2 Runtime。推荐 Windows 11。Windows 10 x64 为实验性支持，使用实色界面，尚未实机验证。先完整解压 ZIP，再运行 `DownKyiNext.exe`。开发版程序名为 `DownKyiNext-Wails.exe`。
 
 - **x64 完整版**（`windows-amd64-full.zip`）适用于 Intel 或 AMD 电脑。随附 FFmpeg、FFprobe 和所需 DLL，移动或升级时请保留程序旁的整个 `tools` 文件夹。
 - **x64 标准版**（`windows-amd64.zip`）和 **ARM64 版**（`windows-arm64.zip`，实验性支持）需自行准备 FFmpeg 和 FFprobe。
@@ -27,7 +27,7 @@ Windows 需要 Microsoft Edge WebView2 Runtime。推荐 Windows 11。Windows 10 
 
 - 在「设置 → 网络」用加减按钮或上下方向键调整限速，每次 0.5 MB/s。也可直接输入小数，例如 1.25，按回车确认。0 表示不限速。内建下载器的所有音视频流共享总限速。Aria2 按单文件限速，修改后需点击「保存下载器设置」。
 - 默认在启动后和持续运行期间每 24 小时向 GitHub 检查更新。在「设置 → 常规 → 软件更新」可以关闭自动检查或手动检查。当前更新源仅支持 GitHub。发现新版后，点击「查看更新」，可打开发布页，也可以直接下载本机适用的 ZIP 并选择保存位置。Windows x64 可选完整版或标准版。
-- 应用会核对 GitHub 提供的 SHA-256，校验成功后才保存 ZIP。没有可验证的匹配包时仅提供发布页入口。安装前请等当前任务完成并完全退出应用。Windows 需从托盘退出，完整解压 ZIP 至原程序目录并替换同名文件，再启动 DownKyiNext.exe。macOS 解压后用新版应用替换旧版。无需删除原目录或用户配置。
+- 应用会核对 GitHub 提供的 SHA-256，Windows 版还会检查包内主程序的架构。校验成功后才保存 ZIP。没有可验证的匹配包时仅提供发布页入口。安装前请等当前任务完成并完全退出应用。Windows 需从托盘退出，完整解压 ZIP 至原程序目录并替换同名文件，再启动 DownKyiNext.exe。macOS 解压后用新版应用替换旧版。无需删除原目录或用户配置。
 - 遇到问题时，请在退出应用前打开「设置 → 常规 → 问题反馈 → 导出脱敏日志…」。JSON 文件包含版本、系统与架构、下载器配置摘要、任务统计和本次运行最近 100 条事件。日志只保存到你选择的位置，不会自动上传。分享前可先用文本编辑器查看内容。
 
 本项目基于 leiurayer 的 DownKyi 1.6.1 重构。许可证随包提供。
