@@ -12,8 +12,9 @@
     NSRect bounds = self.bounds;
     [NSApp.applicationIconImage drawInRect:bounds];
     CGFloat w = NSWidth(bounds), h = NSHeight(bounds);
-    CGFloat radius = h * .042;
-    NSRect track = NSMakeRect(w * .14, h * .075, w * .72, radius * 2);
+    // Grow toward the bottom edge, leaving the K clear at small Dock sizes.
+    NSRect track = NSMakeRect(w * .14, h * .055, w * .72, h * .12);
+    CGFloat radius = NSHeight(track) / 2;
     NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:track xRadius:radius yRadius:radius];
     [[NSColor colorWithWhite:0 alpha:.65] setFill];
     [outline fill];
@@ -21,7 +22,7 @@
     outline.lineWidth = MAX(1, w / 100);
     [outline stroke];
 
-    CGFloat pad = w * .015;
+    CGFloat pad = h * .014;
     NSRect fill = NSInsetRect(track, pad, pad);
     if (self.mode == 1) {
         CGFloat offset = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion ? .5 :
@@ -29,10 +30,11 @@
         fill.origin.x += fill.size.width * .65 * offset;
         fill.size.width *= .35;
     } else {
-        fill.size.width = MAX(NSHeight(fill), NSWidth(fill) * self.percent / 100.0);
+        // A thicker bar must not make a just-started transfer look further along.
+        fill.size.width = MAX(w * .054, NSWidth(fill) * self.percent / 100.0);
     }
     [(self.mode == 3 ? NSColor.systemOrangeColor : NSColor.whiteColor) setFill];
-    radius = NSHeight(fill) / 2;
+    radius = MIN(NSHeight(fill), NSWidth(fill)) / 2;
     [[NSBezierPath bezierPathWithRoundedRect:fill xRadius:radius yRadius:radius] fill];
 }
 @end
