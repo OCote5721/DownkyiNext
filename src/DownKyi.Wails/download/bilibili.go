@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -177,7 +176,7 @@ func (s *Service) resolve(ctx context.Context, text string) (Video, access, erro
 		return Video{}, access{}, err
 	}
 	if !bvID.MatchString(video.BVID) && video.AID <= 0 {
-		return Video{}, access{}, errors.New("B 站未返回有效的视频编号")
+		return Video{}, access{}, apiFailure("invalid-response", "B 站未返回有效的视频编号", 0)
 	}
 	if strings.TrimSpace(video.Title) == "" {
 		video.Title = "未命名视频"
@@ -277,10 +276,6 @@ func (s *Service) playback(ctx context.Context, video Video, part Part, auth acc
 	return data, err
 }
 
-type signatureError string
-
-func (e signatureError) Error() string { return string(e) }
-
 // Only replace the cache entry that actually failed. Concurrent requests use
 // navigation's shared in-flight lookup and never retry under another account.
 func signedValue[T any](ctx context.Context, s *Service, endpoint string, query url.Values, auth *access) (T, error) {
@@ -306,8 +301,7 @@ func signedValue[T any](ctx context.Context, s *Service, endpoint string, query 
 		data, err := apiValue[T](ctx, s, endpoint, sign(query, auth.key, time.Now().Unix()), 0)
 		s.navMu.Lock()
 		current = auth.generation == s.navGeneration
-		var sig signatureError
-		retry := current && attempt == 0 && errors.As(err, &sig)
+		retry := current && attempt == 0 && FailureDetails(err).Failure == "signature"
 		if retry && s.navValue.fetched == auth.fetched {
 			s.navExpires = time.Time{}
 		}
@@ -332,8 +326,6 @@ func signedValue[T any](ctx context.Context, s *Service, endpoint string, query 
 	}
 }
 
-var errLoginRequired = errors.New("请重新扫码登录 B 站账号")
-
 func apiValue[T any](ctx context.Context, s *Service, endpoint string, query url.Values, extraCode int) (T, error) {
 	s.navMu.Lock()
 	generation := s.navGeneration
@@ -353,47 +345,43 @@ func apiValueAt[T any](ctx context.Context, client *http.Client, base, endpoint 
 	}
 	response, err := get(ctx, client, address)
 	if err != nil {
-		return value, fmt.Errorf("请求 B 站 %s: %w", endpoint, err)
+		return value, transportFailure(err, 0)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return value, fmt.Errorf("B 站 %s 返回 HTTP %d", endpoint, response.StatusCode)
+		return value, httpFailure(response.StatusCode)
 	}
 	var envelope struct {
 		Code    *int            `json:"code"`
 		Message string          `json:"message"`
 		Data    json.RawMessage `json:"data"`
 		Result  json.RawMessage `json:"result"`
+		Voucher string          `json:"v_voucher"`
 	}
 	if err := json.NewDecoder(io.LimitReader(response.Body, 4<<20)).Decode(&envelope); err != nil {
-		return value, fmt.Errorf("读取 B 站 %s 的响应: %w", endpoint, err)
+		return value, transportFailure(err, response.StatusCode)
 	}
 	if envelope.Code == nil {
-		return value, errors.New("B 站响应缺少状态码")
+		return value, responseFailure("invalid-response", invalidResponse, response.StatusCode, nil)
 	}
-	if *envelope.Code != 0 && *envelope.Code != extraCode {
-		if *envelope.Code == -101 {
-			return value, errLoginRequired
-		}
-		message := strings.ToLower(envelope.Message)
-		for _, word := range []string{"wbi", "w_rid", "wts", "签名"} {
-			if strings.Contains(message, word) {
-				return value, signatureError(fmt.Sprintf("B 站返回 %d · %s", *envelope.Code, envelope.Message))
-			}
-		}
-		return value, fmt.Errorf("B 站返回 %d · %s", *envelope.Code, envelope.Message)
+	code := *envelope.Code
+	if code != 0 && code != extraCode {
+		return value, apiCodeFailure(code, envelope.Message)
 	}
 	if len(envelope.Data) == 0 || string(envelope.Data) == "null" {
 		envelope.Data = envelope.Result
 	}
+	if strings.TrimSpace(envelope.Voucher) != "" || hasVoucher(envelope.Data) {
+		return value, apiFailure("risk-control", requestLimited, code)
+	}
 	if len(envelope.Data) == 0 || string(envelope.Data) == "null" {
-		if *envelope.Code == -101 {
+		if code == -101 {
 			return value, errLoginRequired
 		}
-		return value, errors.New("B 站响应缺少数据")
+		return value, apiFailure("invalid-response", invalidResponse, code)
 	}
 	if err := json.Unmarshal(envelope.Data, &value); err != nil {
-		return value, fmt.Errorf("读取 B 站 %s 的数据: %w", endpoint, err)
+		return value, apiFailure("invalid-response", invalidResponse, code)
 	}
 	return value, nil
 }

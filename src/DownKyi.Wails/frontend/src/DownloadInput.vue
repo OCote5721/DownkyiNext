@@ -137,7 +137,8 @@ async function submit() {
     filter.value = ''
     parsing.value = false
     if (props.settings.autoParse) {
-      await loadChoices(props.settings.parseScope === 'all')
+      const completed = await loadChoices(props.settings.parseScope === 'all')
+      if (!completed) return
     }
     if (pending === request && props.settings.autoDownload && submitted !== 'demo') await enqueue('auto')
   } catch (err) {
@@ -195,6 +196,7 @@ async function loadChoices(all = false) {
   loadingChoices.value = true
   error.value = ''
   const pages = all ? current.pages?.map(part => part.page) ?? [] : [...selected.value]
+  let restricted = false
   for (const page of pages) {
     delete playbackErrors.value[page]
     const request = PreviewService.Playback(source.value, page, chosen, current.pages?.find(part => part.page === page)?.cid ?? 0)
@@ -210,10 +212,17 @@ async function loadChoices(all = false) {
       if (version !== playbackVersion) return
       delete playback.value[page]
       playbackErrors.value[page] = messageOf(err)
+      // Wails exposes the backend error fields on Error.cause.
+      if (err instanceof Error && typeof err.cause === 'object' && err.cause !== null &&
+          'failure' in err.cause && err.cause.failure === 'risk-control') {
+        restricted = true
+        break
+      }
     }
   }
   pendingPlayback = undefined
   loadingChoices.value = false
+  return !restricted
 }
 
 async function openUploader(uid: number) {

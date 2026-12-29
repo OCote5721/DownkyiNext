@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"downkyinext.local/app/download"
 )
 
 // Diagnostics is a separate allowlist. Never serialize jobs, settings or raw errors.
@@ -23,10 +25,10 @@ type Diagnostics struct {
 }
 
 type DiagnosticEvent struct {
-	At      time.Time `json:"at"`
-	Run     int       `json:"run,omitempty"` // process-local sequence, unrelated to job or video IDs
-	Action  string    `json:"action"`
-	Failure string    `json:"failure,omitempty"`
+	At     time.Time `json:"at"`
+	Run    int       `json:"run,omitempty"` // process-local sequence, unrelated to job or video IDs
+	Action string    `json:"action"`
+	download.FailureInfo
 }
 
 func errorKind(err error) string {
@@ -73,7 +75,11 @@ func (q *Queue) record(run int, action string, err error) {
 	if len(q.events) == capacity {
 		q.events = q.events[1:]
 	}
-	q.events = append(q.events, DiagnosticEvent{time.Now().UTC().Truncate(time.Second), run, action, errorKind(err)})
+	info := download.FailureDetails(err)
+	if info.Failure == "" {
+		info.Failure = errorKind(err)
+	}
+	q.events = append(q.events, DiagnosticEvent{At: time.Now().UTC().Truncate(time.Second), Run: run, Action: action, FailureInfo: info})
 }
 
 func (q *Queue) Diagnostics() Diagnostics {

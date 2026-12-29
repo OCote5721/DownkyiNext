@@ -58,7 +58,7 @@ func (p playback) choices() []Choice {
 func (p playback) options(preferred Choice) (PlaybackOptions, error) {
 	choices := p.choices()
 	if len(choices) == 0 {
-		return PlaybackOptions{}, errors.New("B 站未返回可用的播放流")
+		return PlaybackOptions{}, p.unavailableVideo()
 	}
 	preferred.Exact = false
 	_, streams, err := p.selectStreams(preferred, "both")
@@ -67,7 +67,7 @@ func (p playback) options(preferred Choice) (PlaybackOptions, error) {
 	}
 	chosen := Choice{Quality: streams.Quality, Codec: streams.Codec, Audio: streams.AudioQuality, Exact: true}
 	if !slices.Contains(choices, chosen) {
-		return PlaybackOptions{}, errors.New("无法匹配可用的播放流，请重新解析分集")
+		return PlaybackOptions{}, p.streamFailure("track-unavailable", "无法匹配可用的播放流，请重新解析分集")
 	}
 	return PlaybackOptions{Choices: choices, Recommended: chosen, Progressive: streams.Progressive}, nil
 }
@@ -198,7 +198,7 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, select
 	}
 	if len(videoURLs) > 0 || content == "audio" && len(audioURLs) > 0 {
 		if content != "video" && len(audioURLs) == 0 && (content == "audio" || choice.Exact && choice.Audio > 0 || !choice.Exact && len(audioTracks) > 0) {
-			return nil, selectedMedia{}, errors.New("选定的音频流不可用，请重新解析分集")
+			return nil, selectedMedia{}, p.streamFailure("audio-unavailable", "选定的音频流不可用，请重新解析分集")
 		}
 		var streams []stream
 		result := selectedMedia{}
@@ -227,7 +227,7 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, select
 				n = i + 1
 			}
 			if n < 1 || n > len(positions) || positions[n-1] != 0 {
-				return nil, selectedMedia{}, errors.New("直连视频分段编号不完整或重复")
+				return nil, selectedMedia{}, p.streamFailure("invalid-stream", "直连视频分段编号不完整或重复")
 			}
 			positions[n-1] = i + 1
 		}
@@ -235,13 +235,13 @@ func (p playback) selectStreams(choice Choice, content string) ([]stream, select
 			segment := p.Segments[pos-1]
 			urls := mediaURLs([]string{segment.URL}, segment.Backup, segment.BackupAlt)
 			if len(urls) == 0 {
-				return nil, selectedMedia{}, errors.New("B 站未返回完整的直连视频流")
+				return nil, selectedMedia{}, p.streamFailure("invalid-stream", "B 站未返回完整的直连视频流")
 			}
 			streams = append(streams, stream{name: fmt.Sprintf("segment-%04d.media", index), addresses: urls})
 		}
 		return streams, selectedMedia{Result: Result{Quality: p.Quality, Progressive: true}}, nil
 	}
-	return nil, selectedMedia{}, errors.New("选定的视频流不可用，请重新解析分集")
+	return nil, selectedMedia{}, p.unavailableVideo()
 }
 
 func preferVideo(candidate, current track, codec int) bool {
