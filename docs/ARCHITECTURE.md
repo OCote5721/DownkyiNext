@@ -30,7 +30,7 @@
 | `frontend/src/useUpdates.ts`、`updates.go` | Vue 管理定时检查与提示。Go 按渠道比较 GitHub Release 版本并筛选本机 ZIP，缓存文件名与 SHA-256。DEV 和 Beta 遇到 API 限流时从公开发布页及附件区提取标签和对应摘要。 |
 | `frontend/src/components/UpdateDialog.vue`、`update_download.go` | 后端按已校验的标签和文件名构造地址，独立客户端仅允许 GitHub HTTPS 下载域名跳转。临时文件与目标同目录，校验后改名。`update_arch.go` 在摘要核对成功后限量读取 ZIP 内 Windows 主程序的 PE 头，检查机器类型，不执行文件。Windows 及备用 Vue 弹窗通过 `updates:progress` 接收进度，取消和退出时中止请求。 |
 | `update_dialog_darwin.go`、`update_dialog_darwin.m` | macOS 用原生 NSAlert 展示更新选择、进度和结果。复用系统保存窗口和共用下载逻辑。AppKit 主线程更新 NSProgressIndicator，按下载会话区分回调，进度弹窗关闭后再显示结果。 |
-| `queue/diagnostics.go`、`diagnostics.go` | 只收集白名单字段，事件在队列锁内截取并按容量淘汰。B 站请求和播放流错误从 `download.FailureInfo` 读取分类及数值，其他错误保留通用分类。导出时生成独立结构，经临时文件写入再重命名。诊断事件不进入队列快照。 |
+| `queue/diagnostics.go`、`diagnostics.go` | 只收集白名单字段，事件在队列锁内截取并按容量淘汰。B 站请求、媒体、附件和 Aria2 RPC 从 `download.FailureInfo` 读取分类、固定来源及数值。保留原始错误链供内部重试与缺失任务判断使用，导出时不写入 URL、凭据或响应原文。其他错误保留通用分类。导出时生成独立结构，经临时文件写入再重命名。诊断事件不进入队列快照。 |
 | `queue/` | 保存设置和任务，调度并发，处理暂停、继续、取消和原生版导入。 |
 | `internal/mediatool/` | FFmpeg 与 FFprobe 共用命令入口。Windows 禁止子进程创建控制台，保留输出捕获和超时取消。 |
 | `download/` | B 站接口、播放流、HTTP／Aria2 传输、FFmpeg 混流、文件交付和恢复。 |

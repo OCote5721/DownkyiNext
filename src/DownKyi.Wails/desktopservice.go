@@ -260,8 +260,10 @@ func (s *DesktopService) OpenToolbarMenu(x, y int) {
 	}
 }
 
-func (*DesktopService) TestRPC(ctx context.Context, external download.External) (string, error) {
-	return external.Version(ctx)
+func (s *DesktopService) TestRPC(ctx context.Context, external download.External) (string, error) {
+	version, err := external.Version(ctx)
+	s.jobs.RecordOperation("test-aria2", err)
+	return version, err
 }
 func (s *DesktopService) ChangeDirectory(id, path string) error {
 	return s.jobs.ChangeDirectory(id, path)

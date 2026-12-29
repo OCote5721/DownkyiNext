@@ -15,6 +15,7 @@ import (
 // Never include request URLs, server messages, account details or vouchers.
 type FailureInfo struct {
 	Failure    string        `json:"failure,omitempty"`
+	Source     string        `json:"source,omitempty"`
 	HTTPStatus int           `json:"httpStatus,omitempty"`
 	APICode    *int          `json:"apiCode,omitempty"`
 	Streams    *StreamCounts `json:"streams,omitempty"`
@@ -26,28 +27,28 @@ type StreamCounts struct {
 	Segments int `json:"segments"`
 }
 
-type biliError struct {
+type requestFailure struct {
 	FailureInfo
 	message string
 	cause   error
 }
 
-func (e *biliError) Error() string { return e.message }
-func (e *biliError) Unwrap() error { return e.cause }
+func (e *requestFailure) Error() string { return e.message }
+func (e *requestFailure) Unwrap() error { return e.cause }
 
 func FailureDetails(err error) FailureInfo {
-	var e *biliError
+	var e *requestFailure
 	if errors.As(err, &e) {
 		return e.FailureInfo
 	}
 	return FailureInfo{}
 }
 
-func responseFailure(kind, message string, status int, code *int) *biliError {
-	return &biliError{FailureInfo: FailureInfo{Failure: kind, HTTPStatus: status, APICode: code}, message: message}
+func responseFailure(kind, message string, status int, code *int) *requestFailure {
+	return &requestFailure{FailureInfo: FailureInfo{Failure: kind, HTTPStatus: status, APICode: code}, message: message}
 }
 
-func apiFailure(kind, message string, code int) *biliError {
+func apiFailure(kind, message string, code int) *requestFailure {
 	return responseFailure(kind, message, http.StatusOK, &code)
 }
 
@@ -56,19 +57,45 @@ var errLoginRequired = apiFailure("login-required", "请重新扫码登录 B 站
 const requestLimited = "B 站限制了当前请求，请稍后重试"
 const invalidResponse = "B 站返回的数据异常，请稍后重试"
 
+func isRequestTimeout(err error) bool {
+	var network net.Error
+	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout()
+}
+
 func transportFailure(err error, status int) error {
 	if errors.Is(err, context.Canceled) {
 		return context.Canceled
 	}
 	var network net.Error
 	failure := responseFailure("network", "无法连接 B 站，请检查网络连接", status, nil)
-	if errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) && network.Timeout() {
+	if isRequestTimeout(err) {
 		failure = responseFailure("timeout", "请求 B 站超时，请检查网络连接", status, nil)
-	} else if status != 0 && network == nil {
+	} else if status != 0 && !errors.As(err, &network) {
 		failure = responseFailure("invalid-response", invalidResponse, status, nil)
 	}
 	failure.cause = err
 	return failure
+}
+
+// Transfer endpoints and local RPC servers do not share the Bili API's
+// verification semantics. Only pass fixed source names, never a URL.
+func transferHTTPFailure(source string, status int, message string) *requestFailure {
+	kind := "http"
+	if status == http.StatusRequestTimeout || status == http.StatusGatewayTimeout {
+		kind = "timeout"
+	}
+	return &requestFailure{FailureInfo: FailureInfo{Source: source, Failure: kind, HTTPStatus: status}, message: message}
+}
+
+func connectionFailure(source, message string, err error) error {
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	kind := "network"
+	if isRequestTimeout(err) {
+		kind = "timeout"
+	}
+	return &requestFailure{FailureInfo: FailureInfo{Source: source, Failure: kind}, message: message, cause: err}
 }
 
 func httpFailure(status int) error {

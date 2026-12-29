@@ -66,7 +66,7 @@ func (q *Queue) RecordOperation(action string, err error) {
 // Must be called with q.mu held. Capture transitions, never progress ticks.
 func (q *Queue) record(run int, action string, err error) {
 	switch action {
-	case "preview", "playback", "updates", "save-queue", "start-built-in", "start-aria2",
+	case "preview", "playback", "test-aria2", "updates", "save-queue", "start-built-in", "start-aria2",
 		"resolving", "downloading", "attachments", "muxing", "publishing", Paused, Failed, Canceled, Completed, cancelPending:
 	default:
 		return

@@ -66,7 +66,7 @@ func (external External) call(ctx context.Context, verb string, output any, args
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		return errors.New("无法连接 Aria2 RPC")
+		return connectionFailure("aria2-rpc", "无法连接 Aria2 RPC", err)
 	}
 	defer response.Body.Close()
 	var result struct {
@@ -83,10 +83,11 @@ func (external External) call(ctx context.Context, verb string, output any, args
 		message := strings.ReplaceAll(strings.ToLower(strings.TrimSpace(result.Error.Message)), "gid#", "gid ")
 		missing := len(gid) == 16 && message == "gid "+strings.ToLower(gid)+" is not found"
 		unsupported := result.Error.Code == -32601 || strings.Contains(message, "no such method") || strings.Contains(message, "method not found")
-		return ariaRPCError{result.Error.Message, missing, unsupported}
+		rpc := ariaRPCError{result.Error.Message, missing, unsupported}
+		return &requestFailure{FailureInfo: FailureInfo{Source: "aria2-rpc", Failure: "aria2", HTTPStatus: response.StatusCode}, message: rpc.Error(), cause: rpc}
 	}
 	if response.StatusCode != http.StatusOK {
-		return fmt.Errorf("Aria2 RPC 返回 HTTP %d", response.StatusCode)
+		return transferHTTPFailure("aria2-rpc", response.StatusCode, fmt.Sprintf("Aria2 RPC 返回 HTTP %d", response.StatusCode))
 	}
 	if decodeErr != nil {
 		return fmt.Errorf("读取 Aria2 RPC 响应: %w", decodeErr)
@@ -489,7 +490,10 @@ func CancelExternal(ctx context.Context, external External, work string) error {
 			if missingGID(err) {
 				continue
 			}
-			if err != nil || (status.Status != "removed" && status.Status != "complete" && status.Status != "error") {
+			if err != nil {
+				return err
+			}
+			if status.Status != "removed" && status.Status != "complete" && status.Status != "error" {
 				return errors.New("Aria2 尚未确认任务停止")
 			}
 		default:

@@ -91,7 +91,7 @@ func (s *Service) attachments(ctx context.Context, work string, v Video, part Pa
 		return nil
 	}
 	if options.Cover && v.Cover != "" {
-		body, contentType, err := s.attachmentData(ctx, v.Cover, false)
+		body, contentType, err := s.attachmentData(ctx, v.Cover, "cover")
 		if err != nil {
 			return nil, fmt.Errorf("下载封面: %w", err)
 		}
@@ -134,7 +134,7 @@ func (s *Service) attachments(ctx context.Context, work string, v Video, part Pa
 			if len(sources) == 0 {
 				continue
 			}
-			body, _, err := s.attachmentData(ctx, sources[0], false)
+			body, _, err := s.attachmentData(ctx, sources[0], "subtitle")
 			if err != nil {
 				return nil, fmt.Errorf("下载 %s 字幕: %w", track.Language, err)
 			}
@@ -169,18 +169,18 @@ func (s *Service) attachments(ctx context.Context, work string, v Video, part Pa
 
 func validTextFormat(format string) bool { return format == "ass" || format == "srt" }
 
-func (s *Service) attachmentData(ctx context.Context, address string, api bool) ([]byte, string, error) {
+func (s *Service) attachmentData(ctx context.Context, address, source string) ([]byte, string, error) {
 	client := s.media
-	if api {
+	if source == "danmaku" {
 		client = s.api
 	}
 	response, err := get(ctx, client, address)
 	if err != nil {
-		return nil, "", err
+		return nil, "", connectionFailure(source, "无法连接附件服务器", err)
 	}
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
-		return nil, "", fmt.Errorf("HTTP %d", response.StatusCode)
+		return nil, "", transferHTTPFailure(source, response.StatusCode, fmt.Sprintf("HTTP %d", response.StatusCode))
 	}
 	const maximum = 20 << 20
 	data, err := io.ReadAll(io.LimitReader(response.Body, maximum+1))
@@ -198,7 +198,7 @@ func (s *Service) danmaku(ctx context.Context, v Video, part Part) ([]caption, e
 	}
 	for index := 1; index <= (min(max(part.Duration, 1), 86400)+359)/360; index++ {
 		query := url.Values{"oid": {strconv.FormatInt(part.CID, 10)}, "pid": {strconv.FormatInt(aid, 10)}, "type": {"1"}, "segment_index": {strconv.Itoa(index)}}
-		data, _, err := s.attachmentData(ctx, apiBase+"/x/v2/dm/web/seg.so?"+query.Encode(), true)
+		data, _, err := s.attachmentData(ctx, apiBase+"/x/v2/dm/web/seg.so?"+query.Encode(), "danmaku")
 		if err != nil {
 			return nil, err
 		}

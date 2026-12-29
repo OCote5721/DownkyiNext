@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -132,5 +133,57 @@ func TestPlaybackFailureReasons(t *testing.T) {
 				t.Fatalf("%s: %+v, %v", tc.kind, info, err)
 			}
 		}
+	}
+}
+
+func TestTransferFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name, source string
+		status       int
+		kind         string
+	}{
+		{"video", "media", 403, "http"},
+		{"audio", "media", 503, "http"},
+		{"cover", "cover", 429, "http"},
+		{"subtitle", "subtitle", 404, "http"},
+		{"danmaku", "danmaku", 504, "timeout"},
+		{"disconnected", "media", 0, "network"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := New()
+			transport := fixtureTransport(func(r *http.Request) (*http.Response, error) {
+				if r.URL.Path == "/x/player/wbi/v2" {
+					return fixtureResponse(200, []byte(`{"code":0,"data":{"subtitle":{"subtitles":[{"lan":"PRIVATE","subtitle_url":"https://media.invalid/PRIVATE"}]}}}`)), nil
+				}
+				if tc.status == 0 {
+					return nil, errors.New("offline")
+				}
+				return fixtureResponse(tc.status, []byte("PRIVATE")), nil
+			})
+			s.api.Transport, s.media.Transport = transport, transport
+			var err error
+			if tc.source == "media" {
+				src := stream{name: tc.name, addresses: []string{"https://media.invalid/PRIVATE"}}
+				err = s.fetchStream(t.Context(), filepath.Join(t.TempDir(), tc.name), src, func(int64, int64) {})
+				if needsNewAddress(err) != (tc.status == 403) || temporaryTransfer(err) != (tc.status == 503) {
+					t.Fatalf("wrong retry policy: %v", err)
+				}
+			} else {
+				var opts AttachmentOptions
+				switch tc.name {
+				case "cover":
+					opts.Cover = true
+				case "subtitle":
+					opts.Subtitle = "srt"
+				case "danmaku":
+					opts.Danmaku = "ass"
+				}
+				_, err = s.attachments(t.Context(), t.TempDir(), Video{AID: 1, Cover: "https://media.invalid/PRIVATE"}, Part{CID: 1}, access{generation: s.navGeneration}, opts, false)
+			}
+			info := FailureDetails(err)
+			if info != (FailureInfo{Failure: tc.kind, Source: tc.source, HTTPStatus: tc.status}) {
+				t.Fatalf("%+v: %v", info, err)
+			}
+		})
 	}
 }

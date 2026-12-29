@@ -117,7 +117,10 @@ func (s *Service) copyStream(ctx context.Context, destination, checkpoint, addre
 			return errors.New("媒体续传区间与本地检查点不匹配")
 		}
 	default:
-		return mediaStatus(response.StatusCode)
+		status := mediaStatus(response.StatusCode)
+		failure := transferHTTPFailure("media", response.StatusCode, status.Error())
+		failure.cause = status // Preserve URL refresh and bounded retry decisions.
+		return failure
 	}
 	if encoding := response.Header.Get("Content-Encoding"); encoding != "" && !strings.EqualFold(encoding, "identity") {
 		return errors.New("媒体服务器返回了不支持的压缩格式")
@@ -190,7 +193,7 @@ func (s *Service) mediaResponse(ctx context.Context, address string, offset int6
 	response, err := s.media.Do(req)
 	var requestError *url.Error
 	if errors.As(err, &requestError) {
-		return nil, requestError.Err
+		return nil, connectionFailure("media", requestError.Err.Error(), requestError.Err)
 	}
 	return response, err
 }
