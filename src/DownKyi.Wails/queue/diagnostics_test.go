@@ -66,7 +66,7 @@ func TestNewPreferencesUpgrade(t *testing.T) {
 	q := Open(profile, nil)
 	snap := q.Snapshot()
 	settings := snap.Settings
-	if snap.Error != "" || !settings.AutoUpdateCheck || settings.Network.SpeedKiB != 0 || settings.Network.UserAgent != "old" {
+	if snap.Error != "" || settings.DownloadNotifications || !settings.AutoUpdateCheck || settings.Network.SpeedKiB != 0 || settings.Network.UserAgent != "old" {
 		t.Fatal("old settings not preserved", snap.Error)
 	}
 	settings.AutoUpdateCheck = false

@@ -30,6 +30,7 @@ type DesktopService struct {
 	mica        bool
 	updates     updateSession
 	exit        *exitCoordinator
+	notifier    *downloadNotifier
 }
 
 // InstalledFonts returns family names only, never local font paths.

@@ -32,6 +32,15 @@ func (s *DesktopService) installTray(show func()) {
 		show()
 	})
 	state, tip := traySummary(s.jobs.Snapshot())
+	var taskbar taskbarProgress
+	restore := func(*application.WindowEvent) {
+		application.InvokeAsync(func() {
+			taskbar.update(s.window, downloadProgress(s.jobs.Snapshot().Jobs), true)
+		})
+	}
+	s.window.OnWindowEvent(events.Common.WindowShow, restore)
+	s.window.OnWindowEvent(events.Common.WindowRestore, restore)
+	s.window.OnWindowEvent(events.Common.WindowFocus, restore)
 	tray.SetTooltip(tip)
 	// Progress events can arrive many times per second. Coalesce them off the UI thread.
 	var pending atomic.Bool
@@ -41,8 +50,11 @@ func (s *DesktopService) installTray(show func()) {
 		}
 		time.AfterFunc(750*time.Millisecond, func() {
 			pending.Store(false)
-			next, tooltip := traySummary(s.jobs.Snapshot())
+			snap := s.jobs.Snapshot()
+			next, tooltip := traySummary(snap)
+			progress := downloadProgress(snap.Jobs)
 			application.InvokeAsync(func() {
+				taskbar.update(s.window, progress, false)
 				next.Translucent = s.trayTranslucent()
 				if tip != tooltip {
 					tip = tooltip

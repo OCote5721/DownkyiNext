@@ -3,6 +3,7 @@ package main
 /*
 #include <stdlib.h>
 void installDownKyiTray(void);
+void setDownKyiProgress(int state, int percent);
 void updateDownKyiTray(int count, const char *tip);
 */
 import "C"
@@ -26,13 +27,23 @@ func (s *DesktopService) installTray(show func()) {
 	})
 	var pending, stopped atomic.Bool
 	var previous string // AppKit thread only
+	var last taskProgress
 	refresh := func() {
 		if stopped.Load() {
 			return
 		}
-		state, tip := traySummary(s.jobs.Snapshot())
+		snap := s.jobs.Snapshot()
+		state, tip := traySummary(snap)
+		progress := downloadProgress(snap.Jobs)
 		application.InvokeAsync(func() {
-			if stopped.Load() || tip == previous {
+			if stopped.Load() {
+				return
+			}
+			if progress != last {
+				C.setDownKyiProgress(C.int(progress.state), C.int(progress.percent))
+				last = progress
+			}
+			if tip == previous {
 				return
 			}
 			previous = tip

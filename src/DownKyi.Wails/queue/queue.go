@@ -52,6 +52,8 @@ type Settings struct {
 	ParseScope      string                     `json:"parseScope"`
 	Network         download.Network           `json:"network"`
 	QuitWhenDone    bool                       `json:"quitWhenDone"`
+
+	DownloadNotifications bool `json:"downloadNotifications"`
 }
 
 type Job struct {
@@ -110,6 +112,9 @@ type Queue struct {
 	finished    sync.WaitGroup
 	onChange    func()
 	onDrained   func()
+	onResult    func(BatchResult)
+	results     map[string]string
+	failures    map[string]bool
 	drainFailed bool
 	drained     bool // A successful batch may be waiting for the toolbox to finish.
 }
@@ -349,15 +354,17 @@ func (q *Queue) Enqueue(video download.Video, input, directory string, pages []i
 	if len(jobs) == 0 {
 		return 0, nil
 	}
-	if len(q.workers) == 0 && !slices.ContainsFunc(q.state.Jobs, func(job Job) bool {
-		return job.Status == Waiting || job.Status == Paused || job.Status == cancelPending
-	}) {
-		q.drainFailed = false
-	}
+	fresh := len(q.workers) == 0 && !slices.ContainsFunc(q.state.Jobs, func(job Job) bool {
+		return job.Status == Waiting || job.Status == Paused || job.Status == stopping || job.Status == cancelPending
+	})
 	slices.Reverse(jobs)
 	next.Jobs = append(jobs, q.state.Jobs...)
 	if err := q.commit(next); err != nil {
 		return 0, err
+	}
+	if fresh {
+		q.drainFailed = false
+		q.failures = nil
 	}
 	q.schedule()
 	return len(jobs), nil
@@ -450,6 +457,8 @@ func (q *Queue) run(ctx context.Context, job Job) {
 	}()
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	completed := false
+	defer func() { q.finishBatch(completed) }()
 	defer q.schedule()
 	worker := q.workers[job.ID]
 	worker.cancel()
@@ -498,6 +507,7 @@ func (q *Queue) run(ctx context.Context, job Job) {
 				failed.Status = cancelPending
 			}
 			failed.StopAs = ""
+			q.outcome(job.ID, failed.Status)
 			q.changed()
 			return
 		}
@@ -510,16 +520,11 @@ func (q *Queue) run(ctx context.Context, job Job) {
 			q.record(worker.run, entry.Status, nil)
 		}
 		cleanup = entry.Status == Completed || entry.Status == Canceled
-		if entry.Status == Failed || entry.Status == Canceled || entry.Status == cancelPending {
+		q.outcome(job.ID, entry.Status)
+		if entry.Status == Canceled || entry.Status == cancelPending {
 			q.drainFailed = true
 		}
-		if entry.Status == Completed && !q.closing && !q.drainFailed && q.state.Settings.QuitWhenDone && q.onDrained != nil &&
-			!slices.ContainsFunc(q.state.Jobs, func(job Job) bool {
-				return slices.Contains([]string{Waiting, Running, Paused, stopping, cancelPending}, job.Status)
-			}) {
-			q.drained = true
-			go q.onDrained()
-		}
+		completed = entry.Status == Completed
 		return
 	}
 }
@@ -553,6 +558,7 @@ func (q *Queue) progress(id string, progress download.Progress) {
 		}
 		worker.updateSpeed(job, progress, time.Now())
 		if progress.ResumeAria != nil {
+			defer q.finishBatch(false)
 			job.Status, job.Speed = Paused, 0
 			progress.Stage = ""
 		} else if worker.resumeAria != nil {
@@ -612,6 +618,7 @@ func (q *Queue) Close() error {
 // Takes ownership of q.mu and releases it before waiting for workers.
 func (q *Queue) closeLocked() error {
 	q.drained = false
+	q.results = nil
 	q.closing = true
 	for i := range q.state.Jobs {
 		job := &q.state.Jobs[i]
@@ -689,6 +696,9 @@ func (q *Queue) commit(next Snapshot) error {
 		return errors.New(q.state.Error)
 	}
 	next.Revision, next.Error = q.state.Revision, ""
+	if !next.Settings.DownloadNotifications {
+		q.results = nil
+	}
 	if q.drained && (!next.Settings.QuitWhenDone || slices.ContainsFunc(next.Jobs, func(job Job) bool {
 		return job.Status == Waiting || job.Status == Running || job.Status == Paused || job.Status == stopping || job.Status == cancelPending
 	})) {

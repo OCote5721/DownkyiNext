@@ -173,6 +173,18 @@ func main() {
 		app.Event.OnApplicationEvent(events.Mac.ApplicationShouldHandleReopen, func(*application.ApplicationEvent) { showWindow() })
 	}
 	desktop.installTray(showWindow)
+	desktop.notifier = newDownloadNotifier(func() {
+		window.UnMinimise()
+		showWindow()
+		app.Event.Emit("navigation:open", "queue")
+	})
+	if jobs.Snapshot().Settings.DownloadNotifications {
+		app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) {
+			go func() { _ = desktop.notifier.start() }()
+		})
+	}
+	jobs.SetOnResult(desktop.notifier.send)
+	app.OnShutdown(func() { close(desktop.notifier.stop) })
 	app.OnShutdown(desktop.updates.stop)
 	if err := app.Run(); err != nil {
 		log.Fatal(err)

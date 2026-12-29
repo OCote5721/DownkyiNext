@@ -73,8 +73,9 @@ const defaults = ref<SettingsDefaults>()
 const feedback = ref('')
 const animateFeedback = ref(true)
 const failed = ref(false)
-type Field = 'directory' | 'transferDir' | 'ffmpeg' | 'rpc' | 'proxy'
+type Field = 'directory' | 'transferDir' | 'ffmpeg' | 'rpc' | 'proxy' | 'notifications'
 type Status = { message: string, error?: boolean, pending?: boolean }
+const authorizing = ref(false)
 const diagnostics = ref<Status>()
 async function exportDiagnostics() {
   if (diagnostics.value?.pending) return
@@ -185,7 +186,7 @@ watch([engine, external], () => {
 }, { deep: true })
 const canReset = computed(() => {
   const initial = defaults.value?.initial
-  if (!initial || tab.value === '关于' || resetting.value || savingExternal.value) return false
+  if (!initial || authorizing.value || tab.value === '关于' || resetting.value || savingExternal.value) return false
   if (tab.value === '网络' && (externalDirty.value || proxyEnabled.value || proxyAddress.value ||
     (Object.keys(external.value) as (keyof typeof external.value)[]).some(key => external.value[key] !== initial.external[key]))) return true
   return !sectionIsDefault(tab.value, settings.value, initial)
@@ -287,6 +288,20 @@ async function save(update: Partial<Settings> = {}, field?: Field) {
   return saved
 }
 
+async function changeNotifications(enabled: boolean) {
+  if (authorizing.value) return
+  authorizing.value = enabled
+  delete statuses.value.notifications
+  try {
+    if (enabled) await DesktopService.RequestDownloadNotifications()
+    await save({ downloadNotifications: enabled }, 'notifications')
+  } catch (err) {
+    statuses.value.notifications = { message: messageOf(err), error: true }
+  } finally {
+    authorizing.value = false
+  }
+}
+
 function updateProxy() {
   const proxyURL = proxyEnabled.value ? proxyAddress.value.trim() : ''
   if (proxyURL === settings.value.network.proxyURL) return
@@ -334,7 +349,7 @@ async function restoreDefaults() {
     delete statuses.value.transferDir
   }
   if (section === '视频') delete statuses.value.ffmpeg
-  if (section === '常规') delete statuses.value.directory
+  if (section === '常规') { delete statuses.value.directory; delete statuses.value.notifications }
   if (section === tab.value) {
     animateFeedback.value = true
     feedback.value = '已恢复「' + section + '」默认设置'
@@ -440,6 +455,9 @@ function browseDirectory() {
         </div>
         <h2>下载完成</h2>
         <div class="settings-group">
+          <SettingSwitch :use-fluent="useFluent" label="下载完成或失败时通知" title="按批次汇总，只显示保存成功和失败的数量"
+            :model-value="authorizing || settings.downloadNotifications" :disabled="authorizing" @change="changeNotifications" />
+          <SettingStatus :status="statuses.notifications" />
           <SettingDropdown label="全部保存成功后" v-model="settings.quitWhenDone" :options="quitOptions" @change="save()" />
         </div>
         <h2>外观</h2>

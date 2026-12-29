@@ -54,6 +54,7 @@ func eligible(status, action string, batch bool) bool {
 func (q *Queue) apply(selected map[string]bool, action string, batch bool) error {
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	defer q.finishBatch(false)
 	if q.closing {
 		return errors.New("队列正在关闭")
 	}

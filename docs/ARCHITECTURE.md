@@ -61,8 +61,8 @@ Wails 使用平台用户配置目录中的 `DownKyiNext.Wails`。队列与设置
 | [单实例](https://v3.wails.io/guides/single-instance/) | [main.go](../src/DownKyi.Wails/main.go) 已按配置目录生成 `SingleInstance.UniqueID`，重复启动呼出主窗口。保持不同配置目录相互隔离。 |
 | [应用生命周期](https://v3.wails.io/concepts/lifecycle/) | 已用 `WindowClosing` 隐藏窗口、`ShouldQuit` 协调退出、`OnShutdown` 停止更新下载。[exit.go](../src/DownKyi.Wails/exit.go) 负责保存队列和等待工具箱，重启更新也要走这条路径。 |
 | [自动更新](https://v3.wails.io/tutorials/04-self-update-a-wails-app/) | macOS 使用 `app.Updater`、自定义 `Provider` 和 `WindowNone`。Windows 构建时嵌入独立的 Go 更新助手，处理多文件发行包。两端共用版本选择、GitHub 限流回退、下载和退出协调。 |
-| [系统通知](https://v3.wails.io/features/notifications/overview/) | 可用 `pkg/services/notifications`。macOS 需用带有效标识的应用包验证临时签名下的授权和送达。Windows 服务会注册当前用户的通知激活入口，授权查询固定返回成功，不能据此判断通知已显示。 |
-| [Dock 与任务栏](https://v3.wails.io/features/platform/dock/) | `pkg/services/dock` 支持角标，未提供跨平台连续进度接口。进度值可由 Go 统一计算，macOS 用 AppKit 绘制 Dock 进度，Windows 调用 `ITaskbarList3`。当前托盘保留各自的原生菜单和浮窗逻辑。 |
+| [系统通知](https://v3.wails.io/features/notifications/overview/) | [queue/results.go](../src/DownKyi.Wails/queue/results.go) 在队列锁内按任务汇总本批结果，锁外提交给 [notifications.go](../src/DownKyi.Wails/notifications.go)。仅开启后初始化 Wails 通知服务，macOS 在用户操作时申请权限，Windows 注册当前用户激活入口并在独立线程提交 WinRT 通知。接口成功不能保证系统显示横幅。 |
+| [Dock 与任务栏](https://v3.wails.io/features/platform/dock/) | [progress.go](../src/DownKyi.Wails/progress.go) 与托盘共用合并后的队列快照。macOS 通过 `NSDockTile` 绘制进度，Windows 在主窗口线程调用 `ITaskbarList3`，还原窗口时重新应用。 |
 | [开机启动](https://v3.wails.io/features/autostart/basics/) | 当前未启用。若有需求，优先用 `app.Autostart`。macOS 13+ 的应用包优先走 SMAppService，Windows 使用当前用户的 Run 注册表项。 |
 | [系统主题](https://v3.wails.io/reference/events/) | 前端已有 CSS 媒体查询和 Fluent 主题监听。原生窗口若需要随系统实时刷新，可用 `events.Common.ThemeChanged` 和 `app.Env.IsDarkMode()`。仅在跟随系统时应用，保留显式浅色、深色及材质回退。 |
 

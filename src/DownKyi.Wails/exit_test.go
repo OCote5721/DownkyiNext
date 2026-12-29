@@ -189,7 +189,7 @@ func TestExitSaveFailure(t *testing.T) {
 }
 
 func TestExitAfterDownloads(t *testing.T) {
-	for _, mode := range []string{"success", "failure", "cancel", "clear", "disable"} {
+	for _, mode := range []string{"success", "failure", "cancel", "clear", "disable", "new download"} {
 		t.Run(mode, func(t *testing.T) {
 			c, r, dir, quit := testExit(t)
 			release := startMedia(t, c.tools, dir)
@@ -202,12 +202,15 @@ func TestExitAfterDownloads(t *testing.T) {
 				close(armed)
 			})
 			startDownload(t, c, r, dir)
-			close(r.release)
+			r.release <- struct{}{}
 			awaitExitEvent(t, armed)
 			if !c.tools.HasActive() || c.approved.Load() {
 				t.Fatal("premature quit")
 			}
 			switch mode {
+			case "new download":
+				startDownload(t, c, r, dir)
+				defer c.jobs.Close()
 			case "disable":
 				settings := c.jobs.Snapshot().Settings
 				settings.QuitWhenDone = false
@@ -247,5 +250,97 @@ func TestExitAfterDownloads(t *testing.T) {
 				t.Fatal(snap.LastError)
 			}
 		})
+	}
+}
+
+func TestNotificationDoesNotRaceAutomaticExit(t *testing.T) {
+	for _, mode := range []string{"quit", "disable", "cancel media"} {
+		t.Run(mode, func(t *testing.T) {
+			c, r, dir, quit := testExit(t)
+			s := c.jobs.Snapshot().Settings
+			s.DownloadNotifications = true
+			if err := c.jobs.SaveSettings(s); err != nil {
+				t.Fatal(err)
+			}
+			started, release := make(chan struct{}), make(chan struct{})
+			c.jobs.SetOnResult(func(result queue.BatchResult) {
+				if result.Completed != 1 || result.Failed != 0 {
+					t.Errorf("unexpected result %+v", result)
+				}
+				close(started)
+				<-release
+			})
+			var media chan error
+			if mode != "quit" {
+				media = startMedia(t, c.tools, dir)
+			}
+			armed := make(chan struct{})
+			c.jobs.SetOnDrained(func() {
+				c.request(automaticExit)
+				if mode != "quit" {
+					for c.busy.Load() {
+						time.Sleep(time.Millisecond)
+					}
+				}
+				close(armed)
+			})
+			startDownload(t, c, r, dir)
+			close(r.release)
+			awaitExitEvent(t, started)
+			awaitExitEvent(t, armed)
+			select {
+			case <-quit:
+				t.Fatal("quit before notification submission")
+			default:
+			}
+			switch mode {
+			case "disable":
+				s.QuitWhenDone = false
+				if err := c.jobs.SaveSettings(s); err != nil {
+					t.Fatal(err)
+				}
+			case "cancel media":
+				c.tools.CancelCurrent()
+			}
+			close(release)
+			if mode == "quit" {
+				awaitExitEvent(t, quit)
+				return
+			}
+			close(media)
+			c.tools.workers.Wait()
+			select {
+			case <-quit:
+				t.Fatal("unexpected automatic quit")
+			case <-time.After(80 * time.Millisecond):
+			}
+			if err := c.jobs.Close(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestInstallationOwnsExitDuringDownload(t *testing.T) {
+	c, r, dir, quit := testExit(t)
+	observed := make(chan struct{})
+	c.jobs.SetOnDrained(func() { c.request(automaticExit); close(observed) })
+	startDownload(t, c, r, dir)
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- c.install(ctx, func() error { return nil }) }()
+	for !c.busy.Load() && ctx.Err() == nil {
+		time.Sleep(time.Millisecond)
+	}
+	close(r.release)
+	awaitExitEvent(t, observed)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-quit:
+		t.Fatal("auto-quit interrupted update")
+	default:
 	}
 }
