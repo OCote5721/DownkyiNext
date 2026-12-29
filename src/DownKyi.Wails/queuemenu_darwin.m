@@ -98,7 +98,7 @@ extern void downKyiAlertResult(uintptr_t handle, int confirmed);
                 button.wantsLayer = YES;
                 button.layer.cornerRadius = height * 0.5;
             }
-            NSColor *fill = button == self.buttons.firstObject
+            NSColor *fill = button == self.safeButton
                 ? [NSColor colorWithSRGBRed:0.37 green:0.38 blue:0.41 alpha:1]
                 : [NSColor colorWithSRGBRed:0.78 green:0.13 blue:0.17 alpha:1];
             button.layer.backgroundColor = fill.CGColor;
@@ -174,17 +174,27 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
         NSRange split = primaryDefault ? NSMakeRange(NSNotFound, 0) : [text rangeOfString:@"\n\n" options:NSBackwardsSearch];
         alert.informativeText = split.location == NSNotFound ? text : [text substringFromIndex:NSMaxRange(split)];
         alert.icon = [[[NSImage alloc] initWithSize:NSMakeSize(1, 1)] autorelease];
-        NSButton *safe = [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel]];
         NSString *altTitle = alternative ? [NSString stringWithUTF8String:alternative] : @"";
-        NSButton *altButton = altTitle.length > 0 ? [alert addButtonWithTitle:altTitle] : nil;
-        NSButton *primary = [alert addButtonWithTitle:[NSString stringWithUTF8String:confirm]];
+        NSString *primaryTitle = [NSString stringWithUTF8String:confirm];
+        // AppKit places the first button on the right. Keep the existing
+        // three-choice layout and select the default independently below.
+        NSButton *primary = altTitle.length ? nil : [alert addButtonWithTitle:primaryTitle];
+        NSButton *safe = [alert addButtonWithTitle:[NSString stringWithUTF8String:cancel]];
+        NSButton *altButton = nil;
+        if (altTitle.length) {
+            altButton = [alert addButtonWithTitle:altTitle];
+            primary = [alert addButtonWithTitle:primaryTitle];
+        }
+        alert.safeButton = safe;
         primary.accessibilityHelp = alert.informativeText;
         primary.keyEquivalent = primaryDefault ? @"\r" : @"";
         if (altButton) {
             altButton.accessibilityHelp = alert.informativeText;
             altButton.keyEquivalent = @"";
         }
-        safe.keyEquivalent = primaryDefault ? @"\033" : @"\r";
+        // Setting Return before layout moves the safe button to the right.
+        // Apply the warning default via defaultButtonCell after presenting.
+        safe.keyEquivalent = primaryDefault || !altButton ? @"\033" : @"\r";
         alert.window.appearance = window.effectiveAppearance;
         NSButton *defaultButton = primaryDefault ? primary : safe;
         alert.window.initialFirstResponder = defaultButton;
@@ -204,7 +214,7 @@ void showDownKyiAlert(void *ptr, const char *title, const char *message,
             name = [[name componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "];
             alert.informativeText = [queueDisplayName(name, font, width) stringByAppendingString:[text substringFromIndex:split.location]];
         }
-        NSModalResponse primaryReturn = altButton ? NSAlertThirdButtonReturn : NSAlertSecondButtonReturn;
+        NSModalResponse primaryReturn = altButton ? NSAlertThirdButtonReturn : NSAlertFirstButtonReturn;
         // Escape always dismisses the prompt without a primary action, even
         // when the other button is labelled “取消下载”.
         id monitor = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown | NSEventMaskLeftMouseDown

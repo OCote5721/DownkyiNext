@@ -80,6 +80,7 @@ h2 { font-size: 16px; font-weight: 600; }
 strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 6px; font-weight: 500; }
 p { color: var(--muted); line-height: 1.55; text-wrap: balance; }
 .warning-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; margin-top: 7px; }
+[data-platform='darwin'] dialog:not(.extended) .warning-actions button[autofocus] { order: -1; }
 button { min-height: 30px; border-radius: 8px; font-size: 13px; }
 button[autofocus], button.danger { color: white; font-weight: 550; }
 button[autofocus] { background: #5e6169; }
