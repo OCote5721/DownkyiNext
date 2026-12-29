@@ -463,6 +463,8 @@ function browseDirectory() {
         <h2>外观</h2>
         <div class="settings-group">
           <SettingDropdown label="主题" v-model="settings.theme" :options="themeOptions" @change="save()" />
+          <SettingSwitch :use-fluent="useFluent" :label="platform === 'windows' ? '在任务栏显示下载进度' : '在 Dock 显示下载进度'"
+            v-model="settings.showSystemProgress" @change="save()" />
           <FontPicker v-if="platform === 'windows'" label="界面字体" default-label="系统默认" :fonts="fonts"
             :active="active && tab === '常规'" :family="uiFamily" @change="save({ uiFont: $event ? 'family:' + $event : 'system' })" />
         </div>

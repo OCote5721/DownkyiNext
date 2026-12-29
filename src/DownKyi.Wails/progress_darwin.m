@@ -18,7 +18,7 @@
     NSBezierPath *outline = [NSBezierPath bezierPathWithRoundedRect:track xRadius:radius yRadius:radius];
     [[NSColor colorWithWhite:0 alpha:.65] setFill];
     [outline fill];
-    [[NSColor colorWithWhite:1 alpha:.8] setStroke];
+    [[NSColor colorWithWhite:1 alpha:.35] setStroke];
     outline.lineWidth = MAX(1, w / 100);
     [outline stroke];
 
@@ -33,7 +33,7 @@
         // A thicker bar must not make a just-started transfer look further along.
         fill.size.width = MAX(w * .054, NSWidth(fill) * self.percent / 100.0);
     }
-    [(self.mode == 3 ? NSColor.systemOrangeColor : NSColor.whiteColor) setFill];
+    [(self.mode == 3 ? NSColor.systemOrangeColor : NSColor.systemGreenColor) setFill];
     radius = MIN(NSHeight(fill), NSWidth(fill)) / 2;
     [[NSBezierPath bezierPathWithRoundedRect:fill xRadius:radius yRadius:radius] fill];
 }

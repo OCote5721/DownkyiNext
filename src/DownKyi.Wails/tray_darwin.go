@@ -34,7 +34,7 @@ func (s *DesktopService) installTray(show func()) {
 		}
 		snap := s.jobs.Snapshot()
 		state, tip := traySummary(snap)
-		progress := downloadProgress(snap.Jobs)
+		progress := downloadProgress(snap)
 		application.InvokeAsync(func() {
 			if stopped.Load() {
 				return

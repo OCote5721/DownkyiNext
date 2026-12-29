@@ -16,10 +16,13 @@ const (
 
 // Report the byte-weighted progress of current transfers, not the size of
 // download history. Unknown totals and final processing have no honest ratio.
-func downloadProgress(jobs []queue.Job) taskProgress {
+func downloadProgress(snap queue.Snapshot) taskProgress {
+	if !snap.Settings.ShowSystemProgress {
+		return taskProgress{}
+	}
 	var transferred, total, pausedBytes, pausedTotal float64
 	var paused, waiting bool
-	for _, j := range jobs {
+	for _, j := range snap.Jobs {
 		switch j.Status {
 		case queue.Running:
 			if j.Stage != "downloading" || j.Total <= 0 {

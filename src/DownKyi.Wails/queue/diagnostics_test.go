@@ -66,16 +66,17 @@ func TestNewPreferencesUpgrade(t *testing.T) {
 	q := Open(profile, nil)
 	snap := q.Snapshot()
 	settings := snap.Settings
-	if snap.Error != "" || settings.DownloadNotifications || !settings.AutoUpdateCheck || settings.Network.SpeedKiB != 0 || settings.Network.UserAgent != "old" {
+	if snap.Error != "" || settings.DownloadNotifications || !settings.ShowSystemProgress || !settings.AutoUpdateCheck || settings.Network.SpeedKiB != 0 || settings.Network.UserAgent != "old" {
 		t.Fatal("old settings not preserved", snap.Error)
 	}
 	settings.AutoUpdateCheck = false
+	settings.ShowSystemProgress = false
 	settings.Network.SpeedKiB = 256
 	if err := q.SaveSettings(settings); err != nil {
 		t.Fatal(err)
 	}
 	restored := Open(profile, nil).Snapshot()
-	if restored.Error != "" || restored.Settings.AutoUpdateCheck || restored.Settings.Network.SpeedKiB != 256 {
+	if restored.Error != "" || restored.Settings.AutoUpdateCheck || restored.Settings.ShowSystemProgress || restored.Settings.Network.SpeedKiB != 256 {
 		t.Fatal("preferences did not persist")
 	}
 }

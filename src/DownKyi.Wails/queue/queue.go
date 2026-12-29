@@ -53,6 +53,7 @@ type Settings struct {
 	Network         download.Network           `json:"network"`
 	QuitWhenDone    bool                       `json:"quitWhenDone"`
 
+	ShowSystemProgress    bool `json:"showSystemProgress"`
 	DownloadNotifications bool `json:"downloadNotifications"`
 }
 
@@ -121,7 +122,7 @@ type Queue struct {
 
 func DefaultSettings() Settings {
 	return Settings{
-		Directory: DefaultDownloadsDirectory(), AutoUpdateCheck: true, DirectFolder: true, Container: "mkv",
+		Directory: DefaultDownloadsDirectory(), AutoUpdateCheck: true, ShowSystemProgress: true, DirectFolder: true, Container: "mkv",
 		Content: "both", Theme: "system", UIFont: "system", Parallel: 3, Quality: 120, Codec: 7, Audio: 30280,
 		Engine: "built-in", Clipboard: "off", ParseScope: "selected",
 		Attachments: download.AttachmentOptions{Style: download.DefaultDanmakuStyle()},

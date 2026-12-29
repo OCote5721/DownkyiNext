@@ -23,7 +23,12 @@ func TestDownloadProgress(t *testing.T) {
 		{[]queue.Job{paused}, taskProgress{progressPaused, 50}},
 		{[]queue.Job{{Status: queue.Paused}}, taskProgress{progressPaused, 0}},
 	} {
-		if got := downloadProgress(tc.jobs); got != tc.want {
+		snap := queue.Snapshot{Jobs: tc.jobs}
+		if got := downloadProgress(snap); got != (taskProgress{}) {
+			t.Fatalf("disabled progress: %+v", got)
+		}
+		snap.Settings.ShowSystemProgress = true
+		if got := downloadProgress(snap); got != tc.want {
 			t.Fatalf("got %+v want %+v", got, tc.want)
 		}
 	}

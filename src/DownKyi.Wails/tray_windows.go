@@ -35,7 +35,7 @@ func (s *DesktopService) installTray(show func()) {
 	var taskbar taskbarProgress
 	restore := func(*application.WindowEvent) {
 		application.InvokeAsync(func() {
-			taskbar.update(s.window, downloadProgress(s.jobs.Snapshot().Jobs), true)
+			taskbar.update(s.window, downloadProgress(s.jobs.Snapshot()), true)
 		})
 	}
 	s.window.OnWindowEvent(events.Common.WindowShow, restore)
@@ -52,7 +52,7 @@ func (s *DesktopService) installTray(show func()) {
 			pending.Store(false)
 			snap := s.jobs.Snapshot()
 			next, tooltip := traySummary(snap)
-			progress := downloadProgress(snap.Jobs)
+			progress := downloadProgress(snap)
 			application.InvokeAsync(func() {
 				taskbar.update(s.window, progress, false)
 				next.Translucent = s.trayTranslucent()
